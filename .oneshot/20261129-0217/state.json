@@ -250,5 +250,10 @@
     "2 audited mode": "blocked on Auditor enclave capacity (#11 unmerged, #12 running, #13 not started)",
     "3 harnesses": "blocked (#14 needs #11, #13)",
     "4 replay page": "page done (#19); unaudited logs for all four entries exported; audited batch-1 logs wait on #13"
+  },
+  "integration_branch": {
+    "branch": "oneshot/20261129-0217-auditors",
+    "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/auditors",
+    "what": "run branch + #11 (96c4a36) + #12 (e779b12), NOT merged into the run branch. After the #12 merge tests/run.sh --container failed (14 checks in #11's enclave-adapter stage); an Opus fix-up agent a16376f89d24bb4b1 started 11:55 to fix it, time box 45 min. If capacity returns, real-model verification of #11 and #12 runs on this branch, then it is merged into the run branch and #13 starts."
   }
 }
