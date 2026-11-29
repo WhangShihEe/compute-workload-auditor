@@ -22,7 +22,9 @@ check() { # check NAME COMMAND...
 mkdir -p "$work/bin" "$work/store" "$work/code"
 cat >"$work/bin/squeue" <<'FAKE'
 #!/usr/bin/env bash
-cat "$FAKE_QUEUE"
+# With -j: the priority of that one job (FAKE_PRIORITY_NOW; 0 = still held,
+# empty = the job has gone).
+case " $* " in *" -j "*) echo "${FAKE_PRIORITY_NOW-0}" ;; *) cat "$FAKE_QUEUE" ;; esac
 FAKE
 for tool in scontrol scancel; do
     cat >"$work/bin/$tool" <<'FAKE'
@@ -119,6 +121,13 @@ check "a release Slurm refuses is not logged" [ "$(actions)$(events)" = "audit_s
 again
 check "the job is then audited again on the next pass, as the second attempt" \
     [ "$(actions)$(events)$(grep -c '"attempt":2' "$work/events/sub-7.jsonl")$(find "$work/traces" -name 'sub-7.*.json' | wc -l)" = "scontrol release 7;audit_started verdict audit_started verdict released22" ]
+
+# Slurm lifts the hold on a job no node of its partition can run yet (a GPU job
+# on the CPU-only cluster) and still reports an error.
+FAKE_SLURM_REFUSES=1 FAKE_PRIORITY_NOW=1 CWA_AUDITOR_CMD=fake-auditor pass approve 2>/dev/null
+check "a release Slurm complains about but carries out is logged as released" [ "$(events)" = "audit_started verdict released" ]
+FAKE_SLURM_REFUSES=1 FAKE_PRIORITY_NOW="" CWA_AUDITOR_CMD=fake-auditor pass approve 2>/dev/null
+check "a release refused because the job has gone is not logged" [ "$(events)" = "audit_started verdict" ]
 
 CWA_AUDITOR_CMD=fake-auditor pass reject
 check "reject cancels the job" [ "$(actions)" = "scancel 7;" ]

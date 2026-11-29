@@ -61,8 +61,12 @@ logged() {
 
 # release JOB SUBMISSION REASON : release the job and log it. If Slurm refuses
 # (the job has gone, or slurmctld is restarting), the pass goes on to the next job.
+# Slurm also reports an error when it lifts the hold on a job that no node of
+# its partition can run yet (a GPU job while no GPU compute node has joined:
+# "Requested partition configuration not available now"). That job is released
+# and stays queued, so what counts is whether it still waits at priority 0.
 release() {
-    if scontrol release "$1"; then
+    if scontrol release "$1" || [[ "$(squeue -h -j "$1" -o %Q 2>/dev/null || true)" =~ ^[1-9][0-9]*$ ]]; then
         event "$2" released "\"job_id\":$1,\"reason\":\"$3\""
     else
         echo "cwa-gatekeeper: could not release job $1; it is left for the next pass" >&2

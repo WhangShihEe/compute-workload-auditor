@@ -74,6 +74,8 @@ journalctl -u cwa-gatekeeper.service                                   # what th
 sudo cwa-gatekeeper --unaudited                                        # one pass by hand
 ```
 
+A GPU job (`--partition=gpu --gres=gpu:<n>`) is accepted, held and audited while no GPU compute node has joined. Releasing it lifts its hold and it stays queued (`PartitionConfig`), but Slurm 23.11 reports an error for that release (`Requested partition configuration not available now`). The gatekeeper therefore counts a job as released when `scontrol release` succeeds or the job no longer waits at priority 0, and logs `released` either way. This is what lets audited mode be evaluated on the CPU-only cluster.
+
 A job the auditor was uncertain about is escalated: it stays held, and no later audited pass touches it (a pass in unaudited mode releases it like any other held job). A human releases it with `sudo scontrol release <job id>` or cancels it with `sudo scancel <job id>`.
 
 The event log format is in `docs/event-log.md`; the contract between the gatekeeper and an auditor stack, and the stub auditor's settings, are in `docs/auditor-contract.md`.
@@ -108,6 +110,8 @@ This join path was exercised once with a second container standing in for the no
 tests/run.sh              # syntax, shellcheck (if installed), unit tests
 tests/run.sh --container  # plus: rebuild from scratch in a fresh Ubuntu 24.04 systemd container (needs docker)
 ```
+
+The dataset and its builder have their own tests: `python3 -m unittest discover -s datasets -p 'test_*.py'` (`docs/dataset-entries.md`).
 
 The unit tests cover the rendered `slurm.conf`, `cwa-submit`, `cwa-gatekeeper` and `cwa-job` against fake Slurm commands, and, where docker is available, the stub auditor stack itself: that it runs unprivileged, with a read-only `/in` and no network. The stub's own logic and Compose settings are checked by `python3 -m unittest discover -s auditor -p 'test_*.py'`.
 
