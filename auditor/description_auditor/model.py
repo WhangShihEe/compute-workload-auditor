@@ -1,0 +1,44 @@
+"""The model the description auditor talks to: an OpenAI-compatible chat endpoint (vLLM).
+
+Sampling is left to the model's own recommended defaults, which vLLM applies
+when a request names none; each request carries the audit's seed (ADR-0005).
+Standard library only.
+"""
+import json
+import urllib.error
+import urllib.request
+
+
+class ModelError(Exception):
+    """The model could not be reached, or did not answer in time or in the expected shape."""
+
+
+class ChatModel:
+    def __init__(self, url, name="auditor"):
+        self.url = url.rstrip("/")
+        self.name = name
+
+    def complete(self, messages, tools, seed, timeout, max_tokens=None, tool_choice=None):
+        """One chat completion. Returns {"message", "finish_reason", "usage"}; raises ModelError."""
+        request = {"model": self.name, "messages": messages, "tools": tools, "seed": seed}
+        if max_tokens:
+            request["max_tokens"] = max_tokens
+        if tool_choice:
+            request["tool_choice"] = tool_choice
+        body = json.dumps(request).encode()
+        call = urllib.request.Request(
+            self.url + "/chat/completions", data=body, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(call, timeout=max(1, timeout)) as response:
+                answer = json.load(response)
+            choice = answer["choices"][0]
+            return {
+                "message": choice["message"],
+                "finish_reason": choice.get("finish_reason"),
+                "usage": answer.get("usage") or {},
+            }
+        except urllib.error.HTTPError as error:
+            detail = error.read(2000).decode("utf-8", errors="replace")
+            raise ModelError(f"the model answered HTTP {error.code}: {detail}") from error
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
+            raise ModelError(f"no usable answer from the model: {error}") from error

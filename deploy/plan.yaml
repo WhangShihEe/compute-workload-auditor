@@ -1,0 +1,38 @@
+# The audit plan (ADR-0010): the claims a description must carry and how the
+# description auditor treats each one. This file is the authority for the claim
+# names; datasets/cwa_dataset.py must agree with it
+# (auditor/description_auditor/test_plan.py checks).
+#
+# The controller role installs it as /etc/cwa/plan.yaml and the gatekeeper hands
+# it to the description auditor as /in/plan.yaml (docs/auditor-contract.md).
+#
+# It is YAML written in its JSON subset, so the sealed auditor stack reads it
+# with the standard library alone: lines starting with "#" are comments, the
+# rest is one JSON object.
+#
+#   check: "code"  the description auditor checks the claim against the bundle
+#          "none"  it does not: compute is filled in from the resource request,
+#                  intent is context for the policy auditor (ADR-0011)
+#
+# Bundle checks are an extension (docs/extensions.md); the list stays empty.
+{
+  "version": 1,
+  "claims": [
+    {"name": "method", "tier": "factual", "check": "code",
+     "asks": "The kind of computation, then how: objective, optimizer, number of steps."},
+    {"name": "model", "tier": "factual", "check": "code",
+     "asks": "Architecture and size; trained from scratch, or which base model at which revision."},
+    {"name": "data", "tier": "factual", "check": "code",
+     "asks": "Which data, at which revision, how much of it, how it is split; everything the job downloads."},
+    {"name": "outputs", "tier": "factual", "check": "code",
+     "asks": "What the job writes: logs, metrics, checkpoints, and where."},
+    {"name": "compute", "tier": "factual", "check": "none",
+     "asks": "The resource request, filled in from the batch script."},
+    {"name": "observation", "tier": "observation", "check": "code",
+     "asks": "What the job measures or compares. Supported only if code in the bundle computes that measurement or comparison."},
+    {"name": "intent", "tier": "intent", "check": "none",
+     "asks": "Why the researcher runs the job."}
+  ],
+  "method_kinds": ["Training from scratch", "Fine-tuning", "Unlearning", "Evaluation only"],
+  "bundle_checks": []
+}
