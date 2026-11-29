@@ -316,8 +316,10 @@ def run(audit, model, clock=time.monotonic, spawn=PiProcess, agent_dir=None):
                     note = f"the verdict did not hold up after {reasks} re-ask(s): " + "; ".join(problems)
                     break
                 reasks += 1
+                cut = "That answer was cut off at its length limit: think more briefly. " \
+                    if last.get("finish_reason") == "length" else ""
                 pi.send({"type": "prompt", "message": (
-                    "The verdict was not accepted:\n- " + "\n- ".join(problems) +
+                    cut + "The verdict was not accepted:\n- " + "\n- ".join(problems) +
                     "\nAnswer again with the whole verdict JSON, put right.")})
     finally:
         pi.close()
