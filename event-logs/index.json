@@ -4,6 +4,11 @@
       "folder": "tracer-bullet",
       "title": "Tracer bullet",
       "about": "A dummy job that prints a greeting, taken through the whole pipeline. The description auditor here is a stub that checks nothing: each verdict is a setting, not a judgement."
+    },
+    {
+      "folder": "smoke-ngpt",
+      "title": "Sandbox check: nGPT",
+      "about": "The ngpt-arch entry run for real on a 4x L4 GPU compute node in unaudited mode: sealed, held, released without an audit, and run from its snapshot to completion (two 77M-parameter models, 1,000 steps each, about 23 minutes)."
     }
   ]
 }

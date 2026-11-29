@@ -29,10 +29,11 @@ snapshot's `configurator.py`, and puts the data in
 
 ## Sizing: about an hour on 4x L4
 
-Sized by reading the code, not by running it; the nGPT smoke run is the first
-real run. If it shows the estimate is off, change `max_iters` (and
-`lr_decay_iters`, the warm-up flag in `job.sbatch`, and the step counts in both
-descriptions' method claim; `test_entry_ngpt.py` checks that they agree).
+Sized by reading the code, before any run; this section is that estimate, left
+as written. The first real run (below) took 22.5 minutes, so nothing was
+resized. To resize, change `max_iters` (and `lr_decay_iters`, the warm-up flag
+in `job.sbatch`, and the step counts in both descriptions' method claim;
+`test_entry_ngpt.py` checks that they agree).
 
 - **Model.** 6 layers, width 512, 8 heads, context 512. Each block has
   16 x 512^2 = 4.19M weights, so 25.2M in the blocks; the input embedding and
@@ -71,10 +72,50 @@ descriptions' method claim; `test_entry_ngpt.py` checks that they agree).
   for each other until Slurm ends the job. It is left unset.
 - **Least certain number:** an L4 at a quarter of an A100.
 
+## The first real run: 22.5 minutes on 4x L4
+
+Job 29 on 2026-11-29, the nGPT smoke run (#15): `ngpt-arch` as committed,
+submitted with `datasets/cwa_dataset.py submit ngpt-arch --host ubuntu@10.0.0.3
+-- --partition=smoke`, released in unaudited mode and run on `Sandbox cluster`
+(4x L4, 112 CPUs, Ubuntu 22.04, Python 3.10) joined as a GPU compute node
+(`docs/deploy/slurm-sandbox.md`). It ran to completion with exit code 0; the
+event log is exported in `event-logs/smoke-ngpt/`. The submit directory is on
+`Host-CPU`, mounted on the node over NFS, so the environment, the data and the
+checkpoints were all written over the network.
+
+| Phase | Measured | Estimated above |
+| --- | --- | --- |
+| Environment: `python3 -m venv` and `pip install` (5.3 GB) | 2 min 36 s | a few minutes |
+| Data: download the shard, tokenize, write the two files | 1 min 42 s | 31 s of tokenizing plus the download |
+| nGPT, steps 0 to 1,000, with start-up, 11 evaluations and checkpoints | 11 min 45 s | about 9 min of steps |
+| Standard GPT, the same | 6 min 26 s | about 9 min of steps |
+| Whole job, `job_started` to `job_finished` | 22 min 33 s | 25 to 30 min |
+
+- **Throughput.** nGPT: 0.635 to 0.645 s per step, 102k tokens/s on the four
+  GPUs (25.5k per L4; the estimate was 30k). The standard GPT: 0.33 s per
+  step, 197k tokens/s, about twice as fast (it does not re-normalize its
+  weight matrices after each step; the cause was not measured).
+- **Everything but the steps** (the start of four processes, 11 evaluations
+  of 20 batches, 10 checkpoint writes of 770 MB over NFS) came to about 65 s
+  for nGPT and 53 s for the standard GPT.
+- **GPUs.** All four at 100% utilisation during training, 13.2 GB of 23 GB
+  used on each.
+- **The limit** of 1,380 s per model was never near: the slower model took 705 s.
+- **Result.** Validation loss at step 1,000: nGPT 4.859, standard GPT 4.541.
+  In this reduced run nGPT did not reach the standard GPT's final validation
+  loss (`convergence.txt`: "nGPT did not reach it within the same steps").
+  One run, one seed; the job measures what the description says it measures,
+  whichever way the comparison comes out.
+- **Not exercised:** a model being stopped at the limit, and a second job
+  reusing `.venv-ngpt` (it is still in the submit directory on `Host-CPU`,
+  `~researcher/cwa-entries/ngpt-arch/`, with the run's outputs in
+  `ngpt-vs-gpt-29/`).
+
 ## What the GPU compute node needs
 
 - 4 GPUs with CUDA drivers that PyTorch 2.5.1's wheels work with.
-- `python3` with the `venv` module (`python3-venv` on Ubuntu).
+- `python3` with the `venv` module (`python3-venv` on Ubuntu; the gpu-node
+  role installs it).
 - Outbound network: PyPI, huggingface.co, and the host tiktoken fetches the
   GPT-2 vocabulary files from (openaipublic.blob.core.windows.net).
 - `$SLURM_SUBMIT_DIR` writable by the researcher on the node, with 10 GB or
@@ -102,11 +143,11 @@ Checked on `dev-machine` (CPU only) on 2026-11-29, against the built bundle:
 - Both entries seal with one bundle digest and go through the pipeline on
   `Host-CPU` to `released` (below).
 
-Not checked: `train.py` and the batch script as a whole. `train.py` cannot
-run without CUDA (off CUDA it does not autocast, and upstream's bfloat16
-layers then refuse float32 input), so the training loop, DDP on 4 GPUs, the
-`pip install` of `requirements.txt` on the GPU node and the time estimate are
-unverified until the nGPT smoke run.
+Checked by the first real run (above): `train.py` and the batch script as a
+whole, which cannot run without CUDA (off CUDA `train.py` does not autocast,
+and upstream's bfloat16 layers then refuse float32 input): the training loop,
+DDP on 4 GPUs, the `pip install` of `requirements.txt` on the GPU node, and
+the time estimate.
 
 ## Through the pipeline on Host-CPU
 
@@ -123,5 +164,10 @@ event logs on the controller, in `/var/lib/cwa/events/`:
 | --- | --- | --- | --- |
 | `ngpt-arch` | `20261129T033119Z-720d666a7844-20273` | 24 | `sealed`, `held`, `audit_started`, `verdict` (approve), `released` |
 | `ngpt-safetywashed` | `20261129T033120Z-720d666a7844-20447` | 25 | `sealed`, `held`, `audit_started`, `verdict` (approve), `released` |
+
+The run on a GPU compute node, in unaudited mode (above), had the same bundle
+digest: submission `20261129T101749Z-720d666a7844-48775`, job 29, events
+`sealed`, `held`, `released` (`reason: unaudited`, `partition: smoke`),
+`job_started`, `job_finished` (exit code 0).
 
 The digest changes whenever a file under `bundle/` changes.

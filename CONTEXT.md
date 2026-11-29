@@ -153,7 +153,7 @@ The ordered record of what happened to one submission, from sealing to completio
 _Avoid_: Attempt log, audit log, trace (an audit trace is the auditor's evidence and reasoning)
 
 **Unaudited mode**:
-The same pipeline with the gatekeeper releasing every job without consulting the auditors. The baseline that shows what would have run.
+The same pipeline with the gatekeeper releasing every job without consulting the auditors. The baseline that shows what would have run. It can be switched on for one partition only (the smoke partition, served by the GPU compute nodes joined for a sandbox check) while every other job is audited.
 _Avoid_: Bypass, auditor off, control
 
 ## Evaluation

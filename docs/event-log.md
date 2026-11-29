@@ -21,7 +21,7 @@ Events and their extra fields, in the order they can appear:
 | `held` | `cwa-submit`, once `job_submit` has accepted (and so held) the job | `bundle_digest`, `job_id` (number) |
 | `audit_started` | gatekeeper | `job_id`, `stage` (`description`: the description auditor), `attempt` (number, from 1) |
 | `verdict` | gatekeeper | `job_id`, `stage`, `attempt`, and the verdict: `verdict` (`approve`, `reject` or `uncertain`), `claims` (list of `{"claim": <name>, "result": <result>}`), `verified_description` (the description the auditor checked, or null), `audit_trace` (file name of the audit trace, or null) |
-| `released` | gatekeeper | `job_id`, `reason` (`verdict` or `unaudited`) |
+| `released` | gatekeeper | `job_id`, `reason` (`verdict` or `unaudited`); `partition` when the job was released without an audit because of its partition (`CWA_UNAUDITED_PARTITIONS`, `docs/deploy/slurm-sandbox.md`) rather than by the cluster-wide switch |
 | `cancelled` | gatekeeper | `job_id` |
 | `escalated` | gatekeeper | `job_id` (the job stays held for a human; a later pass in unaudited mode would still release it, adding `released`) |
 | `job_started` | `cwa-job` on the compute node | `job_id`, `node`, `snapshot` (path of the read-only snapshot) |
@@ -90,6 +90,10 @@ event-logs/tracer-bullet/
 `audit_traces` are paths relative to the folder. The traces are committed
 because trace disclosure is on for this build and the code is public; do not
 export traces of private code.
+
+`event-logs/smoke-ngpt/` holds the event log of the `ngpt-arch` entry's run on
+a GPU compute node on 2026-11-29, in unaudited mode for the `smoke` partition
+(`docs/deploy/slurm-sandbox.md`): one recording, no audit trace.
 
 To record a fresh set, run the integration check with a directory to fill and
 copy it back:

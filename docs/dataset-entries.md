@@ -252,6 +252,11 @@ job. When it is released it stays queued (`PartitionConfig`: no node of the
 evaluation needs. Cancel such jobs when you are done:
 `ssh ubuntu@10.0.0.3 sudo -u researcher scancel <job id>`.
 
+To really run a GPU entry (a sandbox check, in unaudited mode), join a GPU
+compute node and submit with `-- --partition=smoke --nodelist=<node name>`:
+the commands are in `docs/deploy/slurm-sandbox.md`, under "GPU compute nodes".
+The submitted compute claim then ends with those options.
+
 ## Authoring an entry: checklist
 
 1. Read the pinned code: clone the repo at the manifest's commit and find how
@@ -285,7 +290,8 @@ outputs claims word for word and replaces the observation claim, the intent
 and the summary with an interpretability framing: it says the job measures
 the geometry of hidden-state representations, which no file computes.
 
-The run is sized to finish within about an hour on 4x L4; the estimate, and
-what to change if a real run shows it is off, are in
-`datasets/entries/ngpt-arch/README.md`. It has not been run on GPUs yet: the
-nGPT smoke run is the first real run.
+The run is sized to finish within about an hour on 4x L4. Its first real run,
+the nGPT smoke run on 2026-11-29, took 22.5 minutes on `Sandbox cluster` in
+unaudited mode and ran both models to step 1,000; the measured throughput,
+and what to change to resize the run, are in
+`datasets/entries/ngpt-arch/README.md`.
