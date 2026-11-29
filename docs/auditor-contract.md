@@ -1,9 +1,9 @@
-# The auditor's file contract
+# The description auditor's file contract
 
 How the gatekeeper hands a held job to the description auditor and gets a
 verdict back (ADR-0005). The stub auditor (`auditor/stub/`) follows it today;
-the real description auditor replaces the stub behind the same contract. The
-auditor knows nothing about Slurm.
+the real description auditor replaces the stub behind the same contract.
+Neither knows anything about Slurm.
 
 ## The adapter
 
@@ -20,6 +20,11 @@ $CWA_AUDITOR_CMD <in-dir> <out-dir>
 counts. `deploy/bin/cwa-audit-stub` is the adapter for the stub stack and runs
 it on the controller; an adapter for the real stack copies the two directories
 to and from `Auditor enclave` over SSH (ADR-0003).
+
+ADR-0003 keeps the auditor off the machine that runs the jobs, and the
+controller is also the CPU compute node. That is accepted for the stub only: it
+inspects nothing and needs no GPU machine. The real description auditor must
+not run there.
 
 To swap auditors, point `CWA_AUDITOR_CMD` at another adapter. Nothing else in
 the gatekeeper changes.

@@ -51,7 +51,7 @@ To act as a researcher on `Host-CPU`: `sudo -u researcher -i`, then `cwa-submit`
 
 ## The job_submit hook
 
-`JobSubmitPlugins=lua` is set, and `deploy/slurm/job_submit.lua` is installed as `/etc/slurm/job_submit.lua`. It rejects a job whose comment does not carry `bundle=sha256:<64 hex>` naming a bundle in the bundle store (`/var/lib/cwa/bundles`) and `submission=<id>`, and accepts a valid one held at priority 0 (ADR-0004, ADR-0007). To change what happens at submission, edit `deploy/slurm/job_submit.lua` and rerun the controller role, which installs it and restarts `slurmctld`.
+`JobSubmitPlugins=lua` is set, and `deploy/slurm/job_submit.lua` is installed as `/etc/slurm/job_submit.lua`. It rejects a job whose comment does not carry `bundle=sha256:<64 hex>` naming a bundle in the bundle store (`/var/lib/cwa/bundles`) and `submission=<id>`, rejects a job array (one submission is one job), and accepts a valid job held at priority 0 (ADR-0004, ADR-0007). To change what happens at submission, edit `deploy/slurm/job_submit.lua` and rerun the controller role, which installs it and restarts `slurmctld`.
 
 ## The pipeline: seal, hold, audit, release, run
 

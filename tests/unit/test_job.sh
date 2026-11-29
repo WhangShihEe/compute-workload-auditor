@@ -72,7 +72,7 @@ check "a failing job's exit code is logged" grep -q '"event":"job_finished","job
 run_job "sha256:$hex" job.py
 check "a batch script runs by its #! line" grep -qx "python says hi" "$work/out"
 
-# A job cancelled while it runs: scancel sends SIGTERM to the job's processes.
+# A job stopped while it runs: scancel sends SIGTERM to the job's processes.
 printf '#!/bin/bash\nsleep 30\n' >"$work/code/job.sbatch"
 tar -C "$work/code" -cf "$work/slow.tar" .
 slow=$(sha256sum "$work/slow.tar" | cut -d' ' -f1)
@@ -80,18 +80,18 @@ mv "$work/slow.tar" "$work/store/$slow.tar"
 : >"$work/events/sub-1.jsonl"
 SLURM_JOB_ID=31 CWA_BUNDLE_STORE="$work/store" CWA_EVENT_LOG_DIR="$work/events" CWA_SNAPSHOT_DIR="$work/snapshots" \
     setsid "$repo/deploy/bin/cwa-job" "sha256:$slow" sub-1 job.sbatch >/dev/null 2>&1 &
-cancelled=$!
+stopped=$!
 for _ in $(seq 50); do
     grep -qs job_started "$work/events/sub-1.jsonl" && break
     sleep 0.1
 done
 sleep 0.3
-kill -TERM -- "-$cancelled"
+kill -TERM -- "-$stopped"
 code=0
-wait "$cancelled" || code=$?
-check "a job cancelled while running still logs job finished" \
+wait "$stopped" || code=$?
+check "a job stopped while running still logs job finished" \
     grep -q '"event":"job_finished","job_id":31,"exit_code":143' "$work/events/sub-1.jsonl"
-check "a cancelled job's snapshot is removed" [ ! -e "$work/snapshots/31" ]
+check "a stopped job's snapshot is removed" [ ! -e "$work/snapshots/31" ]
 
 chmod u+w "$work/store/$hex.tar"
 echo tampered >>"$work/store/$hex.tar"

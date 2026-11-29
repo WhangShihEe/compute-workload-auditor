@@ -2,7 +2,7 @@
 # Off-machine tests for cwa-submit: sealing into the bundle store, the digest
 # the job carries, the script that is submitted, the description, and the
 # first two event log entries. sbatch is a fake that records its arguments and
-# the script it was given.
+# the script it was given. Run as an ordinary user: root can write to any bundle.
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

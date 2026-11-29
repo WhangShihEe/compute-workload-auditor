@@ -60,7 +60,7 @@ gpu_nodes_can_join() {
 
 # job_submit turns away a job that was not sealed, and says why.
 unsealed_job_is_rejected() {
-    local out stored
+    local out
     if out=$(sudo -u "$RESEARCHER_USER" -H sbatch --chdir=/tmp --wrap true 2>&1); then
         echo "     an unsealed job was accepted: $out"
         return 1
@@ -70,12 +70,22 @@ unsealed_job_is_rejected() {
     out=$(sudo -u "$RESEARCHER_USER" -H sbatch --chdir=/tmp --wrap true \
         --comment="bundle=sha256:$(printf '0%.0s' $(seq 64))" 2>&1) && return 1
     grep -q "is not in the bundle store" <<<"$out" || { echo "     unclear rejection: $out"; return 1; }
-    # A sealed bundle alone is not enough: the gatekeeper could never find the job's event log.
+}
+
+# A sealed bundle alone is not enough: the job must name its submission, or
+# the gatekeeper could never find its event log. And one submission is one
+# job: a job array is turned away. Run once a bundle has been sealed.
+incomplete_job_is_rejected() {
+    local out stored
     stored=$(find /var/lib/cwa/bundles -name '*.tar' -print -quit)
+    [ -n "$stored" ] || { echo "     no bundle has been sealed yet"; return 1; }
     stored=${stored##*/}
     out=$(sudo -u "$RESEARCHER_USER" -H sbatch --chdir=/tmp --wrap true \
         --comment="bundle=sha256:${stored%.tar}" 2>&1) && return 1
     grep -q "names no submission" <<<"$out" || { echo "     unclear rejection: $out"; return 1; }
+    out=$(cd "$home" && sudo -u "$RESEARCHER_USER" -H cwa-submit --description "$description" hello-world -- --array=0-1 2>&1) &&
+        { echo "     a job array was accepted: $out"; return 1; }
+    grep -q "job arrays are not supported" <<<"$out" || { echo "     unclear rejection: $out"; return 1; }
 }
 
 home=$(getent passwd "$RESEARCHER_USER" | cut -d: -f6)
@@ -232,6 +242,7 @@ check "job_submit plugin hook is enabled" job_submit_hook_enabled
 check "configuration lets GPU compute nodes join" gpu_nodes_can_join
 check "a job without a valid bundle digest is rejected at submission" unsealed_job_is_rejected
 check "unaudited mode: the sealed job is held, released without an audit, and runs from its read-only snapshot" unaudited_job_runs
+check "a sealed job that names no submission, or is a job array, is rejected at submission" incomplete_job_is_rejected
 check "stub auditor approves: the job is released and runs, and the verdict carries the submitted description" approved_job_runs
 check "stub auditor rejects: the job is cancelled and never runs" rejected_job_is_cancelled
 check "stub auditor is uncertain: the job is escalated and stays held" uncertain_job_stays_held

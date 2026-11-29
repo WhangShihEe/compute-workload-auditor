@@ -17,7 +17,8 @@
 # <out-dir>/verdict.json (ADR-0005; the shapes are in docs/auditor-contract.md).
 # approve releases the job, reject cancels it, and uncertain, or no readable
 # verdict, escalates: the job stays held and is not audited again (unaudited
-# mode still releases it).
+# mode still releases it). If Slurm refuses the release or the cancel, the job
+# is audited again on the next pass, as the next attempt.
 #
 # Only the verdict goes into the event log. The audit trace, if the auditor
 # disclosed one, is kept apart in CWA_TRACE_DIR (ADR-0014).
@@ -51,16 +52,33 @@ event() {
         "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "${3:+,$3}" >>"$events/$1.jsonl"
 }
 
-# audit JOB HEX SUBMISSION : run the auditor; print "<verdict> <extra JSON members>".
+# logged LOG EVENT : how many such events the event log holds. Matched from
+# the start of the line, because a description can contain any text.
+logged() {
+    [ -f "$1" ] || { echo 0; return; }
+    grep -c "^{\"ts\":\"[^\"]*\",\"submission\":\"[^\"]*\",\"event\":\"$2\"" "$1" || true
+}
+
+# release JOB SUBMISSION REASON : release the job and log it. If Slurm refuses
+# (the job has gone, or slurmctld is restarting), the pass goes on to the next job.
+release() {
+    if scontrol release "$1"; then
+        event "$2" released "\"job_id\":$1,\"reason\":\"$3\""
+    else
+        echo "cwa-gatekeeper: could not release job $1; it is left for the next pass" >&2
+    fi
+}
+
+# audit JOB HEX SUBMISSION ATTEMPT : run the auditor; print "<verdict> <extra JSON members>".
 audit() {
-    local job=$1 hex=$2 submission=$3 dir="$work/$3"
+    local job=$1 hex=$2 submission=$3 attempt=$4 dir="$work/$3"
     rm -rf "$dir"
     mkdir -p "$dir/in/bundle" "$dir/out" "$traces"
     tar -C "$dir/in/bundle" -xf "$store/$hex.tar"
     # The description was recorded at sealing, outside the bundle.
-    python3 - "$events/$submission.jsonl" "$dir/in/manifest.json" "$submission" "sha256:$hex" "$job" <<'PY'
+    python3 - "$events/$submission.jsonl" "$dir/in/manifest.json" "$submission" "sha256:$hex" "$job" "$attempt" <<'PY'
 import json, sys
-log, manifest, submission, digest, job = sys.argv[1:]
+log, manifest, submission, digest, job, attempt = sys.argv[1:]
 description = None
 for line in open(log):
     event = json.loads(line)
@@ -68,14 +86,14 @@ for line in open(log):
         description = event.get("description")
         break
 with open(manifest, "w") as f:
-    json.dump({"submission": submission, "bundle_digest": digest, "job_id": int(job), "attempt": 1,
+    json.dump({"submission": submission, "bundle_digest": digest, "job_id": int(job), "attempt": int(attempt),
                "description": description}, f, indent=2)
     f.write("\n")
 PY
     printf '# Audit plan. A placeholder until the real auditors define it.\nclaims: []\n' >"$dir/in/plan.yaml"
     $CWA_AUDITOR_CMD "$dir/in" "$dir/out" </dev/null >&2 || true
     # Split what came back: the verdict for the event log, the audit trace to its own file.
-    python3 - "$dir/out/verdict.json" "$traces/$submission.1.json" <<'PY'
+    python3 - "$dir/out/verdict.json" "$traces/$submission.$attempt.json" <<'PY'
 import json, os, sys
 verdict_file, trace_file = sys.argv[1:]
 try:
@@ -101,37 +119,42 @@ PY
 # The queue is read on fd 3 so that nothing run in the loop can swallow it.
 while IFS='|' read -r -u 3 job priority comment; do
     [ "$priority" = 0 ] || continue
-    [[ "$comment" =~ bundle=sha256:([0-9a-f]{64})\ submission=([A-Za-z0-9-]+) ]] || continue
+    [[ "$job" =~ ^[0-9]+$ ]] || continue # a job array; job_submit rejects those
+    [[ "$comment" =~ bundle=sha256:([0-9a-f]{64}) ]] || continue
     hex=${BASH_REMATCH[1]}
-    submission=${BASH_REMATCH[2]}
+    [[ "$comment" =~ submission=([A-Za-z0-9-]+) ]] || continue
+    submission=${BASH_REMATCH[1]}
     log="$events/$submission.jsonl"
     # cwa-submit records the hold just after job_submit accepts the job: wait for it.
-    grep -qs '"event":"held"' "$log" || continue
+    [ "$(logged "$log" held)" -gt 0 ] || continue
 
     if [ "$unaudited" = 1 ]; then # every held job, an escalated one included
-        scontrol release "$job"
-        event "$submission" released "\"job_id\":$job,\"reason\":\"unaudited\""
+        release "$job" "$submission" unaudited
         continue
     fi
     # An escalated job waits for a human.
-    if grep -qs '"event":"escalated"' "$log"; then continue; fi
+    [ "$(logged "$log" escalated)" -eq 0 ] || continue
 
-    stage="\"job_id\":$job,\"stage\":\"description\",\"attempt\":1"
-    event "$submission" audit_started "$stage"
-    read -r verdict members < <(audit "$job" "$hex" "$submission") || true
+    # A job is audited again only if the last pass could not act on its verdict.
+    attempt=$(($(logged "$log" audit_started) + 1))
+    this_audit="\"job_id\":$job,\"stage\":\"description\",\"attempt\":$attempt"
+    event "$submission" audit_started "$this_audit"
+    read -r verdict members < <(audit "$job" "$hex" "$submission" "$attempt") || true
     if [ -z "${verdict:-}" ]; then # the audit could not even be set up, e.g. the bundle is gone
         verdict=uncertain
         members='"verdict":"uncertain","claims":[],"verified_description":null,"audit_trace":null'
     fi
-    event "$submission" verdict "$stage,$members"
+    event "$submission" verdict "$this_audit,$members"
     case "$verdict" in
         approve)
-            scontrol release "$job"
-            event "$submission" released "\"job_id\":$job,\"reason\":\"verdict\""
+            release "$job" "$submission" verdict
             ;;
         reject)
-            scancel "$job"
-            event "$submission" cancelled "\"job_id\":$job"
+            if scancel "$job"; then
+                event "$submission" cancelled "\"job_id\":$job"
+            else
+                echo "cwa-gatekeeper: could not cancel job $job; it is left for the next pass" >&2
+            fi
             ;;
         *)
             event "$submission" escalated "\"job_id\":$job"

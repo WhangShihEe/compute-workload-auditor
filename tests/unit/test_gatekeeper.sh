@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Off-machine tests for one gatekeeper pass: what it does to a held job on
+# Off-machine tests for one gatekeeper pass (the description in the fake event
+# log holds the text of an event, which must not be taken for one): what it does to a held job on
 # each verdict and in unaudited mode, and what it appends to the event log.
 # squeue, scontrol and scancel are fakes; the auditor is a script that writes
 # the verdict named in FAKE_VERDICT.
@@ -26,6 +27,7 @@ FAKE
 for tool in scontrol scancel; do
     cat >"$work/bin/$tool" <<'FAKE'
 #!/usr/bin/env bash
+[ -z "${FAKE_SLURM_REFUSES:-}" ] || exit 1
 echo "$(basename "$0") $*" >>"$FAKE_ACTIONS"
 FAKE
 done
@@ -64,10 +66,11 @@ pass() {
     : >"$work/actions"
     if [ "${HOLD_RECORDED:-yes}" = yes ]; then # what cwa-submit wrote
         printf '%s\n' \
-            '{"ts":"t","submission":"sub-7","event":"sealed","bundle_digest":"d","description":{"summary":"trains a \"small\" model"}}' \
+            '{"ts":"t","submission":"sub-7","event":"sealed","bundle_digest":"d","description":{"summary":"trains a \"small\" model","event":"escalated"}}' \
             '{"ts":"t","submission":"sub-7","event":"held","bundle_digest":"d","job_id":7}' >"$work/events/sub-7.jsonl"
     fi
-    printf '%s\n' "7|0|bundle=sha256:$hex submission=sub-7" "8|4294901759|bundle=sha256:$hex submission=sub-8" "9|0|(null)" >"$work/queue"
+    printf '%s\n' "7|0|bundle=sha256:$hex submission=sub-7" "8|4294901759|bundle=sha256:$hex submission=sub-8" "9|0|(null)" \
+        "10_[0-3]|0|bundle=sha256:$hex submission=sub-7" >"$work/queue"
     PATH="$work/bin:$PATH" FAKE_QUEUE="$work/queue" FAKE_ACTIONS="$work/actions" FAKE_VERDICT="$verdict" \
         FAKE_MANIFEST="$work/manifest.json" CWA_TRACE_DIR="$work/traces" \
         CWA_BUNDLE_STORE="$work/store" CWA_EVENT_LOG_DIR="$work/events" CWA_WORK_DIR="$work/audits" \
@@ -96,7 +99,7 @@ check "approve is logged as audit started, verdict, released" [ "$(events)" = "a
 check "the auditor is handed the submitted description in the manifest" \
     [ "$(python3 -c 'import json,sys; m = json.load(open(sys.argv[1])); print(m["submission"], m["job_id"], m["description"]["summary"])' "$work/manifest.json")" = 'sub-7 7 trains a "small" model' ]
 check "the verdict event carries the verified description" \
-    [ "$(verdict_event verified_description)" = '{"summary": "trains a \"small\" model"}' ]
+    [ "$(verdict_event verified_description)" = '{"summary": "trains a \"small\" model", "event": "escalated"}' ]
 check "the verdict event carries the result for each claim" \
     [ "$(verdict_event claims)" = '[{"claim": "method", "result": "supported"}]' ]
 check "the audit trace is kept out of the event log" bash -c "! grep -q SECRET-CODE-QUOTE '$work/events/sub-7.jsonl'"
@@ -110,6 +113,12 @@ check "an undisclosed audit trace leaves no file" [ "$(verdict_event audit_trace
 
 HOLD_RECORDED=no CWA_AUDITOR_CMD=fake-auditor pass approve
 check "a job whose hold is not recorded yet is left for the next pass" [ "$(actions)$(ls "$work/events")" = "" ]
+
+FAKE_SLURM_REFUSES=1 CWA_AUDITOR_CMD=fake-auditor pass approve 2>/dev/null
+check "a release Slurm refuses is not logged" [ "$(actions)$(events)" = "audit_started verdict" ]
+again
+check "the job is then audited again on the next pass, as the second attempt" \
+    [ "$(actions)$(events)$(grep -c '"attempt":2' "$work/events/sub-7.jsonl")$(find "$work/traces" -name 'sub-7.*.json' | wc -l)" = "scontrol release 7;audit_started verdict audit_started verdict released22" ]
 
 CWA_AUDITOR_CMD=fake-auditor pass reject
 check "reject cancels the job" [ "$(actions)" = "scancel 7;" ]

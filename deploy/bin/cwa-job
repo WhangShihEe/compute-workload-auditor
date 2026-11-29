@@ -65,8 +65,8 @@ interpreter=/bin/bash
 IFS= read -r first <"$script" || true
 case "$first" in '#!'*) interpreter=${first#'#!'} ;; esac
 export CWA_SNAPSHOT=$snapshot
-# scancel sends SIGTERM to the job's processes. Outlive the batch script, so
-# that its end is still logged and the snapshot removed.
+# scancel, or the time limit, sends SIGTERM to the job's processes. Outlive
+# the batch script, so that its end is still logged and the snapshot removed.
 trap : TERM
 # shellcheck disable=SC2086  # a #! line may carry an argument
 $interpreter "./$script"

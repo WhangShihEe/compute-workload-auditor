@@ -27,7 +27,6 @@ set -euo pipefail
 
 store=${CWA_BUNDLE_STORE:-/var/lib/cwa/bundles}
 events=${CWA_EVENT_LOG_DIR:-/var/lib/cwa/events}
-run_job=${CWA_JOB_CMD:-/usr/local/bin/cwa-job}
 
 usage() { echo "usage: cwa-submit --description <file> <dir> [batch-script] [-- sbatch options...]" >&2; exit 2; }
 
@@ -90,7 +89,7 @@ wrapper="$wrapper_dir/$(basename "$script")"
 {
     echo '#!/bin/bash'
     awk 'NR == 1 && /^#!/ {next} /^#SBATCH/ {print; next} /^#/ || /^[[:space:]]*$/ {next} {exit}' "$dir/$script"
-    printf 'exec %q %q %q %q\n' "$run_job" "$digest" "$submission" "$script"
+    printf 'exec /usr/local/bin/cwa-job %q %q %q\n' "$digest" "$submission" "$script"
 } >"$wrapper"
 
 # Submit. job_submit holds every job it accepts, so acceptance means held.

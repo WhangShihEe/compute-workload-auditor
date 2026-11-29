@@ -68,9 +68,8 @@ def main():
     decision = os.environ.get("STUB_VERDICT", "approve")
     if decision not in CLAIM_RESULT:
         sys.exit(f"stub auditor: STUB_VERDICT must be approve, reject or uncertain, not {decision!r}")
-    disclose = os.environ.get("TRACE_DISCLOSURE", "on").lower() not in ("off", "0", "false", "no")
-    result = audit(in_dir, decision, disclose)
-    (out_dir / "verdict.json").write_text(json.dumps(result, indent=2) + "\n")
+    disclose = os.environ.get("TRACE_DISCLOSURE", "on") != "off"
+    (out_dir / "verdict.json").write_text(json.dumps(audit(in_dir, decision, disclose), indent=2) + "\n")
 
 
 if __name__ == "__main__":

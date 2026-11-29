@@ -38,7 +38,8 @@ Things a reader should not assume:
 
 - A missing or unreadable verdict is recorded as `uncertain` with `claims: []` and `verified_description: null`.
 - A released job may wait in the queue: `job_started` can come much later than `released`, or never.
-- A job cancelled while it runs normally ends with `job_finished` and `exit_code` 143 (it was sent SIGTERM), but a job that is killed outright leaves `job_started` without `job_finished`.
+- A job stopped while it runs (`scancel`, or its time limit) normally ends with `job_finished` and `exit_code` 143 (it was sent SIGTERM), but a job that is killed outright leaves `job_started` without `job_finished`.
+- `attempt` is 1 unless Slurm refused the gatekeeper's release or cancel after a verdict; the job is then audited again on the next pass, and the log holds a second `audit_started` and `verdict` with `attempt` 2.
 - `description` and `verified_description` are whatever JSON the researcher submitted; the pipeline does not interpret them. The stub auditor reads claim names from the keys of a `claims` object if there is one.
 - Readers should ignore fields and events they do not know: later stages (the policy auditor) add their own.
 

@@ -34,6 +34,10 @@ function slurm_job_submit(job_desc, part_list, submit_uid)
     if string.match(job_desc.comment, "submission=[%w-]+") == nil then
         return reject("it names no submission")
     end
+    -- The gatekeeper audits and releases one job per submission.
+    if job_desc.array_inx ~= nil then
+        return reject("job arrays are not supported")
+    end
     job_desc.priority = 0
     return slurm.SUCCESS
 end
