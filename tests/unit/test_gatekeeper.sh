@@ -103,7 +103,7 @@ check "the audit trace is kept out of the event log" bash -c "! grep -q SECRET-C
 check "the audit trace is kept in its own file, named by the verdict event" \
     grep -q SECRET-CODE-QUOTE "$work/traces/$(verdict_event audit_trace | tr -d '"')"
 check "only the held, sealed job is audited" \
-    [ "$(cd "$work" && find events audits -mindepth 1 -maxdepth 1 | sort | tr '\n' ' ')" = "audits/sub-7 events/sub-7.jsonl " ]
+    [ "$(cd "$work" && find events audits -mindepth 1 -maxdepth 1 -not -name '.*' | sort | tr '\n' ' ')" = "audits/sub-7 events/sub-7.jsonl " ]
 
 FAKE_TRACE=no CWA_AUDITOR_CMD=fake-auditor pass approve
 check "an undisclosed audit trace leaves no file" [ "$(verdict_event audit_trace)$(ls "$work/traces")" = null ]
@@ -120,6 +120,11 @@ check "uncertain leaves the job held" [ "$(actions)" = "" ]
 check "uncertain is logged as escalated" [ "$(events)" = "audit_started verdict escalated" ]
 again
 check "an escalated job is not audited again" [ "$(actions)$(events)" = "audit_started verdict escalated" ]
+PATH="$work/bin:$PATH" FAKE_QUEUE="$work/queue" FAKE_ACTIONS="$work/actions" CWA_TRACE_DIR="$work/traces" \
+    CWA_BUNDLE_STORE="$work/store" CWA_EVENT_LOG_DIR="$work/events" CWA_WORK_DIR="$work/audits" \
+    "$repo/deploy/bin/cwa-gatekeeper" --unaudited
+check "unaudited mode releases an escalated job too" \
+    [ "$(actions)$(events)" = "scontrol release 7;audit_started verdict escalated released" ]
 
 CWA_AUDITOR_CMD=fake-auditor pass none
 check "an auditor that writes no verdict leaves the job held" [ "$(actions)$(events)" = "audit_started verdict escalated" ]

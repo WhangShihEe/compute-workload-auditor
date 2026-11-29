@@ -60,15 +60,22 @@ gpu_nodes_can_join() {
 
 # job_submit turns away a job that was not sealed, and says why.
 unsealed_job_is_rejected() {
-    local out
+    local out stored
     if out=$(sudo -u "$RESEARCHER_USER" -H sbatch --chdir=/tmp --wrap true 2>&1); then
         echo "     an unsealed job was accepted: $out"
         return 1
     fi
     grep -q "carries no bundle digest" <<<"$out" || { echo "     unclear rejection: $out"; return 1; }
+    grep -q "cwa-submit --description" <<<"$out" || { echo "     the rejection does not say what to do: $out"; return 1; }
     out=$(sudo -u "$RESEARCHER_USER" -H sbatch --chdir=/tmp --wrap true \
         --comment="bundle=sha256:$(printf '0%.0s' $(seq 64))" 2>&1) && return 1
     grep -q "is not in the bundle store" <<<"$out" || { echo "     unclear rejection: $out"; return 1; }
+    # A sealed bundle alone is not enough: the gatekeeper could never find the job's event log.
+    stored=$(find /var/lib/cwa/bundles -name '*.tar' -print -quit)
+    stored=${stored##*/}
+    out=$(sudo -u "$RESEARCHER_USER" -H sbatch --chdir=/tmp --wrap true \
+        --comment="bundle=sha256:${stored%.tar}" 2>&1) && return 1
+    grep -q "names no submission" <<<"$out" || { echo "     unclear rejection: $out"; return 1; }
 }
 
 home=$(getent passwd "$RESEARCHER_USER" | cut -d: -f6)
@@ -202,15 +209,14 @@ uncertain_job_stays_held() {
     record audited-uncertain audited
 }
 
-# The installed timer, with no pass run by hand, picks the job up.
+# The installed timer, with no pass run by hand, picks the job up and audits
+# it with the installed settings: the stub auditor stack, set to approve.
 timer_releases_job() {
     systemctl start cwa-gatekeeper.timer
     submit_dummy || return 1
-    for _ in $(seq 90); do
-        case "$(event_names)" in *" released job_started job_finished") return 0 ;; esac
-        sleep 1
-    done
-    echo "     the gatekeeper timer did not release job $job: $(event_names)"
+    logged "sealed held audit_started verdict released job_started job_finished" 90 && return 0
+    [ ! -e /etc/cwa/gatekeeper.local.env ] ||
+        echo "     /etc/cwa/gatekeeper.local.env overrides the gatekeeper's settings on this machine"
     return 1
 }
 

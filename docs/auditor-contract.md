@@ -33,7 +33,10 @@ the gatekeeper changes.
 | `/in/plan.yaml` | The audit plan. A placeholder (`claims: []`) until the real auditors define it. |
 
 The gatekeeper does not re-verify the bundle against its digest before the
-audit (deferred by ADR-0013).
+audit: ADR-0007 asks for it and ADR-0013 defers it with the rest of the
+tamper-proofing. `cwa-job` does check the bundle against its digest before it
+unpacks the snapshot, because that check is part of what a snapshot is
+(`CONTEXT.md`).
 
 ## `/out/verdict.json` (the only file written)
 

@@ -8,9 +8,12 @@
 #
 # The batch script starts in the snapshot, with CWA_SNAPSHOT naming it; the
 # snapshot cannot be written to, so a job writes its results elsewhere (for
-# example under $SLURM_SUBMIT_DIR). The snapshot is removed when the job ends.
+# example under $SLURM_SUBMIT_DIR). The snapshot is removed when the job
+# ends, unless the job is killed outright.
 # Appends job_started and job_finished to the submission's event log
 # (docs/event-log.md). Runs as the researcher, like any batch script.
+# The messages passed to refuse go into the event log as JSON strings: keep
+# quotes, backslashes and anything the researcher chose out of them.
 #
 # Installed as /usr/local/bin/cwa-job by deploy/roles/controller.sh.
 set -uo pipefail
@@ -52,7 +55,7 @@ remove_snapshot # a leftover from an earlier job with the same id
 if ! { mkdir -p "$snapshot" && tar -C "$snapshot" -xf "$store/$hex.tar"; }; then
     refuse "the bundle could not be unpacked into a snapshot"
 fi
-[ -f "$snapshot/$script" ] || refuse "the bundle holds no batch script $script"
+[ -f "$snapshot/$script" ] || refuse "the bundle does not hold the batch script"
 chmod -R a-w "$snapshot"
 
 event job_started "\"node\":\"$node\",\"snapshot\":\"$snapshot\""
@@ -62,6 +65,9 @@ interpreter=/bin/bash
 IFS= read -r first <"$script" || true
 case "$first" in '#!'*) interpreter=${first#'#!'} ;; esac
 export CWA_SNAPSHOT=$snapshot
+# scancel sends SIGTERM to the job's processes. Outlive the batch script, so
+# that its end is still logged and the snapshot removed.
+trap : TERM
 # shellcheck disable=SC2086  # a #! line may carry an argument
 $interpreter "./$script"
 code=$?

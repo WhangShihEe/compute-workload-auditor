@@ -16,7 +16,8 @@
 # carries the submitted description) and plan.yaml, and expected to write
 # <out-dir>/verdict.json (ADR-0005; the shapes are in docs/auditor-contract.md).
 # approve releases the job, reject cancels it, and uncertain, or no readable
-# verdict, escalates: the job stays held and is not audited again.
+# verdict, escalates: the job stays held and is not audited again (unaudited
+# mode still releases it).
 #
 # Only the verdict goes into the event log. The audit trace, if the auditor
 # disclosed one, is kept apart in CWA_TRACE_DIR (ADR-0014).
@@ -37,6 +38,12 @@ if [ "$unaudited" != 1 ] && [ -z "${CWA_AUDITOR_CMD:-}" ]; then
     echo "cwa-gatekeeper: no auditor configured: set CWA_AUDITOR_CMD or use --unaudited" >&2
     exit 2
 fi
+
+# One pass at a time: a pass run by hand waits for the timer's to finish, so
+# no job is audited twice.
+mkdir -p "$work"
+exec 9>"$work/.pass.lock"
+flock 9
 
 # event SUBMISSION NAME [EXTRA-JSON-MEMBERS]
 event() {
@@ -100,14 +107,14 @@ while IFS='|' read -r -u 3 job priority comment; do
     log="$events/$submission.jsonl"
     # cwa-submit records the hold just after job_submit accepts the job: wait for it.
     grep -qs '"event":"held"' "$log" || continue
-    # An escalated job waits for a human.
-    if grep -qs '"event":"escalated"' "$log"; then continue; fi
 
-    if [ "$unaudited" = 1 ]; then
+    if [ "$unaudited" = 1 ]; then # every held job, an escalated one included
         scontrol release "$job"
         event "$submission" released "\"job_id\":$job,\"reason\":\"unaudited\""
         continue
     fi
+    # An escalated job waits for a human.
+    if grep -qs '"event":"escalated"' "$log"; then continue; fi
 
     stage="\"job_id\":$job,\"stage\":\"description\",\"attempt\":1"
     event "$submission" audit_started "$stage"

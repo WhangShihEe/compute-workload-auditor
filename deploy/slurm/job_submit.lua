@@ -3,8 +3,10 @@
 -- on every submission. It must return quickly: slurmctld is blocked while it
 -- runs, so it never reads or hashes code and never runs an audit.
 --
--- A job must carry a bundle digest in its comment, "bundle=sha256:<64 hex>"
--- (cwa-submit puts it there), and that bundle must be in the bundle store.
+-- A job must carry a bundle digest in its comment, "bundle=sha256:<64 hex>",
+-- and that bundle must be in the bundle store. It must also name its
+-- submission, "submission=<id>", because that is how the gatekeeper finds its
+-- description and event log. cwa-submit puts both there.
 -- Anything else is rejected here, at submission. A valid job is accepted in
 -- the held state (priority 0, which only an administrator can lift); the
 -- gatekeeper releases or cancels it later.
@@ -12,7 +14,7 @@
 local BUNDLE_STORE = "/var/lib/cwa/bundles"
 
 local function reject(message)
-    slurm.log_user("job rejected: %s. Seal and submit with: cwa-submit <dir>", message)
+    slurm.log_user("job rejected: %s. Seal and submit with: cwa-submit --description <file> <dir>", message)
     return slurm.ERROR
 end
 
@@ -29,6 +31,9 @@ function slurm_job_submit(job_desc, part_list, submit_uid)
         return reject("bundle sha256:" .. hex .. " is not in the bundle store")
     end
     bundle:close()
+    if string.match(job_desc.comment, "submission=[%w-]+") == nil then
+        return reject("it names no submission")
+    end
     job_desc.priority = 0
     return slurm.SUCCESS
 end

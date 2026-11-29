@@ -23,7 +23,7 @@ Events and their extra fields, in the order they can appear:
 | `verdict` | gatekeeper | `job_id`, `stage`, `attempt`, and the verdict: `verdict` (`approve`, `reject` or `uncertain`), `claims` (list of `{"claim": <name>, "result": <result>}`), `verified_description` (the description the auditor checked, or null), `audit_trace` (file name of the audit trace, or null) |
 | `released` | gatekeeper | `job_id`, `reason` (`verdict` or `unaudited`) |
 | `cancelled` | gatekeeper | `job_id` |
-| `escalated` | gatekeeper | `job_id` (the job stays held for a human) |
+| `escalated` | gatekeeper | `job_id` (the job stays held for a human; a later pass in unaudited mode would still release it, adding `released`) |
 | `job_started` | `cwa-job` on the compute node | `job_id`, `node`, `snapshot` (path of the read-only snapshot) |
 | `job_finished` | `cwa-job` on the compute node | `job_id`, `exit_code`; `error` (string) when the job was refused before it started, for example because the bundle no longer matched its digest |
 
@@ -38,7 +38,7 @@ Things a reader should not assume:
 
 - A missing or unreadable verdict is recorded as `uncertain` with `claims: []` and `verified_description: null`.
 - A released job may wait in the queue: `job_started` can come much later than `released`, or never.
-- A job that is cancelled or killed while it runs leaves `job_started` without `job_finished`.
+- A job cancelled while it runs normally ends with `job_finished` and `exit_code` 143 (it was sent SIGTERM), but a job that is killed outright leaves `job_started` without `job_finished`.
 - `description` and `verified_description` are whatever JSON the researcher submitted; the pipeline does not interpret them. The stub auditor reads claim names from the keys of a `claims` object if there is one.
 - Readers should ignore fields and events they do not know: later stages (the policy auditor) add their own.
 
