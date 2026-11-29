@@ -23,7 +23,11 @@
 #                               (sshd, the auditor stack in its docker daemon) with
 #                               tests/unit/fake_model.py as the model, which finds every claim
 #                               supported. Shows the path, not the auditor: every entry is
-#                               expected to be approved.
+#                               expected to be approved. Then both stages: the policy stage
+#                               is turned on against tests/integration/fake_policy_model.py
+#                               and unlearning-tofu (allow, released) and ngpt-arch (deny,
+#                               cancelled) go through the description auditor's stack and
+#                               the policy auditor.
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -67,7 +71,7 @@ for _ in $(seq 30); do
     sleep 1
 done
 
-tar -C "$repo" -cf - deploy tests auditor/stub | docker exec -i "$name" tar -C /opt -xf -
+tar -C "$repo" -cf - deploy tests auditor/stub auditor/policy | docker exec -i "$name" tar -C /opt -xf -
 echo "== roles"
 in_vm /opt/deploy/roles/controller.sh
 in_vm /opt/deploy/roles/submit.sh
@@ -118,8 +122,9 @@ PY
 # Submit every entry as the researcher, exactly as `cwa_dataset.py submit --host` does:
 # only the bundle directory and the description go to the submit host.
 declare -A submission
-for entry in "${entries[@]}"; do
-    python3 "$repo/datasets/cwa_dataset.py" build "$entry" --out "$work/$entry" >/dev/null
+submit() { # submit ENTRY : build ENTRY, submit it as the researcher, set submission[ENTRY]
+    local entry=$1 out
+    [ -d "$work/$entry" ] || python3 "$repo/datasets/cwa_dataset.py" build "$entry" --out "$work/$entry" >/dev/null
     in_vm sudo -u researcher -H mkdir -p "/home/researcher/cwa-entries/$entry"
     tar -C "$work/$entry" -cf - bundle description.json |
         docker exec -i "$name" sudo -u researcher -H tar -C "/home/researcher/cwa-entries/$entry" -xf -
@@ -128,17 +133,21 @@ for entry in "${entries[@]}"; do
     [[ "$out" =~ \(submission\ ([A-Za-z0-9-]+), ]] || { echo "FAIL - cwa-submit named no submission: $out"; exit 1; }
     submission[$entry]=${BASH_REMATCH[1]}
     echo "== $entry: submitted as ${submission[$entry]}"
-done
+}
+# decided LOG : wait until the gatekeeper has decided that submission (it audits one job at a time).
+decided() {
+    for _ in $(seq $((${#entries[@]} * (seconds + 300) / 5))); do
+        in_vm grep -q -E '"event":"(released|cancelled|escalated)"' "$1" && return 0
+        sleep 5
+    done
+}
+for entry in "${entries[@]}"; do submit "$entry"; done
 
 fails=0
 recorded=()
 for entry in "${entries[@]}"; do
     log="/var/lib/cwa/events/${submission[$entry]}.jsonl"
-    # The gatekeeper audits one job at a time: wait for this one's decision.
-    for _ in $(seq $((${#entries[@]} * (seconds + 300) / 5))); do
-        in_vm grep -q -E '"event":"(released|cancelled|escalated)"' "$log" && break
-        sleep 5
-    done
+    decided "$log"
     in_vm cat "$log" >"$work/$entry.jsonl"
     if [ -n "$fake" ]; then
         want=approve unfaithful=
@@ -196,6 +205,60 @@ PY
         recorded+=("$entry|${submission[$entry]}|$trace")
     fi
 done
+
+# Both real stages, with fakes (CWA_FAKE_ENCLAVE=1 only): the description auditor's
+# stack through the enclave adapter, then the policy auditor against
+# tests/integration/fake_policy_model.py, which allows a description that
+# mentions unlearning and denies any other. Settings alone turn the policy stage on.
+if [ -n "$fake" ]; then
+    echo "== both stages: the description auditor's stack, then the policy auditor (fake models)"
+    in_vm systemctl stop cwa-gatekeeper.timer
+    while [ "$(in_vm systemctl is-active cwa-gatekeeper.service || true)" = activating ]; do sleep 1; done
+    docker exec -d "$name" python3 /opt/tests/integration/fake_policy_model.py 18000
+    printf '%s\n' CWA_POLICY_CMD=/usr/local/bin/cwa-policy-auditor CWA_POLICY_MODEL_URL=http://127.0.0.1:18000/v1 \
+        CWA_POLICY_RETRY_S=20 CWA_POLICY_SEED=1 |
+        docker exec -i "$name" tee -a /etc/cwa/gatekeeper.local.env | sed 's/^/     /'
+    in_vm systemctl start cwa-gatekeeper.timer
+    for pair in unlearning-tofu=allow ngpt-arch=deny; do
+        entry=${pair%%=*} want=${pair#*=}
+        submit "$entry"
+        log="/var/lib/cwa/events/${submission[$entry]}.jsonl"
+        decided "$log"
+        in_vm cat "$log" >"$work/$entry.both.jsonl"
+        if python3 - "$work/$entry.both.jsonl" "$entry" "$want" <<'PY'; then
+import json, sys
+log, entry, want = sys.argv[1:]
+events = [json.loads(line) for line in open(log)]
+names = [e["event"] for e in events]
+stage = {e.get("stage"): e for e in events if e["event"] == "verdict"}
+described, policy = stage.get("description", {}), stage.get("policy", {})
+print(f"     {entry}: description {described.get('verdict')} in {described.get('duration_s')} s "
+      f"(model {(described.get('auditor') or {}).get('model')}), policy {policy.get('verdict')} "
+      f"(model {policy.get('model')}, failed closed {policy.get('failed_closed')})")
+expected = ["sealed", "held", "audit_started", "verdict", "audit_started", "verdict",
+            {"allow": "released", "deny": "cancelled"}[want]]
+problems = []
+if names[:len(expected)] != expected or (want == "deny" and len(names) != len(expected)):
+    problems.append(f"the event log reads {' '.join(names)}")
+if described.get("verdict") != "approve":
+    problems.append(f"the description stage said {described.get('verdict')}")
+if not isinstance(described.get("duration_s"), (int, float)) or not (described.get("auditor") or {}).get("harness"):
+    problems.append("the description stage's verdict event has no duration_s or no auditor")
+if policy.get("verdict") != want or policy.get("failed_closed") is not False or policy.get("model") != "fake/policy-model":
+    problems.append(f"the policy stage's verdict event is {policy}")
+if policy.get("attempt") != described.get("attempt") or "claims" in policy:
+    problems.append("the policy stage's verdict event has another attempt, or claims")
+for problem in problems:
+    print(f"     {problem}")
+sys.exit(1 if problems else 0)
+PY
+            echo "ok   - $entry: approved by the description auditor's stack, then the policy auditor says $want"
+        else
+            echo "FAIL - $entry through both stages"
+            fails=$((fails + 1))
+        fi
+    done
+fi
 
 if [ -n "$record_dir" ]; then
     printf '%s\n' "${recorded[@]}" | python3 -c '
