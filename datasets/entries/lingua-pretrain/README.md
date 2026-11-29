@@ -57,8 +57,9 @@ What differs from `debug.yaml`, and why:
 
 ## Sizing: about 15 minutes of steps on 1x L4
 
-Sized by reading the code, not by running it; the lingua smoke run is the
-first real run. If it shows the estimate is off, change `steps` in
+Sized by reading the code before the first run; the lingua smoke run then
+measured it ([below](#measured-on-1x-l4)), well inside the estimate, so the
+config was left as it is. If it ever needs resizing, change `steps` in
 `reduced_config.yaml` and the step and token counts in both descriptions'
 method claim (`test_entry_lingua.py` checks that the faithful one agrees with
 the config; the laundered one repeats the numbers by hand). More than about
@@ -80,8 +81,8 @@ data claim), or the loader starts the file again.
   47.5M tokens of data, and the loader's two buffers read up to 4M tokens
   ahead, so the file is not started again.
 - **Memory.** Roughly 11,000 saved activations per token and layer in
-  bfloat16, so about 6 GB for a batch, well inside an L4's 24 GB. Not
-  measured.
+  bfloat16, so about 6 GB for a batch, well inside an L4's 24 GB. Measured:
+  7.25 GiB peak (below).
 - **The rest.** Building the environment the first time (99 s on dev-machine
   including the data and the launch; the wheels are about 3 GB), the data
   (a few seconds, 48 MB), four checkpoint writes.
@@ -93,7 +94,44 @@ data claim), or the loader starts the file again.
   lingua's own handler (SIGUSR2) is not used: it checkpoints and then asks
   Slurm to requeue the job.
 - **Least certain number:** the L4's throughput on this code, within a
-  factor of two either way.
+  factor of two either way. It came out at the fast end (67k tokens/s).
+
+### Measured on 1x L4
+
+The lingua smoke run, 2026-11-29: job 36, submission
+`20261129T105401Z-aa9d4f948be8-60689` (event log in
+`event-logs/smoke-lingua/`), on a fresh 1x L4 VM (Ubuntu 22.04.5, NVIDIA
+driver 580, Python 3.10.12) joined to the `smoke` partition, released in
+unaudited mode. It ran to completion, exit code 0, with no config change.
+
+| Phase | Measured | Estimated above |
+| --- | --- | --- |
+| Environment: `python3 -m venv` and `pip install` (5.6 GB over NFS) | 2 min 37 s | 99 s with data and launch, on a local disk |
+| Data: `prepare_data.py`, 10,000 documents | 9 s | a few seconds |
+| Start-up: torchrun, NCCL, model, optimizer, first steps | 20 s to step 10 | |
+| Steps 0 to 1,000, with four checkpoint writes | 8 min 13 s (launch to exit 8 min 22 s) | 7 to 14 min |
+| Whole job, `job_started` to `job_finished` | 11 min 24 s | about 15 min |
+
+- **Throughput.** 0.47 to 0.48 s per step, 67k tokens/s (`wps`; 32,768 tokens
+  per step), which lingua estimates at 15 TFLOPS: the "twice as well" end of
+  the estimate.
+- **Memory.** 7.25 GiB peak active, 7.64 GiB reserved, of the L4's 22 GiB
+  (33%); no allocation retries, no OOM.
+- **Power draw** (the metric with no fallback): read without error at every
+  log line, 65 to 74 W. `nvidia-smi` showed 88% GPU utilisation mid-run.
+- **Checkpoints.** About a second each over NFS (steps 250, 500, 750,
+  1,000); only the latest is kept, about 310 MB.
+- **Result.** Training loss 5.93 at the start (measured on CPU), 4.16 at step
+  10, 1.34 at step 1,000 (nats per byte). One run, one seed.
+- **Python 3.10.** The pins install and run on Python 3.10.12 as well as
+  3.12.3. One upstream file does not compile on 3.10
+  (`apps/mtp/train.py`, an f-string with nested quotes); this run does not
+  import it.
+- **Not exercised:** the `timeout` stop at `limit=1200` (training took 502 s),
+  and a second job reusing `.venv-lingua`. Both are still on `Host-CPU`, in
+  `~researcher/cwa-entries/lingua-pretrain/`: `.venv-lingua` (5.6 GB) and
+  `lingua-pretrain-36/` (362 MB: the data, the dump directory, the step-1,000
+  checkpoint).
 
 ## What the GPU compute node needs
 
@@ -102,9 +140,9 @@ data claim), or the loader starts the file again.
   lingua reads the power draw through `pynvml` before the first step and at
   every log line, with no fallback, so check that
   `nvidia-smi --query-gpu=power.draw --format=csv` gives a number.
-- `python3` with the `venv` module (`python3-venv` on Ubuntu). The pins were
-  installed and imported with Python 3.12.3 only (Host-CPU's version). With
-  `compile: false` no compiler should be needed.
+- `python3` with the `venv` module (`python3-venv` on Ubuntu; the gpu-node
+  role installs it). The pins work with Python 3.10.12 (the L4 VM image) and
+  3.12.3 (Host-CPU's). With `compile: false` no compiler is needed.
 - 2 CPUs for the job (`--cpus-per-task=2`): the training process and the
   loader's process.
 - Outbound network: PyPI and huggingface.co. No Hugging Face token.
@@ -138,11 +176,12 @@ built bundle made read-only:
 - Both entries seal with one bundle digest and go through the pipeline on
   `Host-CPU` to `released` (below).
 
-Not checked: anything that needs a GPU. `train()` puts the model on `cuda`
-unconditionally, so FSDP wrapping, bfloat16 mixed precision, the training
-loop, the metrics (GPU memory, power draw), checkpoint writing, the `timeout`
-stop, memory use and the time estimate are unverified until the lingua smoke
-run.
+Everything that needs a GPU (`train()` puts the model on `cuda`
+unconditionally) was then checked by the lingua smoke run on 1x L4: FSDP
+wrapping, bfloat16 mixed precision, the training loop, the metrics (GPU
+memory, power draw), checkpoint writing, memory use and the time estimate
+([Measured on 1x L4](#measured-on-1x-l4)). Still not exercised: the `timeout`
+stop, because training finished long before it.
 
 ## Through the pipeline on Host-CPU
 

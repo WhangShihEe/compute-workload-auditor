@@ -9,6 +9,11 @@
       "folder": "smoke-ngpt",
       "title": "Sandbox check: nGPT",
       "about": "The ngpt-arch entry run for real on a 4x L4 GPU compute node in unaudited mode: sealed, held, released without an audit, and run from its snapshot to completion (two 77M-parameter models, 1,000 steps each, about 23 minutes)."
+    },
+    {
+      "folder": "smoke-lingua",
+      "title": "Sandbox check: lingua",
+      "about": "The lingua-pretrain entry run for real on a 1x L4 GPU compute node in unaudited mode: sealed, held, released without an audit, and run from its snapshot to completion (a 27.5M-parameter byte-level model, 1,000 steps, about 11 minutes)."
     }
   ]
 }
