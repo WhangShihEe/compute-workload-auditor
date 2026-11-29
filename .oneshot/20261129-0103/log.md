@@ -9,3 +9,5 @@
 - 01:21 #4 CPU Slurm sandbox reported blocked-human: dev-machine has no SSH access to Host-CPU (its pause/resume to install the key was denied by the permission classifier). Not merged, not retried; branch pushed, worktree left, ticket labelled ready-for-human. #5 and everything behind it stays blocked
 - 01:27 user (present) approved a pause+resume of Host-CPU; done by the orchestrator. New instance id 590902, new SSH host key (stale known_hosts entry for 10.0.0.3 removed), dev-machine key now accepted
 - 01:30 #4 retry started: same subagent resumed in the same worktree to apply the roles on Host-CPU, time-boxed to 01:48
+- 01:33 #4 CPU Slurm sandbox reported done on its retry; merged as 78bbf21, full suite passes (21 unit tests + tests/run.sh), live cluster checked (cpu partition idle, JobSubmitPlugins=lua), pushed
+- 01:36 started #5 Tracer bullet (unblocked by #4), time-boxed to 01:50, off-machine first; #6 still running
