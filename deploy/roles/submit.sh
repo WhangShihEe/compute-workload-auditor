@@ -17,7 +17,7 @@ require_root
 
 RESEARCHER_USER=${RESEARCHER_USER:-researcher}
 
-apt_install munge slurm-client
+apt_install munge slurm-client python3 # python3: cwa-submit reads the description with it
 
 [ -s "$SLURM_CONF_DIR/slurm.conf" ] ||
     die "$SLURM_CONF_DIR/slurm.conf missing: run controller.sh first (a separate submit host needs the controller's slurm.conf and munge key)"

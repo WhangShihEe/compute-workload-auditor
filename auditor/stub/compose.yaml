@@ -1,0 +1,34 @@
+# The stub auditor Compose stack: a stand-in for the description auditor that
+# follows the same file contract (ADR-0005, docs/auditor-contract.md) and
+# inspects nothing. Its verdict is a setting. It is separate from the real
+# stack in auditor/compose.yaml and needs no model and no GPU.
+#
+# One audit is one run of the `auditor` service:
+#   AUDIT_IN=<dir> AUDIT_OUT=<dir> STUB_VERDICT=approve \
+#       docker compose -f auditor/stub/compose.yaml run --rm auditor
+# deploy/bin/cwa-audit-stub does this for the gatekeeper.
+name: auditor-stub
+
+services:
+  auditor:
+    # python:3.12-alpine (2026-11), pinned by digest.
+    image: python@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
+    command: ["python3", "/app/stub_auditor.py"]
+    environment:
+      # approve, reject or uncertain.
+      STUB_VERDICT: ${STUB_VERDICT:-approve}
+      # Trace disclosure (ADR-0014): on for this build; off leaves the audit trace out.
+      TRACE_DISCLOSURE: ${TRACE_DISCLOSURE:-on}
+    # Unprivileged: not root, no capabilities, no way to gain any.
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # No network at all (the real auditor reaches MODEL_URL only).
+    network_mode: none
+    # /in is read-only and so is everything else: /out is the only writable path.
+    read_only: true
+    volumes:
+      - ${AUDIT_IN:?the directory holding bundle/, manifest.json and plan.yaml}:/in:ro
+      - ${AUDIT_OUT:?the directory verdict.json is written to}:/out
+      - ./stub_auditor.py:/app/stub_auditor.py:ro
+    restart: "no"

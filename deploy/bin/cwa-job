@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# What a released job runs on the compute node (ADR-0007): unpack the job's
+# bundle into a read-only snapshot, checked against its bundle digest, and run
+# the sealed batch script from inside it, never from the researcher's
+# directory. cwa-submit puts the call to this in the script it submits:
+#
+#   cwa-job sha256:<hex> <submission> <batch-script>
+#
+# The batch script starts in the snapshot, with CWA_SNAPSHOT naming it; the
+# snapshot cannot be written to, so a job writes its results elsewhere (for
+# example under $SLURM_SUBMIT_DIR). The snapshot is removed when the job
+# ends, unless the job is killed outright.
+# Appends job_started and job_finished to the submission's event log
+# (docs/event-log.md). Runs as the researcher, like any batch script.
+# The messages passed to refuse go into the event log as JSON strings: keep
+# quotes, backslashes and anything the researcher chose out of them.
+#
+# Installed as /usr/local/bin/cwa-job by deploy/roles/controller.sh.
+set -uo pipefail
+
+[ "$#" -eq 3 ] || { echo "usage: cwa-job sha256:<hex> <submission> <batch-script>" >&2; exit 2; }
+digest=$1
+submission=$2
+script=$3
+hex=${digest#sha256:}
+
+store=${CWA_BUNDLE_STORE:-/var/lib/cwa/bundles}
+events=${CWA_EVENT_LOG_DIR:-/var/lib/cwa/events}
+snapshots=${CWA_SNAPSHOT_DIR:-/var/lib/cwa/snapshots}
+job=${SLURM_JOB_ID:?cwa-job runs inside a Slurm job}
+node=${SLURMD_NODENAME:-$(hostname -s)}
+snapshot="$snapshots/$job"
+
+# event NAME EXTRA-JSON-MEMBERS : append one event to this submission's log.
+event() {
+    printf '{"ts":"%s","submission":"%s","event":"%s","job_id":%s,%s}\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$submission" "$1" "$job" "$2" >>"$events/$submission.jsonl"
+}
+remove_snapshot() {
+    [ -d "$snapshot" ] || return 0
+    chmod -R u+w "$snapshot"
+    rm -rf "$snapshot"
+}
+# The job ends here, before it started, with nothing of the bundle run.
+refuse() {
+    echo "cwa-job: $1" >&2
+    remove_snapshot
+    event job_finished "\"exit_code\":1,\"error\":\"$1\""
+    exit 1
+}
+
+[ "$(sha256sum "$store/$hex.tar" 2>/dev/null | cut -d' ' -f1)" = "$hex" ] ||
+    refuse "the bundle in the bundle store does not match the bundle digest $digest"
+remove_snapshot # a leftover from an earlier job with the same id
+if ! { mkdir -p "$snapshot" && tar -C "$snapshot" -xf "$store/$hex.tar"; }; then
+    refuse "the bundle could not be unpacked into a snapshot"
+fi
+[ -f "$snapshot/$script" ] || refuse "the bundle does not hold the batch script"
+chmod -R a-w "$snapshot"
+
+event job_started "\"node\":\"$node\",\"snapshot\":\"$snapshot\""
+cd "$snapshot" || exit 1
+# Run it as Slurm would: by its #! line, whatever its file mode.
+interpreter=/bin/bash
+IFS= read -r first <"$script" || true
+case "$first" in '#!'*) interpreter=${first#'#!'} ;; esac
+export CWA_SNAPSHOT=$snapshot
+# scancel, or the time limit, sends SIGTERM to the job's processes. Outlive
+# the batch script, so that its end is still logged and the snapshot removed.
+trap : TERM
+# shellcheck disable=SC2086  # a #! line may carry an argument
+$interpreter "./$script"
+code=$?
+
+cd / || true
+remove_snapshot
+event job_finished "\"exit_code\":$code"
+exit "$code"

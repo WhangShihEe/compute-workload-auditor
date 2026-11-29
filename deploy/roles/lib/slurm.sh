@@ -97,7 +97,7 @@ SelectType=select/cons_tres
 SelectTypeParameters=CR_Core_Memory
 
 # The interception point (ADR-0004): ${SLURM_CONF_DIR}/job_submit.lua runs on
-# every submission. It is a no-op until the gatekeeper's plugin replaces it.
+# every submission, rejecting a job without a bundle digest and holding the rest.
 JobSubmitPlugins=lua
 
 # GPU compute nodes in the same VPC join later without editing this file:

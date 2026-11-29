@@ -2,6 +2,7 @@
 # Test suite entry point.
 #
 #   tests/run.sh              syntax, lint (if shellcheck is installed), unit tests
+#                             (the stub auditor stack's needs docker, else it is skipped)
 #   tests/run.sh --container  the above, plus a from-scratch rebuild in docker
 #
 # The check on the real cluster is separate (see docs/deploy/slurm-sandbox.md):
@@ -12,7 +13,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo"
 
-mapfile -t scripts < <(find deploy tests -name '*.sh' -o -name '*.sbatch' | sort)
+mapfile -t scripts < <(find deploy tests -name '*.sh' -o -name '*.sbatch' -o -path 'deploy/bin/*' -type f | sort)
 
 echo "== syntax"
 for s in "${scripts[@]}"; do bash -n "$s"; done

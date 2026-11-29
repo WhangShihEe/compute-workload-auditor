@@ -1,0 +1,5 @@
+{"ts":"2026-11-29T02:39:11Z","submission":"20261129T023911Z-da76b59bc683-8805","event":"sealed","bundle_digest":"sha256:da76b59bc683d0c2d0f71560e5bb74a7455d13d0b6d7a3b9d84c7c2f36e768e6","description":{"claims":{"method":"No training: a shell script prints one greeting and reports whether its working directory is writable.","model":"None.","data":"None.","outputs":"Two lines of text on standard output."},"summary":"A dummy job that follows the whole pipeline: it prints a greeting naming the compute node and the account it runs as."}}
+{"ts":"2026-11-29T02:39:11Z","submission":"20261129T023911Z-da76b59bc683-8805","event":"held","bundle_digest":"sha256:da76b59bc683d0c2d0f71560e5bb74a7455d13d0b6d7a3b9d84c7c2f36e768e6","job_id":3}
+{"ts":"2026-11-29T02:39:13Z","submission":"20261129T023911Z-da76b59bc683-8805","event":"released","job_id":3,"reason":"unaudited"}
+{"ts":"2026-11-29T02:39:30Z","submission":"20261129T023911Z-da76b59bc683-8805","event":"job_started","job_id":3,"node":"host-cpu","snapshot":"/var/lib/cwa/snapshots/3"}
+{"ts":"2026-11-29T02:39:30Z","submission":"20261129T023911Z-da76b59bc683-8805","event":"job_finished","job_id":3,"exit_code":0}

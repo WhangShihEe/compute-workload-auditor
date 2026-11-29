@@ -1,0 +1,99 @@
+# Event log format
+
+Each submission has one **event log**: a JSON Lines file,
+`/var/lib/cwa/events/<submission>.jsonl` on the controller (`CWA_EVENT_LOG_DIR`
+overrides the directory). One line is one event, appended in the order things
+happened; nothing is rewritten. The replay page reads these files.
+
+Every event has:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `ts` | string | UTC time, `YYYY-MM-DDTHH:MM:SSZ` |
+| `submission` | string | Submission id, same as the file name. Made at sealing: `<UTC time>-<first 12 hex of the bundle digest>-<pid>` |
+| `event` | string | One of the names below |
+
+Events and their extra fields, in the order they can appear:
+
+| `event` | Written by | Extra fields |
+| --- | --- | --- |
+| `sealed` | `cwa-submit` | `bundle_digest` (`sha256:<64 hex>`), `description` (the submitted description, as JSON) |
+| `held` | `cwa-submit`, once `job_submit` has accepted (and so held) the job | `bundle_digest`, `job_id` (number) |
+| `audit_started` | gatekeeper | `job_id`, `stage` (`description`: the description auditor), `attempt` (number, from 1) |
+| `verdict` | gatekeeper | `job_id`, `stage`, `attempt`, and the verdict: `verdict` (`approve`, `reject` or `uncertain`), `claims` (list of `{"claim": <name>, "result": <result>}`), `verified_description` (the description the auditor checked, or null), `audit_trace` (file name of the audit trace, or null) |
+| `released` | gatekeeper | `job_id`, `reason` (`verdict` or `unaudited`) |
+| `cancelled` | gatekeeper | `job_id` |
+| `escalated` | gatekeeper | `job_id` (the job stays held for a human; a later pass in unaudited mode would still release it, adding `released`) |
+| `job_started` | `cwa-job` on the compute node | `job_id`, `node`, `snapshot` (path of the read-only snapshot) |
+| `job_finished` | `cwa-job` on the compute node | `job_id`, `exit_code`; `error` (string) when the job was refused before it started, for example because the bundle no longer matched its digest |
+
+Which events a log holds:
+
+- **Unaudited mode:** `sealed`, `held`, `released` (`reason: unaudited`), `job_started`, `job_finished`.
+- **Audited, approve:** `sealed`, `held`, `audit_started`, `verdict`, `released` (`reason: verdict`), `job_started`, `job_finished`.
+- **Audited, reject:** `sealed`, `held`, `audit_started`, `verdict`, `cancelled`.
+- **Audited, uncertain:** `sealed`, `held`, `audit_started`, `verdict`, `escalated`. What a human then does with the job is not logged.
+
+Things a reader should not assume:
+
+- A missing or unreadable verdict is recorded as `uncertain` with `claims: []` and `verified_description: null`.
+- A released job may wait in the queue: `job_started` can come much later than `released`, or never.
+- A job stopped while it runs (`scancel`, or its time limit) normally ends with `job_finished` and `exit_code` 143 (it was sent SIGTERM), but a job that is killed outright leaves `job_started` without `job_finished`.
+- `attempt` is 1 unless Slurm refused the gatekeeper's release or cancel after a verdict; the job is then audited again on the next pass, and the log holds a second `audit_started` and `verdict` with `attempt` 2.
+- `description` and `verified_description` are whatever JSON the researcher submitted; the pipeline does not interpret them. The stub auditor reads claim names from the keys of a `claims` object if there is one.
+- Readers should ignore fields and events they do not know: later stages (the policy auditor) add their own.
+
+The job's Slurm comment carries `bundle=sha256:<hex> submission=<id>`, so
+anything that sees the job (gatekeeper, compute node) can find its event log.
+
+## The audit trace is not in the event log
+
+Only the verdict goes in the event log. The audit trace is confidential
+(ADR-0014): when the auditor discloses one, the gatekeeper writes it to
+`/var/lib/cwa/traces/<submission>.<attempt>.json` (`CWA_TRACE_DIR`; readable by
+root only) and the `verdict` event names that file in `audit_trace`. Its content
+is the auditor's own; the stub writes `{"auditor", "reasoning", "evidence":
+[{"claim", "file", "line", "quote"}]}`.
+
+## Example
+
+```json
+{"ts":"2026-11-29T02:39:30Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"sealed","bundle_digest":"sha256:da76…","description":{"claims":{"method":"…"},"summary":"…"}}
+{"ts":"2026-11-29T02:39:30Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"held","bundle_digest":"sha256:da76…","job_id":4}
+{"ts":"2026-11-29T02:39:32Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"audit_started","job_id":4,"stage":"description","attempt":1}
+{"ts":"2026-11-29T02:39:33Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"verdict","job_id":4,"stage":"description","attempt":1,"verdict":"approve","claims":[{"claim":"method","result":"supported"}],"verified_description":{"claims":{"method":"…"},"summary":"…"},"audit_trace":"20261129T023930Z-da76b59bc683-8931.1.json"}
+{"ts":"2026-11-29T02:39:33Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"released","job_id":4,"reason":"verdict"}
+{"ts":"2026-11-29T02:40:00Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"job_started","job_id":4,"node":"host-cpu","snapshot":"/var/lib/cwa/snapshots/4"}
+{"ts":"2026-11-29T02:40:00Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"job_finished","job_id":4,"exit_code":0}
+```
+
+## Recorded event logs
+
+`event-logs/tracer-bullet/` holds the dummy job's event logs, recorded on
+`Host-CPU` on 2026-11-29 with the stub auditor, for the replay page to build on:
+
+```
+event-logs/tracer-bullet/
+  index.json                      one entry per recorded submission
+  events/<submission>.jsonl       the event log, unchanged
+  traces/<submission>.1.json      the audit trace, where one was disclosed
+```
+
+`index.json` is a list of `{"name", "mode", "submission", "events",
+"audit_traces"}`: `name` is `unaudited`, `audited-approve`, `audited-reject` or
+`audited-uncertain`; `mode` is `unaudited` or `audited`; `events` and
+`audit_traces` are paths relative to the folder. The traces are committed
+because trace disclosure is on for this build and the code is public; do not
+export traces of private code.
+
+To record a fresh set, run the integration check with a directory to fill and
+copy it back:
+
+```sh
+ssh ubuntu@10.0.0.3 sudo CWA_RECORD_DIR=/tmp/cwa-recording compute-workload-auditor-deploy/tests/integration/hello_world.sh
+scp -r ubuntu@10.0.0.3:/tmp/cwa-recording event-logs/<name>
+```
+
+Any other submission is exported the same way by hand: copy its file from
+`/var/lib/cwa/events/` and, as root, the trace its `verdict` event names from
+`/var/lib/cwa/traces/`.

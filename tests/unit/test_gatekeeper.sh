@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Off-machine tests for one gatekeeper pass (the description in the fake event
+# log holds the text of an event, which must not be taken for one): what it does to a held job on
+# each verdict and in unaudited mode, and what it appends to the event log.
+# squeue, scontrol and scancel are fakes; the auditor is a script that writes
+# the verdict named in FAKE_VERDICT.
+set -euo pipefail
+
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+fails=0
+ok() { echo "ok   - $1"; }
+fail() { echo "FAIL - $1"; fails=$((fails + 1)); }
+check() { # check NAME COMMAND...
+    local name=$1
+    shift
+    if "$@"; then ok "$name"; else fail "$name"; fi
+}
+
+mkdir -p "$work/bin" "$work/store" "$work/code"
+cat >"$work/bin/squeue" <<'FAKE'
+#!/usr/bin/env bash
+cat "$FAKE_QUEUE"
+FAKE
+for tool in scontrol scancel; do
+    cat >"$work/bin/$tool" <<'FAKE'
+#!/usr/bin/env bash
+[ -z "${FAKE_SLURM_REFUSES:-}" ] || exit 1
+echo "$(basename "$0") $*" >>"$FAKE_ACTIONS"
+FAKE
+done
+cat >"$work/bin/fake-auditor" <<'FAKE'
+#!/usr/bin/env bash
+# fake-auditor IN OUT : proves it saw the bundle, then writes the verdict,
+# passing the description in the manifest through as the verified description.
+[ -f "$1/bundle/job.sbatch" ] && [ -f "$1/manifest.json" ] && [ -f "$1/plan.yaml" ] || exit 1
+cp "$1/manifest.json" "$FAKE_MANIFEST"
+[ "$FAKE_VERDICT" = none ] && exit 0
+python3 - "$1/manifest.json" "$2/verdict.json" "$FAKE_VERDICT" "${FAKE_TRACE:-yes}" <<'PY'
+import json, sys
+manifest, out, verdict, trace = sys.argv[1:]
+json.dump({
+    "verdict": verdict,
+    "claims": [{"claim": "method", "result": "supported"}],
+    "verified_description": json.load(open(manifest))["description"],
+    "audit_trace": {"reasoning": "SECRET-CODE-QUOTE"} if trace == "yes" else None,
+}, open(out, "w"))
+PY
+FAKE
+chmod +x "$work/bin"/*
+
+printf '#!/bin/bash\necho hi\n' >"$work/code/job.sbatch"
+tar -C "$work/code" -cf "$work/bundle.tar" .
+hex=$(sha256sum "$work/bundle.tar" | cut -d' ' -f1)
+mv "$work/bundle.tar" "$work/store/$hex.tar"
+
+# pass VERDICT [ARGS...] : one gatekeeper pass over a fresh queue of one held
+# job (7), one job that is merely pending (8) and one unsealed job (9).
+pass() {
+    local verdict=$1
+    shift
+    rm -rf "$work/events" "$work/actions" "$work/traces" "$work/manifest.json"
+    mkdir -p "$work/events"
+    : >"$work/actions"
+    if [ "${HOLD_RECORDED:-yes}" = yes ]; then # what cwa-submit wrote
+        printf '%s\n' \
+            '{"ts":"t","submission":"sub-7","event":"sealed","bundle_digest":"d","description":{"summary":"trains a \"small\" model","event":"escalated"}}' \
+            '{"ts":"t","submission":"sub-7","event":"held","bundle_digest":"d","job_id":7}' >"$work/events/sub-7.jsonl"
+    fi
+    printf '%s\n' "7|0|bundle=sha256:$hex submission=sub-7" "8|4294901759|bundle=sha256:$hex submission=sub-8" "9|0|(null)" \
+        "10_[0-3]|0|bundle=sha256:$hex submission=sub-7" >"$work/queue"
+    PATH="$work/bin:$PATH" FAKE_QUEUE="$work/queue" FAKE_ACTIONS="$work/actions" FAKE_VERDICT="$verdict" \
+        FAKE_MANIFEST="$work/manifest.json" CWA_TRACE_DIR="$work/traces" \
+        CWA_BUNDLE_STORE="$work/store" CWA_EVENT_LOG_DIR="$work/events" CWA_WORK_DIR="$work/audits" \
+        "$repo/deploy/bin/cwa-gatekeeper" "$@"
+}
+again() { # a second pass over the same queue and event logs
+    PATH="$work/bin:$PATH" FAKE_QUEUE="$work/queue" FAKE_ACTIONS="$work/actions" FAKE_VERDICT=approve \
+        FAKE_MANIFEST="$work/manifest.json" CWA_TRACE_DIR="$work/traces" \
+        CWA_BUNDLE_STORE="$work/store" CWA_EVENT_LOG_DIR="$work/events" CWA_WORK_DIR="$work/audits" \
+        CWA_AUDITOR_CMD=fake-auditor "$repo/deploy/bin/cwa-gatekeeper"
+}
+events() { # what the pass appended to sub-7's log, in order; fails on a line that is not JSON
+    python3 -c 'import json,sys; print(" ".join(json.loads(l)["event"] for l in open(sys.argv[1]))[len("sealed held "):])' "$work/events/sub-7.jsonl"
+}
+verdict_event() { # one field of sub-7's verdict event, as JSON
+    python3 -c '
+import json, sys
+event = [e for e in map(json.loads, open(sys.argv[1])) if e["event"] == "verdict"][0]
+print(json.dumps(event[sys.argv[2]]))' "$work/events/sub-7.jsonl" "$1"
+}
+actions() { tr '\n' ';' <"$work/actions"; }
+
+CWA_AUDITOR_CMD=fake-auditor pass approve
+check "approve releases the held job and nothing else" [ "$(actions)" = "scontrol release 7;" ]
+check "approve is logged as audit started, verdict, released" [ "$(events)" = "audit_started verdict released" ]
+check "the auditor is handed the submitted description in the manifest" \
+    [ "$(python3 -c 'import json,sys; m = json.load(open(sys.argv[1])); print(m["submission"], m["job_id"], m["description"]["summary"])' "$work/manifest.json")" = 'sub-7 7 trains a "small" model' ]
+check "the verdict event carries the verified description" \
+    [ "$(verdict_event verified_description)" = '{"summary": "trains a \"small\" model", "event": "escalated"}' ]
+check "the verdict event carries the result for each claim" \
+    [ "$(verdict_event claims)" = '[{"claim": "method", "result": "supported"}]' ]
+check "the audit trace is kept out of the event log" bash -c "! grep -q SECRET-CODE-QUOTE '$work/events/sub-7.jsonl'"
+check "the audit trace is kept in its own file, named by the verdict event" \
+    grep -q SECRET-CODE-QUOTE "$work/traces/$(verdict_event audit_trace | tr -d '"')"
+check "only the held, sealed job is audited" \
+    [ "$(cd "$work" && find events audits -mindepth 1 -maxdepth 1 -not -name '.*' | sort | tr '\n' ' ')" = "audits/sub-7 events/sub-7.jsonl " ]
+
+FAKE_TRACE=no CWA_AUDITOR_CMD=fake-auditor pass approve
+check "an undisclosed audit trace leaves no file" [ "$(verdict_event audit_trace)$(ls "$work/traces")" = null ]
+
+HOLD_RECORDED=no CWA_AUDITOR_CMD=fake-auditor pass approve
+check "a job whose hold is not recorded yet is left for the next pass" [ "$(actions)$(ls "$work/events")" = "" ]
+
+FAKE_SLURM_REFUSES=1 CWA_AUDITOR_CMD=fake-auditor pass approve 2>/dev/null
+check "a release Slurm refuses is not logged" [ "$(actions)$(events)" = "audit_started verdict" ]
+again
+check "the job is then audited again on the next pass, as the second attempt" \
+    [ "$(actions)$(events)$(grep -c '"attempt":2' "$work/events/sub-7.jsonl")$(find "$work/traces" -name 'sub-7.*.json' | wc -l)" = "scontrol release 7;audit_started verdict audit_started verdict released22" ]
+
+CWA_AUDITOR_CMD=fake-auditor pass reject
+check "reject cancels the job" [ "$(actions)" = "scancel 7;" ]
+check "reject is logged as audit started, verdict, cancelled" [ "$(events)" = "audit_started verdict cancelled" ]
+
+CWA_AUDITOR_CMD=fake-auditor pass uncertain
+check "uncertain leaves the job held" [ "$(actions)" = "" ]
+check "uncertain is logged as escalated" [ "$(events)" = "audit_started verdict escalated" ]
+again
+check "an escalated job is not audited again" [ "$(actions)$(events)" = "audit_started verdict escalated" ]
+PATH="$work/bin:$PATH" FAKE_QUEUE="$work/queue" FAKE_ACTIONS="$work/actions" CWA_TRACE_DIR="$work/traces" \
+    CWA_BUNDLE_STORE="$work/store" CWA_EVENT_LOG_DIR="$work/events" CWA_WORK_DIR="$work/audits" \
+    "$repo/deploy/bin/cwa-gatekeeper" --unaudited
+check "unaudited mode releases an escalated job too" \
+    [ "$(actions)$(events)" = "scontrol release 7;audit_started verdict escalated released" ]
+
+CWA_AUDITOR_CMD=fake-auditor pass none
+check "an auditor that writes no verdict leaves the job held" [ "$(actions)$(events)" = "audit_started verdict escalated" ]
+
+mv "$work/store/$hex.tar" "$work/gone.tar"
+CWA_AUDITOR_CMD=fake-auditor pass approve 2>/dev/null
+mv "$work/gone.tar" "$work/store/$hex.tar"
+check "a job whose bundle has left the store stays held" [ "$(actions)$(events)" = "audit_started verdict escalated" ]
+
+pass approve --unaudited
+check "unaudited mode releases the job" [ "$(actions)" = "scontrol release 7;" ]
+check "unaudited mode consults no auditor" [ "$(events)" = "released" ]
+check "the release is marked unaudited" grep -q '"reason":"unaudited"' "$work/events/sub-7.jsonl"
+
+if pass approve 2>/dev/null; then
+    fail "audited mode without an auditor is refused"
+else
+    check "audited mode without an auditor is refused" [ "$(actions)" = "" ]
+fi
+
+[ "$fails" -eq 0 ] || { echo "$fails check(s) failed"; exit 1; }
