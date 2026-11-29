@@ -27,4 +27,4 @@ chmod a+rwx "$out"
 
 AUDIT_IN=$in AUDIT_OUT=$out \
     STUB_VERDICT=${CWA_STUB_VERDICT:-approve} TRACE_DISCLOSURE=${CWA_TRACE_DISCLOSURE:-on} \
-    docker compose -f "$stack/compose.yaml" run --rm -T --quiet-pull auditor </dev/null
+    docker compose --progress quiet -f "$stack/compose.yaml" run --rm -T --quiet-pull auditor </dev/null

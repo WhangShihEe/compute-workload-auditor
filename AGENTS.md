@@ -10,6 +10,10 @@ Issues are tracked in this repo's GitHub Issues (via the `gh` CLI). See `docs/ag
 
 The cluster on `Host-CPU` is built and rebuilt only by the role scripts in `deploy/roles/`; tests run with `tests/run.sh`. See `docs/deploy/slurm-sandbox.md`.
 
+### The pipeline
+
+A job is sealed and submitted with `cwa-submit`, held by `job_submit`, audited by the gatekeeper (a timer on `Host-CPU`) through an auditor stack, then released, cancelled or escalated, and run from a read-only snapshot. Commands and settings: `docs/deploy/slurm-sandbox.md`. The gatekeeper-to-auditor file contract and the stub auditor: `docs/auditor-contract.md`. The event log format and the recorded event logs in `event-logs/`: `docs/event-log.md`.
+
 ### Triage labels
 
 Uses the default five triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
