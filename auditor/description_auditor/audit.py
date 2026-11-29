@@ -194,8 +194,8 @@ def audit(in_dir, settings, model=None, clock=time.monotonic, unfinished=False):
 
 
 def main():
-    in_dir = Path(os.environ.get("AUDIT_IN_DIR", "/in"))
-    out_dir = Path(os.environ.get("AUDIT_OUT_DIR", "/out"))
+    in_dir = Path(os.environ.get("AUDIT_IN_DIR") or "/in")
+    out_dir = Path(os.environ.get("AUDIT_OUT_DIR") or "/out")
     settings = settings_from(os.environ)
 
     def write(verdict):

@@ -45,6 +45,7 @@ FAKE
 cat >"$work/bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 echo "$*" >>"$FAKE_DOCKER_CALLS"
+case " $* " in *" run "*) ;; *) exit 0 ;; esac # only `compose run` runs an audit; `rm` is recorded
 while [ "$#" -gt 0 ]; do
     [ "$1" = --env-file ] && { set -a; . "$2"; set +a; }
     shift
@@ -115,6 +116,7 @@ check "the audit trace is kept out of the event log, in its own file" \
     bash -c "! grep -q FAKE-REASONING '$work/events/sub-7.jsonl' && grep -q FAKE-REASONING '$work/traces/sub-7.1.json'"
 check "an audit never starts or restarts the model's service" grep -q -- "run --rm -T --no-deps" "$work/docker-calls"
 check "the audit's files are removed from the enclave" [ -z "$(ls "$work/enclave-audits")" ]
+check "the audit's container is removed, whether or not it ended by itself" grep -q "^rm -f auditor-audit-" "$work/docker-calls"
 check "the enclave is reached with one connection per audit" [ "$(wc -l <"$work/ssh-calls")" = 1 ]
 
 pass CWA_TRACE_DISCLOSURE=off || cat "$work/stderr"
