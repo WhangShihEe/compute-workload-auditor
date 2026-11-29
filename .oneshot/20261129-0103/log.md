@@ -13,3 +13,5 @@
 - 01:36 started #5 Tracer bullet (unblocked by #4), time-boxed to 01:50, off-machine first; #6 still running
 - 01:44 #6 Serve the auditor model reported done; merged as bb0750c, full suite passes (21 + 7 unit tests, tests/run.sh), pushed. Auditor enclave confirmed Paused. Spend US$1.01. Flagged: batch invariance off (departs from ADR-0005); enclave disk 94% full
 - 01:45 frontier empty: #7, #19 wait on #5 (running, time-boxed to 01:52); #11, #12 wait on #7
+- 01:48 #5 Tracer bullet reported failed (time box): seal+submit, job_submit reject/hold, gatekeeper pass and unaudited mode committed and passing in the container; stub auditor stack, snapshot, job_started/job_finished not started. Not merged; branch pushed, worktree left; label back to ready-for-agent so a later run continues it
+- 01:48 nothing running, nothing can start (#7, #19 wait on #5): wrap-up

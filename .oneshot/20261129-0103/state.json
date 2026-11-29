@@ -34,14 +34,18 @@
     },
     "5": {
       "title": "Tracer bullet: dummy job end to end with a stub auditor",
-      "status": "running",
+      "status": "failed",
       "blocked_by": [
         4
       ],
       "branch": "oneshot/20261129-0103-issue-5",
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0103/issue-5",
       "attempts": 1,
-      "started_utc": "2026-11-29T01:36:00Z"
+      "started_utc": "2026-11-29T01:36:00Z",
+      "reason": "timed out: started 28 min before the deadline; partial head start on its branch (4 commits, suite passing, Host-CPU untouched)",
+      "finished_utc": "2026-11-29T01:48:00Z",
+      "pushed": true,
+      "label": "ready-for-agent (continue from the branch)"
     },
     "6": {
       "title": "Serve the auditor model",
