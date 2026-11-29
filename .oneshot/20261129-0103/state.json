@@ -22,14 +22,15 @@
     },
     "4": {
       "title": "CPU Slurm sandbox",
-      "status": "blocked-human",
+      "status": "running",
       "branch": "oneshot/20261129-0103-issue-4",
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0103/issue-4",
-      "attempts": 1,
+      "attempts": 2,
       "started_utc": "2026-11-29T01:09:00Z",
-      "finished_utc": "2026-11-29T01:21:00Z",
       "pushed": true,
-      "needs_human": "dev-machine cannot SSH into Host-CPU; add dev-machine's ~/.ssh/id_ed25519.pub to ubuntu@Host-CPU authorized_keys (or pause+resume Host-CPU), then run deploy/apply.sh and the hello-world integration check. Worktree left in place. Not retried: the only agent-side fix (pause/resume Host-CPU) was denied by the permission classifier."
+      "needs_human": "dev-machine cannot SSH into Host-CPU; add dev-machine's ~/.ssh/id_ed25519.pub to ubuntu@Host-CPU authorized_keys (or pause+resume Host-CPU), then run deploy/apply.sh and the hello-world integration check. Worktree left in place. Not retried: the only agent-side fix (pause/resume Host-CPU) was denied by the permission classifier.",
+      "retry_started_utc": "2026-11-29T01:30:00Z",
+      "retry_note": "User approved one pause+resume of Host-CPU; orchestrator did it at 01:26-01:27; SSH from dev-machine works (id now 590902, private IP 10.0.0.3). Same subagent resumed in the same worktree."
     },
     "5": {
       "title": "Tracer bullet: dummy job end to end with a stub auditor",
