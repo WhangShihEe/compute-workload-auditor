@@ -86,6 +86,11 @@ check "an escalated job is not audited again" [ "$(actions)$(events)" = "audit_s
 CWA_AUDITOR_CMD=fake-auditor pass none
 check "an auditor that writes no verdict leaves the job held" [ "$(actions)$(events)" = "audit_started verdict escalated" ]
 
+mv "$work/store/$hex.tar" "$work/gone.tar"
+CWA_AUDITOR_CMD=fake-auditor pass approve 2>/dev/null
+mv "$work/gone.tar" "$work/store/$hex.tar"
+check "a job whose bundle has left the store stays held" [ "$(actions)$(events)" = "audit_started verdict escalated" ]
+
 pass approve --unaudited
 check "unaudited mode releases the job" [ "$(actions)" = "scontrol release 7;" ]
 check "unaudited mode consults no auditor" [ "$(events)" = "released" ]
