@@ -4,7 +4,12 @@
 #   tests/run.sh              syntax, lint (if shellcheck is installed), unit tests
 #                             (the stub auditor stack's needs docker, else it is skipped),
 #                             and the replay page's (tests/replay/run.sh; node or docker)
-#   tests/run.sh --container  the above, plus a from-scratch rebuild in docker
+#   tests/run.sh --container  the above, plus a from-scratch rebuild in docker, and the
+#                             description auditor's stack through the pipeline there
+#                             with a fake model (no enclave)
+#
+# The real description auditor, with the real model on Auditor enclave, is separate
+# (docs/description-auditor.md): auditor/audit_entry.py and tests/container/auditor_pipeline.sh.
 #
 # The check on the real cluster is separate (see docs/deploy/slurm-sandbox.md):
 #   deploy/apply.sh ubuntu@10.0.0.3 controller submit
@@ -36,5 +41,7 @@ tests/replay/run.sh
 if [ "${1:-}" = "--container" ]; then
     echo "== container"
     tests/container/run.sh
+    echo "== container: the description auditor's stack through the pipeline, fake model"
+    CWA_FAKE_ENCLAVE=1 tests/container/auditor_pipeline.sh
 fi
 echo "all tests passed"

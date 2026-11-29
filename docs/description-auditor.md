@@ -23,7 +23,7 @@ auditor/
   audit_entry.py             audit one dataset entry with the real model, without the pipeline
 deploy/plan.yaml             the audit plan
 deploy/bin/cwa-audit-enclave the gatekeeper's adapter: one audit over SSH
-tests/container/real_auditor.sh   the real auditor through the full pipeline, in a container
+tests/container/auditor_pipeline.sh   the auditor through the full pipeline, in a container
 ```
 
 ## What an audit does
@@ -208,17 +208,25 @@ requests). `--bundle <dir> --description <file>` audits any directory.
 ### Through the full pipeline, in a container
 
 ```bash
-tests/container/real_auditor.sh                         # ngpt-arch and ngpt-safetywashed
-CWA_AUDIT_SEED=2 CWA_RECORD_DIR=/tmp/rec tests/container/real_auditor.sh ngpt-arch
+tests/container/auditor_pipeline.sh                         # ngpt-arch and ngpt-safetywashed
+CWA_AUDIT_SEED=2 CWA_RECORD_DIR=/tmp/rec tests/container/auditor_pipeline.sh ngpt-arch
 ```
 
 This boots the container of `tests/container/run.sh` (real Slurm, the roles,
 the gatekeeper timer), sets the gatekeeper's `CWA_AUDITOR_CMD` to the enclave
 adapter, submits the entries as the researcher and checks each release or
 cancel decision, and the result of each claim, against the entry's reference
-judgement. It is not part of the test suite. The SSH key for the enclave
-(`CWA_ENCLAVE_SSH_KEY`, default `~/.ssh/id_ed25519`) is copied into the running
-container and goes away with it.
+judgement. The SSH key for the enclave (`CWA_ENCLAVE_SSH_KEY`, default
+`~/.ssh/id_ed25519`) is copied into the running container and goes away with
+it.
+
+The test suite runs the same script with `CWA_FAKE_ENCLAVE=1`: the container
+is then its own "enclave" (sshd, the auditor stack in its docker daemon) and
+`tests/unit/fake_model.py` stands in for vLLM. That shows the whole path
+(seal, hold, gatekeeper, adapter over SSH, the auditor container, release)
+without the enclave; the fake model finds every claim supported, so it says
+nothing about the auditor's judgement. The verdict still names the model of
+the settings file, which is what the stack is configured to serve.
 
 ### On the live cluster: switching the gatekeeper from the stub
 
@@ -286,6 +294,7 @@ datasets/cwa_dataset.py submit ngpt-arch --host ubuntu@10.0.0.3      # then foll
 | `tests/unit/test_auditor_stack.sh` (in `tests/run.sh`) | the real container with a fake model: isolation, settings, `run-audit.sh` | docker |
 | `tests/unit/test_enclave_adapter.sh` (in `tests/run.sh`) | gatekeeper, adapter, `run-audit.sh` and auditor together, with fakes for ssh, docker and Slurm | nothing |
 | `auditor/audit_entry.py <entry>` | one real audit | the enclave |
-| `tests/container/real_auditor.sh` | the real auditor through the real pipeline | docker, the enclave |
+| `CWA_FAKE_ENCLAVE=1 tests/container/auditor_pipeline.sh` (in `tests/run.sh --container`) | the auditor stack through the real pipeline (Slurm, gatekeeper timer, adapter over SSH), fake model | docker |
+| `tests/container/auditor_pipeline.sh` | the same with the real model: decisions checked against the reference judgements | docker, the enclave |
 
 The suite passes with the enclave paused.

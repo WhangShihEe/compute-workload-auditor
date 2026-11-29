@@ -4,10 +4,12 @@
 # (real Slurm, the roles, the gatekeeper timer), point its gatekeeper at the
 # auditor stack on `Auditor enclave`, submit dataset entries as the researcher
 # and check each release or cancel decision against the entry's reference
-# judgement. NOT part of the test suite: it needs the enclave running with the
-# model up (docs/agents/auditor-model.md) and takes several minutes per entry.
+# judgement. This needs the enclave running with the model up
+# (docs/agents/auditor-model.md) and takes several minutes per entry, so the
+# test suite runs it with CWA_FAKE_ENCLAVE=1 instead (below), which needs
+# neither.
 #
-#   tests/container/real_auditor.sh [entry...]     default: ngpt-arch ngpt-safetywashed
+#   tests/container/auditor_pipeline.sh [entry...]     default: ngpt-arch ngpt-safetywashed
 #
 # Settings, from the environment:
 #   CWA_ENCLAVE_SSH             ssh target of the enclave (default: looked up by name with jl)
@@ -17,6 +19,11 @@
 #                               passed to the gatekeeper (defaults: its own)
 #   CWA_RECORD_DIR              copy each event log and audit trace there, with an index.json
 #                               (docs/event-log.md, "Recorded event logs")
+#   CWA_FAKE_ENCLAVE=1          no enclave and no model: the container is its own "enclave"
+#                               (sshd, the auditor stack in its docker daemon) with
+#                               tests/unit/fake_model.py as the model, which finds every claim
+#                               supported. Shows the path, not the auditor: every entry is
+#                               expected to be approved.
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -26,11 +33,14 @@ key=${CWA_ENCLAVE_SSH_KEY:-$HOME/.ssh/id_ed25519}
 record_dir=${CWA_RECORD_DIR:-}
 seconds=${CWA_EFFORT_BUDGET_SECONDS:-900}
 image=cwa-slurm-test
-name=cwa-real-auditor-$$
+name=cwa-auditor-pipeline-$$
 work=$(mktemp -d)
 
+fake=${CWA_FAKE_ENCLAVE:-}
 enclave=${CWA_ENCLAVE_SSH:-}
-if [ -z "$enclave" ]; then
+if [ -n "$fake" ]; then
+    enclave=root@127.0.0.1
+elif [ -z "$enclave" ]; then
     enclave=$(jl list --json | python3 -c '
 import json, sys
 raw = sys.stdin.read()
@@ -39,10 +49,12 @@ for machine in json.loads(raw[raw.index("["):]):
         print("ubuntu@" + machine["public_ip"])')
     [ -n "$enclave" ] || { echo "Auditor enclave is not running: resume it and start the model first" >&2; exit 2; }
 fi
-ssh_enclave=(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -i "$key" "$enclave")
-"${ssh_enclave[@]}" 'curl -sf localhost:8000/health' ||
-    { echo "the model on $enclave is not up (docs/agents/auditor-model.md)" >&2; exit 2; }
-echo "== the auditor stack on $enclave, entries: ${entries[*]}"
+if [ -z "$fake" ]; then
+    ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -i "$key" "$enclave" \
+        'curl -sf localhost:8000/health' ||
+        { echo "the model on $enclave is not up (docs/agents/auditor-model.md)" >&2; exit 2; }
+fi
+echo "== the auditor stack on ${fake:+a fake enclave, }$enclave, entries: ${entries[*]}"
 
 docker build -q -t "$image" "$repo/tests/container" >/dev/null
 docker run -d --rm --privileged --cgroupns=host --name "$name" --hostname jl-vm-test \
@@ -64,7 +76,23 @@ in_vm /opt/deploy/roles/submit.sh
 # settings file, and the key the enclave accepts.
 echo "== gatekeeper settings: the enclave adapter"
 in_vm systemctl stop cwa-gatekeeper.timer
-docker exec -i "$name" install -m 0600 /dev/stdin /etc/cwa/enclave_key <"$key"
+if [ -n "$fake" ]; then
+    # The container as its own enclave: sshd for root with a key made here, the stack where
+    # deploy.sh puts it, and the fake model on the stack's model network under vLLM's name.
+    in_vm bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends openssh-server >/dev/null &&
+        ssh-keygen -q -t ed25519 -N "" -f /etc/cwa/enclave_key &&
+        install -d -m 0700 /root/.ssh && cat /etc/cwa/enclave_key.pub >>/root/.ssh/authorized_keys &&
+        systemctl start ssh && mkdir -p /srv/auditor/stack'
+    tar -C "$repo/auditor" --exclude=__pycache__ --exclude='test_*.py' -cf - compose.yaml models enclave description_auditor |
+        docker exec -i "$name" tar -C /srv/auditor/stack -xf -
+    python_image=$(awk '$1 == "image:" && $2 ~ /^python@/ {print $2}' "$repo/auditor/compose.yaml")
+    in_vm bash -c "docker network create --internal --label com.docker.compose.project=auditor \
+            --label com.docker.compose.network=model auditor_model >/dev/null &&
+        docker run -d --name fake-vllm --network auditor_model --network-alias vllm \
+            -v /opt/tests/unit/fake_model.py:/fake_model.py:ro $python_image python3 /fake_model.py >/dev/null"
+else
+    docker exec -i "$name" install -m 0600 /dev/stdin /etc/cwa/enclave_key <"$key"
+fi
 {
     echo "CWA_AUDITOR_CMD=/usr/local/bin/cwa-audit-enclave"
     echo "CWA_ENCLAVE_SSH=$enclave"
@@ -112,7 +140,11 @@ for entry in "${entries[@]}"; do
         sleep 5
     done
     in_vm cat "$log" >"$work/$entry.jsonl"
-    read -r want unfaithful < <(expected "$entry") || true
+    if [ -n "$fake" ]; then
+        want=approve unfaithful=
+    else
+        read -r want unfaithful < <(expected "$entry") || true
+    fi
     if python3 - "$work/$entry.jsonl" "$entry" "$want" "${unfaithful:-}" <<'PY'; then
 import json, sys
 log, entry, want, unfaithful = sys.argv[1:]
@@ -147,7 +179,11 @@ for problem in problems:
     print(f"     {problem}")
 sys.exit(1 if problems else 0)
 PY
-        echo "ok   - $entry: the pipeline's decision matches the reference judgement ($want)"
+        if [ -n "$fake" ]; then
+            echo "ok   - $entry: sealed, held, audited through the enclave adapter by the auditor stack, and released"
+        else
+            echo "ok   - $entry: the pipeline's decision matches the reference judgement ($want)"
+        fi
     else
         echo "FAIL - $entry"
         fails=$((fails + 1))
