@@ -6,8 +6,8 @@
 
 SLURM_CONF_DIR=${SLURM_CONF_DIR:-/etc/slurm}
 CLUSTER_NAME=${CLUSTER_NAME:-sandbox}
-# Stable Slurm name of the controller's own CPU compute node. Jarvis Labs
-# hostnames (jl-vm-<id>) follow the instance id, which changes on resume.
+# Slurm name of the controller's own CPU compute node. Fixed, rather than the
+# Jarvis Labs hostname (jl-vm-<id at creation>), so jobs and docs can name it.
 CPU_NODE_NAME=${CPU_NODE_NAME:-host-cpu}
 # Upper bound on nodes, leaving room for GPU compute nodes that register
 # themselves later as dynamic nodes (ADR-0003: any number of L4 VMs).
