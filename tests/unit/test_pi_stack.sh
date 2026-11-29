@@ -90,6 +90,16 @@ check "nothing but verdict.json was written to /out" [ "$(ls -A "$work/out")" = 
 check "the bundle is unchanged" [ "$(cat "$work/in/bundle/job.sbatch")" = "$(printf '#!/bin/bash\necho hi')" ]
 check "the audit trace holds Pi's event stream" [ "$(field audit_trace.pi.version)" = "\"$(sed -n 's/^PI_VERSION = "\(.*\)".*/\1/p' "$repo/auditor/description_auditor/pi_harness.py")\"" ]
 
+# The same audit as the enclave runs it: run-audit.sh picks the auditor-pi service for HARNESS=pi.
+mkdir -p "$work/audits"
+tar -C "$work/in" -cf - . | COMPOSE_PROJECT_NAME=$project AUDITS_DIR="$work/audits" \
+    "$repo/auditor/enclave/run-audit.sh" HARNESS=pi AUDIT_SEED=3 EFFORT_BUDGET_SECONDS=120 >"$work/enclave.json" 2>"$work/stderr" ||
+    cat "$work/stderr"
+check "run-audit.sh runs Pi for HARNESS=pi" python3 -c '
+import json, sys
+v = json.load(open(sys.argv[1]))
+sys.exit((v["verdict"], v["auditor"]["harness"], v["auditor"]["seed"]) != ("approve", "pi", 3))' "$work/enclave.json"
+
 probe() { # probe COMMAND : run a shell command in the auditor-pi service
     AUDIT_IN="$work/in" AUDIT_OUT="$work/out" compose run --rm -T --no-deps auditor-pi sh -c "$1" 2>/dev/null </dev/null
 }
