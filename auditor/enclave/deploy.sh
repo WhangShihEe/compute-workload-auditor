@@ -6,7 +6,8 @@
 #   auditor/enclave/deploy.sh ubuntu@<enclave public ip> [model settings file, default qwen3.6-27b.env]
 #
 # Copies compose.yaml, models/, enclave/ and description_auditor/ to
-# /srv/auditor/stack, pulls the auditor service's image, and runs
+# /srv/auditor/stack, pulls the auditor service's image, builds the auditor-pi
+# service's (Pi installed, auditor/pi/Dockerfile; cached after the first build), and runs
 # `up -d vllm`, which leaves a running model alone unless its configuration
 # changed (a restart takes about two minutes and fails every audit in
 # flight). Then waits until the model answers. Safe to run again.
@@ -19,9 +20,9 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 ssh_options=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 
 # The auditor's code without its tests; the copy on the enclave is replaced, not merged.
-tar -C "$here" --exclude=__pycache__ --exclude='test_*.py' -cf - compose.yaml models enclave description_auditor |
+tar -C "$here" --exclude=__pycache__ --exclude='test_*.py' -cf - compose.yaml models enclave description_auditor pi |
     ssh "${ssh_options[@]}" "$target" 'mkdir -p /srv/auditor/stack /srv/auditor/audits &&
-        rm -rf /srv/auditor/stack/description_auditor && tar -C /srv/auditor/stack -xf -'
+        rm -rf /srv/auditor/stack/description_auditor /srv/auditor/stack/pi && tar -C /srv/auditor/stack -xf -'
 
 # settings is a file name chosen here, meant to expand on this side.
 # shellcheck disable=SC2029
@@ -30,6 +31,7 @@ ssh "${ssh_options[@]}" "$target" "
     cd /srv/auditor/stack
     compose() { docker compose --progress quiet --env-file models/$settings -f compose.yaml \"\$@\"; }
     compose --profile audit pull -q auditor
+    compose --profile audit build -q auditor-pi
     compose up -d vllm
     echo 'waiting for the model (about two minutes from a cold start, longer right after a resume)'
     until curl -sf localhost:8000/health; do

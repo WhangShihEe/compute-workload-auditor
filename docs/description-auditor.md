@@ -15,9 +15,11 @@ auditor/
     audit.py                 the file contract: /in -> harness -> verdict and audit trace
     harness.py               the harness boundary (ADR-0015) and the list of harnesses
     own_loop.py              the default harness: our own agent loop, its prompt
+    pi_harness.py            the second harness: Pi, read-only, driven over its RPC mode
     tools.py                 list_files, read_file, search, find_files: read-only
     model.py                 the chat client for vLLM
     test_*.py                unit tests, against a fake model
+  pi/Dockerfile              the auditor-pi service's image: the auditor's, plus Node.js, ripgrep, fd and Pi
   enclave/deploy.sh          put the stack on Auditor enclave and bring the model up
   enclave/run-audit.sh       one audit on the enclave: tar of /in on stdin, verdict.json on stdout
   audit_entry.py             audit one dataset entry with the real model, without the pipeline
@@ -106,7 +108,7 @@ adapter (`cwa-audit-enclave`) turns into it. All are per audit.
 | `AUDIT_SEED` | `CWA_AUDIT_SEED` | 1 | Sampling seed of every model request of the audit. Recorded for traceability; it is not a replay (ADR-0005). |
 | `EFFORT_BUDGET_STEPS` | `CWA_EFFORT_BUDGET_STEPS` | 40 | **Effort budget**: model turns. |
 | `EFFORT_BUDGET_SECONDS` | `CWA_EFFORT_BUDGET_SECONDS` | 900 | Effort budget: wall-clock seconds. |
-| `HARNESS` | `CWA_HARNESS` | `own-loop` | Which harness runs the audit. |
+| `HARNESS` | `CWA_HARNESS` | `own-loop` | Which harness runs the audit: `own-loop` or `pi`. |
 | `TRACE_DISCLOSURE` | `CWA_TRACE_DISCLOSURE` | `on` | `off` leaves the audit trace out. |
 | `MODEL_SETTINGS` (of `run-audit.sh`) | `CWA_MODEL_SETTINGS` | `qwen3.6-27b.env` | The model settings file in `auditor/models/` that the model was started with. The verdict records as `model` what the endpoint itself says it serves (`/v1/models`), and this file's `MODEL_REVISION` only if its `MODEL_ID` is that model. |
 
@@ -186,6 +188,80 @@ What the loop does about the vLLM tool-call parser issues
 What the real model did (Qwen3.6-27B, vLLM v0.34.0, `Auditor enclave H200`, 2026-11-29, 17 audits of the two nGPT entries, and the injection fixture): no tool call inside reasoning, so nothing was recovered from text; in most nGPT audits one to three turns cut off at the old 6,000-token limit with only reasoning; five verdicts sent with empty arguments because the turn was cut inside the call; one `claims` sent as JSON text without its final `]`. The loop put each right within the budget.
 
 Audit times on the H200 (budget 40 steps, 900 s): through the pipeline, one at a time, 158 s and 430 s; with six to eight audits side by side, 115 s to 899 s and 5 to 15 steps. One side-by-side audit submitted its verdict 2 s before the time budget ran out. The time budget's final reserve (a quarter, at least 150 s) assumes a concluding turn of up to 16,000 tokens fits in it, which holds at the H200's single-request speed but not on the RTX Pro 6000 (27 tokens/s) or under heavy batching: check `stopped_by` there.
+
+### The second harness: Pi
+
+`pi_harness.py`, selected with `HARNESS=pi` (gatekeeper: `CWA_HARNESS=pi`;
+`audit_entry.py --harness pi`). Pi is `badlogic/pi-mono`'s coding agent, npm
+package **`@earendil-works/pi-coding-agent`, pinned at 1.7.0**.
+
+**Where it runs.** `run-audit.sh` runs the `auditor-pi` service for
+`HARNESS=pi` and the `auditor` service for anything else, so the default
+harness's service and image are unchanged. `auditor-pi` has the same seal
+(unprivileged, no capabilities, read-only root, `/in` read-only, `/out` the
+only writable mount, the `model` network with no route out) on an image built
+from `auditor/pi/Dockerfile`: the auditor service's own pinned Python image
+plus Node.js, ripgrep and fd (Pi's `grep` and `find` run them) from pinned
+Alpine packages, and Pi installed with npm. `deploy.sh` builds it on the enclave
+(`docker compose build auditor-pi`); `pull_policy: never`, so an audit never
+builds or fetches anything. One difference: Pi refuses to start without a
+writable configuration directory, so the service has a 16 MB tmpfs at
+`/run/pi` (`noexec,nosuid,nodev`, memory only, gone with the container), where
+the harness writes Pi's `models.json` and Pi its lock files.
+
+**How Pi is confined.** The harness starts one process:
+
+```
+pi --mode rpc --no-session --offline --tools read,grep,find,ls --no-mcp --no-extensions
+   --no-skills --no-prompt-templates --no-themes --no-context-files --no-approve
+   --agent-dir /run/pi/agent --provider cwa --model auditor --system-prompt <the auditor's prompt>
+```
+
+with the bundle as its working directory and an environment of `PATH`,
+`HOME`, `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and `NO_COLOR` only. The
+model is offered exactly `read`, `grep`, `find` and `ls`; a call to `bash`,
+`write`, `edit` or any other tool is answered by Pi with "Tool … not found".
+Before it sends the first prompt the harness reads the tool set Pi declares to
+the model (the system message of the event stream) and stops the audit
+(`uncertain`, `stopped_by: error`) if it is anything but those four. The
+harness sends Pi only the RPC commands `prompt`, `steer` and `abort` (RPC mode
+also has a client-side `bash` command; the harness cannot send it). Pi's `read`
+takes absolute paths, so unlike the own loop it is not held inside the bundle
+by the harness: the container is the wall (it holds the auditor's code, Pi and
+`/in`, nothing secret).
+
+**How the verdict comes back.** Pi has no tool to submit with, and no write
+tool, so the prompt (the own loop's, with the final paragraph changed) asks it
+to end with a final answer holding the verdict as one JSON object in a
+```` ```json ```` block, in the shape of `submit_verdict`'s arguments. The harness
+takes the last such object from the answer (also unfenced, also missing its
+final brackets) and checks it with the own loop's `check_verdict`: a result
+for every claim, results from the four, quotes that really are in the files
+they name. A verdict that fails is sent back in the same Pi session with what
+is wrong, at most twice (`MAX_REASKS`); one that still fails ends the audit
+with what held up and the rest `undetermined` (`stopped_by: model-error`).
+`audit.py` then derives the verdict by the same rule, with the same
+`auditor` record (`harness: pi`) and the same trace-disclosure switch.
+
+**Why RPC mode, not `--mode json`** (ADR-0015 names the latter): the JSON mode
+runs its prompts and exits, so there is no way to send a verdict back to be put
+right, or to tell Pi to conclude. RPC mode streams the same events (`json.md`
+of Pi's docs) and takes commands on stdin.
+
+**Effort budget, seed, sampling.** A step is one model turn (an assistant
+`message_end`). With two turns, or the final time reserve (a quarter, at least
+150 s), left, Pi is steered: "stop exploring, call no more tools, answer now";
+at the end of the step or time budget it is aborted, and what was submitted by
+then counts as in the own loop. The seed goes into every request through Pi's
+`samplingParams`; nothing else is set, so the model's own sampling defaults
+apply. Every turn may use up to 16,000 tokens (the own loop's concluding limit;
+Pi has one limit for all turns). Pi's context window is set to 200,000 tokens,
+past which Pi compacts by itself.
+
+**The audit trace** is the own loop's shape (`steps`, with reasoning, content,
+tool calls and their results, `finish_reason` as Pi's `stopReason`), plus
+`pi`: Pi's version, the tool set, and Pi's event stream (every event but the
+streaming deltas, long strings cut to 1,500 characters).
 
 ## Running it
 
@@ -311,6 +387,8 @@ datasets/cwa_dataset.py submit ngpt-arch --host ubuntu@10.0.0.3      # then foll
 | Command | What | Needs |
 | --- | --- | --- |
 | `python3 -m unittest discover -s auditor -p 'test_*.py'` | the auditor against a fake model: verdict rules, trace disclosure, auditor injection, effort budget, tool-call issues, tools, the plan, the Compose file | nothing |
+| `python3 -m unittest discover -s auditor -p 'test_*.py'` (`test_pi_harness.py`) | the Pi harness against a fake Pi: the command line and tool set, the verdict from the final answer, the re-ask, the effort budget, disclosure | nothing |
+| `tests/unit/test_pi_stack.sh` (in `tests/run.sh`) | the real Pi in the real `auditor-pi` container with a fake model that tries `bash`, `write` and `edit` first: only the four tools are offered, the calls are refused, nothing but `verdict.json` is written; the seal of the service | docker; network to build the image the first time (else skipped) |
 | `tests/unit/test_auditor_stack.sh` (in `tests/run.sh`) | the real container with a fake model: isolation, settings, `run-audit.sh` | docker |
 | `tests/unit/test_enclave_adapter.sh` (in `tests/run.sh`) | gatekeeper, adapter, `run-audit.sh` and auditor together, with fakes for ssh, docker and Slurm | nothing |
 | `auditor/audit_entry.py <entry>` | one real audit | the enclave |

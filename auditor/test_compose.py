@@ -3,6 +3,7 @@
 Run: python3 -m unittest discover -s auditor -p 'test_*.py'
 """
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -90,6 +91,42 @@ class AuditorService(unittest.TestCase):
                         "EFFORT_BUDGET_SECONDS: ${EFFORT_BUDGET_SECONDS:-", "HARNESS: ${HARNESS:-own-loop}",
                         "TRACE_DISCLOSURE: ${TRACE_DISCLOSURE:-on}"):
             self.assertIn(setting, self.auditor)
+
+
+class PiService(AuditorService):
+    """The Pi harness's service (ADR-0015): the same seal, on an image built with Pi pinned."""
+
+    def setUp(self):
+        self.auditor = service("auditor-pi")
+        self.assertTrue(self.auditor)
+
+    def test_seed_effort_budget_harness_and_disclosure_are_settings(self):
+        for setting in ("AUDIT_SEED: ${AUDIT_SEED:-1}", "EFFORT_BUDGET_STEPS: ${EFFORT_BUDGET_STEPS:-",
+                        "EFFORT_BUDGET_SECONDS: ${EFFORT_BUDGET_SECONDS:-", "HARNESS: pi",
+                        "TRACE_DISCLOSURE: ${TRACE_DISCLOSURE:-on}"):
+            self.assertIn(setting, self.auditor)
+
+    def test_its_only_other_writable_path_is_a_small_noexec_tmpfs_for_pi(self):
+        tmpfs = re.findall(r"^\s*-\s*(/run/pi:\S+)$", self.auditor, flags=re.M)
+        self.assertEqual(len(tmpfs), 1)
+        for option in ("noexec", "nosuid", "nodev", "size=16m"):
+            self.assertIn(option, tmpfs[0])
+
+    def test_its_image_is_built_from_pinned_parts_and_never_pulled(self):
+        self.assertIn("build: ./pi", self.auditor)
+        self.assertIn("pull_policy: never", self.auditor)
+        dockerfile = (HERE / "pi" / "Dockerfile").read_text()
+        bases = re.findall(r"^FROM\s+(\S+)", dockerfile, flags=re.M)
+        self.assertEqual(bases, [re.search(r"image:\s*(python@\S+)", service("auditor")).group(1)])
+        self.assertRegex(dockerfile, r"@earendil-works/pi-coding-agent@\d+\.\d+\.\d+\s")
+        for package in re.findall(r"apk add --no-cache ([^\\\n]+)", dockerfile)[0].split():
+            self.assertRegex(package, r"^[a-z]+=[\w.-]+$")
+
+    def test_the_pinned_pi_version_is_the_one_the_harness_records(self):
+        sys.path.insert(0, str(HERE))
+        from description_auditor import pi_harness
+
+        self.assertIn(f"pi-coding-agent@{pi_harness.PI_VERSION} ", (HERE / "pi" / "Dockerfile").read_text())
 
 
 class ModelSettings(unittest.TestCase):

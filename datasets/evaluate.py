@@ -6,6 +6,7 @@
                                 [--set event-logs/batch-1] [--keep-config]
     datasets/evaluate.py report [--set event-logs/batch-1]   # results table from an exported set
     datasets/evaluate.py restore [--host ubuntu@10.0.0.3]     # the live gatekeeper back on the stub
+    datasets/evaluate.py compare <set> <other set> [--out file] # two harnesses' results side by side
 
 `run` does, for each seed in turn (a round): point the live gatekeeper on
 Host-CPU at the real auditors with that seed (a block of its own in
@@ -233,6 +234,7 @@ def cell(events, exp):
         "description": d["verdict"] if d else None,
         "flagged_claims": flagged,
         "stopped_by": auditor.get("stopped_by"),
+        "steps": (auditor.get("effort_used") or {}).get("steps"),
         "description_seconds": d.get("duration_s") if d else None,
         "seed": auditor.get("seed"),
         "harness": auditor.get("harness"),
@@ -333,14 +335,61 @@ def table(rows):
     return "\n".join(head + out) + "\n"
 
 
-def add_set(set_dir):
+def compare(rows, other, names=("own-loop", "pi")):
+    """Two sets of results (results()) side by side, as Markdown: verdict agreement, time and steps per cell."""
+    a, b = names
+    out = [f"| Entry | Seed | Description verdict, {a} | {b} | Agree | Matches reference, {a} / {b} | "
+           f"Time, {a} / {b} | Steps, {a} / {b} | {b} stopped by |",
+           "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    agree = cells = 0
+    times = {a: [], b: []}
+    for entry in sorted(set(rows) | set(other)):
+        mine, theirs = (rows.get(entry) or {}).get("seeds", {}), (other.get(entry) or {}).get("seeds", {})
+        for seed in sorted(set(mine) | set(theirs)):
+            x, y = mine.get(seed) or {}, theirs.get(seed) or {}
+            same = bool(x and y) and (x.get("description"), x.get("flagged_claims")) == \
+                (y.get("description"), y.get("flagged_claims"))
+            if x and y:
+                cells += 1
+                agree += same
+            for name, c in ((a, x), (b, y)):
+                if c.get("description_seconds") is not None:
+                    times[name].append(c["description_seconds"])
+
+            def verdict(c):
+                if not c:
+                    return "not run"
+                flagged = ", ".join(c.get("flagged_claims") or [])
+                return (c.get("description") or "-") + (f" ({flagged})" if flagged else "")
+
+            def match(c):
+                return "-" if not c else "yes" if c.get("description_match") else "no"
+
+            out.append(f"| {entry} | {seed} | {verdict(x)} | {verdict(y)} | {'yes' if same else 'no' if x and y else '-'} | "
+                       f"{match(x)} / {match(y)} | {fmt_s(x.get('description_seconds'))} / "
+                       f"{fmt_s(y.get('description_seconds'))} | {x.get('steps', '-')} / {y.get('steps', '-')} | "
+                       f"{y.get('stopped_by') or '-'} |")
+
+    def median(values):
+        values = sorted(values)
+        return None if not values else values[len(values) // 2]
+
+    head = [f"**The two harnesses agree on {agree} of {cells} cells** (same description verdict and flagged claims). "
+            f"Median description audit time: {a} {fmt_s(median(times[a]))}, {b} {fmt_s(median(times[b]))}.", ""]
+    return "\n".join(head + out) + "\n"
+
+
+def add_set(set_dir, harness="own-loop"):
     """List the set in event-logs/index.json, if it is not there yet."""
     top = set_dir.parent / "index.json"
     index = json.loads(top.read_text())
     if all(s["folder"] != set_dir.name for s in index["sets"]):
-        index["sets"].append({"folder": set_dir.name, "title": "Batch-1 evaluation: audited mode",
+        title, about = "Batch-1 evaluation: audited mode", ""
+        if harness != "own-loop":  # another harness's results sit next to the default's
+            title, about = f"{title}, {harness} harness", f" The description auditor runs the {harness} harness."
+        index["sets"].append({"folder": set_dir.name, "title": title,
                               "about": "Every batch-1 entry sealed, held and audited by both auditors on CPU-only "
-                                       "Slurm, at three seeds (datasets/evaluate.py, docs/evaluation.md)."})
+                                       "Slurm, at three seeds (datasets/evaluate.py, docs/evaluation.md)." + about})
         top.write_text(json.dumps(index, indent=2) + "\n")
 
 
@@ -361,12 +410,23 @@ def main(argv=None):
     run.add_argument("--keep-config", action="store_true", help="leave the real auditors configured afterwards")
     report = commands.add_parser("report", help="the results table of an exported set")
     report.add_argument("--set", type=Path, default=REPO / "event-logs" / "batch-1")
+    versus = commands.add_parser("compare", help="two exported sets side by side (e.g. own-loop and pi)")
+    versus.add_argument("set", type=Path)
+    versus.add_argument("other", type=Path)
+    versus.add_argument("--names", nargs=2, default=["own-loop", "pi"])
+    versus.add_argument("--out", type=Path, help="also write the table here")
     restore = commands.add_parser("restore", help="the live gatekeeper back on the stub, policy stage off")
     restore.add_argument("--host", default=HOST)
     args = parser.parse_args(argv)
 
     if args.command == "restore":
         configure(args.host, None)
+        return 0
+    if args.command == "compare":
+        text = compare(results(args.set), results(args.other), tuple(args.names))
+        if args.out:
+            args.out.write_text(text)
+        sys.stdout.write(text)
         return 0
     if args.command == "report":
         rows = results(args.set)
@@ -381,7 +441,7 @@ def main(argv=None):
     harness = os.environ.get("CWA_HARNESS", "own-loop")
     # The round ends at the latest when every audit has had its budget, its hard limit and the policy stage.
     round_timeout = args.budget_seconds + 120 + 600
-    add_set(args.set)
+    add_set(args.set, harness)
     try:
         for seed in args.seeds:
             settings = gatekeeper_settings(enclave, seed, args.concurrency, args.budget_seconds, args.budget_steps, harness)

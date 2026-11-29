@@ -1,9 +1,12 @@
 # The auditor Compose stack (ADR-0005): two services.
 #
-#   vllm      serves the auditor's model (docs/agents/auditor-model.md). Long-running.
-#   auditor   the description auditor (docs/description-auditor.md). One run is one audit:
-#             it reads /in (bundle/, manifest.json, plan.yaml) read-only, writes only
-#             /out/verdict.json, and reaches nothing but the model at MODEL_URL.
+#   vllm        serves the auditor's model (docs/agents/auditor-model.md). Long-running.
+#   auditor     the description auditor (docs/description-auditor.md). One run is one audit:
+#               it reads /in (bundle/, manifest.json, plan.yaml) read-only, writes only
+#               /out/verdict.json, and reaches nothing but the model at MODEL_URL.
+#   auditor-pi  the same auditor with the Pi harness (HARNESS=pi, ADR-0015): the same seal,
+#               on an image with Pi installed (pi/Dockerfile), plus a small tmpfs for Pi's
+#               own configuration. run-audit.sh picks it when HARNESS=pi.
 #
 # Run on `Auditor enclave` with a model settings file:
 #   docker compose --env-file models/qwen3.6-27b.env -f compose.yaml up -d vllm
@@ -95,6 +98,44 @@ services:
     # /in is read-only and so is everything else: /out is the only writable path.
     read_only: true
     # The model and nothing else: this network has no route out.
+    networks: [model]
+    volumes:
+      - ${AUDIT_IN:-/var/empty}:/in:ro
+      - ${AUDIT_OUT:-/var/empty}:/out
+      - ./description_auditor:/app/description_auditor:ro
+    restart: "no"
+
+  auditor-pi:
+    # Started only by `docker compose run auditor-pi` (run-audit.sh, HARNESS=pi).
+    profiles: [audit]
+    # The auditor service's image plus Node.js, ripgrep, fd and Pi, pinned in pi/Dockerfile.
+    # Built on the enclave by deploy.sh; an audit never builds or fetches it.
+    build: ./pi
+    pull_policy: never
+    command: ["python3", "-m", "description_auditor"]
+    working_dir: /app
+    init: true
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      MODEL_URL: http://vllm:8000/v1
+      MODEL_NAME: ${SERVED_MODEL_NAME:-auditor}
+      MODEL_ID: ${MODEL_ID:-}
+      MODEL_REVISION: ${MODEL_REVISION:-}
+      HARNESS: pi
+      AUDIT_SEED: ${AUDIT_SEED:-1}
+      EFFORT_BUDGET_STEPS: ${EFFORT_BUDGET_STEPS:-40}
+      EFFORT_BUDGET_SECONDS: ${EFFORT_BUDGET_SECONDS:-900}
+      TRACE_DISCLOSURE: ${TRACE_DISCLOSURE:-on}
+      # Pi's configuration directory (models.json, its lock files): on the tmpfs below.
+      PI_AGENT_DIR: /run/pi/agent
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    # Pi will not start without a writable configuration directory: memory only, no
+    # executables, gone with the container. Not /in, and nothing in it reaches the verdict.
+    tmpfs:
+      - /run/pi:rw,noexec,nosuid,nodev,size=16m,mode=1777
     networks: [model]
     volumes:
       - ${AUDIT_IN:-/var/empty}:/in:ro

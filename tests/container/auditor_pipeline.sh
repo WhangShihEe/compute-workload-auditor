@@ -92,7 +92,7 @@ if [ -n "$fake" ]; then
         ssh-keygen -q -t ed25519 -N "" -f /etc/cwa/enclave_key &&
         install -d -m 0700 /root/.ssh && cat /etc/cwa/enclave_key.pub >>/root/.ssh/authorized_keys &&
         systemctl start ssh && mkdir -p /srv/auditor/stack'
-    tar -C "$repo/auditor" --exclude=__pycache__ --exclude='test_*.py' -cf - compose.yaml models enclave description_auditor |
+    tar -C "$repo/auditor" --exclude=__pycache__ --exclude='test_*.py' -cf - compose.yaml models enclave description_auditor pi |
         docker exec -i "$name" tar -C /srv/auditor/stack -xf -
     python_image=$(awk '$1 == "image:" && $2 ~ /^python@/ {print $2}' "$repo/auditor/compose.yaml")
     in_vm bash -c "docker network create --internal --label com.docker.compose.project=auditor \

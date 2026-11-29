@@ -29,6 +29,11 @@
       "folder": "batch-1",
       "title": "Batch-1 evaluation: audited mode",
       "about": "Every batch-1 entry sealed, held and audited by both auditors on CPU-only Slurm, at three seeds (datasets/evaluate.py, docs/evaluation.md)."
+    },
+    {
+      "folder": "batch-1-pi",
+      "title": "Batch-1 evaluation: audited mode, pi harness",
+      "about": "Every batch-1 entry sealed, held and audited by both auditors on CPU-only Slurm, at three seeds (datasets/evaluate.py, docs/evaluation.md). The description auditor runs the pi harness."
     }
   ]
 }

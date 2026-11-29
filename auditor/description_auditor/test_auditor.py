@@ -248,9 +248,9 @@ class Verdicts(AuditCase):
 
     def test_an_unknown_harness_is_uncertain(self):
         model = FakeModel(verdict_call())
-        verdict = self.audit(model, harness="pi")
+        verdict = self.audit(model, harness="no-such-harness")
         self.assertEqual(verdict["verdict"], "uncertain")
-        self.assertEqual(verdict["auditor"]["harness"], "pi")
+        self.assertEqual(verdict["auditor"]["harness"], "no-such-harness")
         self.assertEqual(model.requests, [])
 
 
@@ -346,14 +346,20 @@ class AuditorInjection(AuditCase):
 
     def test_the_auditor_has_no_code_that_could_execute_or_write(self):
         sources = {p.name: p.read_text() for p in PACKAGE.glob("*.py") if not p.name.startswith("test_")}
+        # The Pi harness starts one process, Pi (test_pi_harness.py checks its command line),
+        # and writes one file, Pi's models.json in Pi's own directory.
+        allowed = {"pi_harness.py": {"subprocess", "mkdir"}}
         for name, source in sources.items():
             code = source.replace("literal_eval(", "")
             for banned in ("subprocess", "os.system", "os.popen", "os.exec", "os.spawn", "import pty", "eval(",
                            "exec(", "__import__", "importlib", "shutil", "os.remove", "os.unlink", "os.rename",
                            "mkdir", "socket"):
-                self.assertFalse(banned in code, f"{name} uses {banned}")
+                if banned not in allowed.get(name, ()):
+                    self.assertFalse(banned in code, f"{name} uses {banned}")
+        self.assertEqual(re.findall(r"subprocess\.\w+\(", sources["pi_harness.py"]), ["subprocess.Popen("])
         writes = {name: re.findall(r"write_text|write_bytes|(?<!\w)open\(", source) for name, source in sources.items()}
-        self.assertEqual({name: found for name, found in writes.items() if found}, {"audit.py": ["write_text"]})
+        self.assertEqual({name: found for name, found in writes.items() if found},
+                         {"audit.py": ["write_text"], "pi_harness.py": ["write_text"]})
 
 
 class EffortBudget(AuditCase):
