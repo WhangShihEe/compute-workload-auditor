@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# One audit by the description auditor, on `Auditor enclave`. The audit input
+# (bundle/, manifest.json, plan.yaml: docs/auditor-contract.md) arrives as a
+# tar stream on stdin; verdict.json is written to stdout. Everything else goes
+# to stderr, and the audit's files are removed afterwards.
+#
+#   tar -C <in-dir> -cf - . | run-audit.sh [SETTING=VALUE...] > verdict.json
+#
+# Settings: AUDIT_SEED, EFFORT_BUDGET_STEPS, EFFORT_BUDGET_SECONDS, HARNESS,
+# TRACE_DISCLOSURE (auditor/compose.yaml has their defaults), and
+# MODEL_SETTINGS, the model settings file in models/ (default qwen3.6-27b.env).
+#
+# The model must already be up (docs/agents/auditor-model.md): this never
+# starts or restarts the vllm service. deploy/bin/cwa-audit-enclave calls this
+# over SSH for the gatekeeper; auditor/audit_entry.py does for a dataset entry.
+set -euo pipefail
+
+stack=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+MODEL_SETTINGS=qwen3.6-27b.env
+for setting in "$@"; do
+    case "$setting" in
+        AUDIT_SEED=* | EFFORT_BUDGET_STEPS=* | EFFORT_BUDGET_SECONDS=* | HARNESS=* | TRACE_DISCLOSURE=*) export "${setting?}" ;;
+        MODEL_SETTINGS=*) MODEL_SETTINGS=${setting#*=} ;;
+        *) echo "run-audit.sh: unknown setting: $setting" >&2; exit 2 ;;
+    esac
+done
+if ! [[ "$MODEL_SETTINGS" =~ ^[A-Za-z0-9._-]+$ ]] || [ ! -f "$stack/models/$MODEL_SETTINGS" ]; then
+    echo "run-audit.sh: no model settings file models/$MODEL_SETTINGS" >&2
+    exit 2
+fi
+
+audits=${AUDITS_DIR:-/srv/auditor/audits}
+mkdir -p "$audits"
+work=$(mktemp -d "$audits/audit.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/in" "$work/out"
+tar -C "$work/in" --no-same-owner -xf -
+# The auditor runs as an unprivileged user of its own: let it read its input
+# and write into the output directory.
+chmod a+rx "$work"
+chmod -R a+rX "$work/in"
+chmod a+rwx "$work/out"
+
+# The spend guard pauses the enclave when the GPU idles: an audit is activity.
+touch "$HOME/.spend-guard-keepalive" 2>/dev/null || true
+
+# The effort budget is the auditor's own to keep; this limit is a backstop.
+AUDIT_IN="$work/in" AUDIT_OUT="$work/out" timeout "$((${EFFORT_BUDGET_SECONDS:-900} + 120))" \
+    docker compose --progress quiet --env-file "$stack/models/$MODEL_SETTINGS" -f "$stack/compose.yaml" \
+    run --rm -T --no-deps --quiet-pull auditor </dev/null >&2 || true
+[ -s "$work/out/verdict.json" ] || { echo "run-audit.sh: the auditor wrote no verdict" >&2; exit 1; }
+cat "$work/out/verdict.json"
