@@ -20,5 +20,9 @@ if d.get("features", {}).get("containerd-snapshotter") is not False:
     os.system("systemctl restart docker")
 PY
 
+# deploy.sh and run-audit.sh call docker without sudo. A fresh JarvisLabs VM has Docker and
+# the NVIDIA runtime but does not put ubuntu in the docker group; new SSH sessions pick it up.
+id -nG "$USER" | grep -qw docker || sudo usermod -aG docker "$USER"
+
 # uv, to run the Hugging Face CLI without installing anything system-wide.
 command -v uv >/dev/null || [ -x "$HOME/.local/bin/uv" ] || curl -LsSf https://astral.sh/uv/install.sh | sh

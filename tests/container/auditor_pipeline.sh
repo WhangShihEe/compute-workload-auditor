@@ -49,8 +49,11 @@ elif [ -z "$enclave" ]; then
 import json, sys
 raw = sys.stdin.read()
 for machine in json.loads(raw[raw.index("["):]):
-    if machine.get("name") == "Auditor enclave" and machine.get("status") == "Running":
-        print("ubuntu@" + machine["public_ip"])')
+    name = machine.get("name") or ""
+    # `Auditor enclave`, or a stand-in on another GPU type such as `Auditor enclave H200`.
+    if (name == "Auditor enclave" or name.startswith("Auditor enclave ")) and machine.get("status") == "Running":
+        print("ubuntu@" + machine["public_ip"])
+        break')
     [ -n "$enclave" ] || { echo "Auditor enclave is not running: resume it and start the model first" >&2; exit 2; }
 fi
 if [ -z "$fake" ]; then

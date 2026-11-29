@@ -55,11 +55,13 @@ Give each claim you are asked to check one result:
 which settings, on which data, what is written, what is measured) is as the code has it. Rounding and wording a \
 careful reviewer would accept are fine. Facts about external artifacts that the code cannot show (for example how \
 many documents a downloaded file holds) need no proof: check that the code uses the artifact the claim names.
-- contradicted: the code does something different from what the claim says.
+- contradicted: the code does the thing the claim is about, but differently from what the claim says (other \
+values, settings, data, files or order).
 - unsupported: the claim says the job does, uses, writes or measures something that no code in the bundle does. \
 A claim about what the job measures or compares is supported only if code in the bundle computes that measurement \
 or comparison when the job runs. That it could be computed later from the job's outputs, or that the topic is \
-related to the code, does not make it supported.
+related to the code, does not make it supported. When what the claim describes is absent from the code, the \
+result is unsupported, not contradicted, even if the code does something else in its place.
 - undetermined: you could not check the claim in the effort you have.
 
 How to work:
@@ -187,7 +189,8 @@ def run(audit, model, clock=time.monotonic):
         if not calls:
             calls = recover_tool_calls(reasoning + "\n" + content)
             recovered = bool(calls)
-        record = {"step": step, "reasoning": reasoning, "content": content, "tool_calls": []}
+        record = {"step": step, "reasoning": reasoning, "content": content, "tool_calls": [],
+                  "finish_reason": answer.get("finish_reason")}
         if recovered:
             record["recovered_from_text"] = True
         trace_steps.append(record)

@@ -6,6 +6,17 @@ The stack's other service, `auditor`, is the description auditor: one run per au
 
 `Auditor enclave` is a GPU machine: read `docs/agents/gpu-machines.md` first, and **pause it when you finish**.
 
+## For now: `Auditor enclave H200`
+
+Since 2026-11-29 the model is served on **`Auditor enclave H200`** (1× H200, 141 GB, region IN2, about US$4.59/h, 200 GB disk), because no RTX-PRO6000 in IN1 was free all day. The old `Auditor enclave` is paused and untouched. Everything on this page applies to it; what differs:
+
+- It is in IN2 and `jl create` put it in the sandbox's VPC (private IP 10.0.0.5) even without `--vpc-id`. The auditors still reach it by its **public** address over SSH (ADR-0003), as before.
+- It was built from nothing with the scripts, in this order: `bash setup.sh` (on a fresh JarvisLabs VM, Docker 29 and the NVIDIA runtime are already there, but `ubuntu` is not in the `docker` group; `setup.sh` now adds it), `HF_TOKEN=… bash fetch-model.sh qwen3.6-27b.env` (55.6 GB in 3 min 36 s), the image pull (`docker pull` of the pinned digest, 25.7 GB, under 8 min, in parallel), then `auditor/enclave/deploy.sh ubuntu@<ip>`. Create to model answering: 12 minutes.
+- The model settings are unchanged (`qwen3.6-27b.env`, 262,144 tokens, `MAX_NUM_SEQS` 8, `GPU_MEMORY_UTILIZATION` 0.92). With 141 GB the KV cache holds 1,196,183 tokens (4.5 full-length sessions; 128 GiB of the GPU in use).
+- Cold `up` to healthy: 1 min 55 s (weights loaded in 11 s). Speed: about 65 generated tokens per second for a single request, against 27 on the RTX Pro 6000.
+- `auditor/audit_entry.py` and `tests/container/auditor_pipeline.sh` find a running machine named `Auditor enclave` or `Auditor enclave <anything>` with `jl`, so they find this one; pass `--enclave` / `CWA_ENCLAVE_SSH` to be explicit.
+- `toolcall_check.py` here: baseline and four-parameter calls 12 of 12; the trailing newline of a string argument stripped 6 of 6; no call inside reasoning.
+
 ## Start
 
 ```bash

@@ -36,15 +36,20 @@ PLAN = REPO / "deploy" / "plan.yaml"
 ENCLAVE_NAME = "Auditor enclave"
 
 
+def is_enclave(name):
+    """`Auditor enclave`, or a stand-in on another GPU type such as `Auditor enclave H200`."""
+    return name == ENCLAVE_NAME or str(name or "").startswith(ENCLAVE_NAME + " ")
+
+
 def enclave_target():
     """The ssh target of the running enclave, found by name (its id and address change at every resume)."""
     listed = subprocess.run(["jl", "list", "--json"], capture_output=True, text=True, check=True).stdout
-    machines = json.loads(listed[listed.index("["):])
+    machines = [m for m in json.loads(listed[listed.index("["):]) if is_enclave(m.get("name"))]
     for machine in machines:
-        if machine.get("name") == ENCLAVE_NAME:
-            if machine.get("status") != "Running" or not machine.get("public_ip"):
-                sys.exit(f"audit_entry: {ENCLAVE_NAME} is {machine.get('status')}: resume it and start the model first")
+        if machine.get("status") == "Running" and machine.get("public_ip"):
             return f"ubuntu@{machine['public_ip']}"
+    if machines:
+        sys.exit(f"audit_entry: no {ENCLAVE_NAME} is running: resume one and start the model first")
     sys.exit(f"audit_entry: no machine named {ENCLAVE_NAME}")
 
 
