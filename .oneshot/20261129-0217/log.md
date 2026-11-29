@@ -7,4 +7,5 @@
 - 03:03 started #7 Dataset manifest and #19 Replay page (the whole frontier; #8-#12, #15 wait on #7)
 - 03:33 #7 Dataset manifest reported done; merged as 81a0780, full suite passes (now with the datasets suite, 34 tests), pushed. Gatekeeper fix applied on Host-CPU (release of a GPU job that stays queued). No spend
 - 03:34 #19 Replay page reported done; merged as 26b7722 (AGENTS.md conflict with #7, both sections kept), full suite passes (tests/run.sh now runs 35 replay tests), pushed
-- 03:52 started #8 lingua entries, #9 open-unlearning entry, #11 Description auditor, #15 Smoke run nGPT. Not issue order: #11 and #15 were taken ahead of #10 and #12 because they are the long poles (#11 gates #13/#14; #15 builds the gpu-node role that #16-#18 reuse). #10 and #12 start as slots free
+- 03:42 started #8 lingua entries, #9 open-unlearning entry, #11 Description auditor, #15 Smoke run nGPT. Not issue order: #11 and #15 were taken ahead of #10 and #12 because they are the long poles (#11 gates #13/#14; #15 builds the gpu-node role that #16-#18 reuse). #10 and #12 start as slots free
+- 03:42 rules for this wave: only #15 re-applies roles on live Host-CPU; #11 proves its pipeline acceptance in the container harness; enclave tickets do not pause the enclave themselves, the orchestrator does when none needs it

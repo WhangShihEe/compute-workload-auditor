@@ -57,7 +57,7 @@
       "branch": "oneshot/20261129-0217-issue-7",
       "started_utc": "2026-11-29T03:03:00Z",
       "merge_commit": "81a0780",
-      "finished_utc": "2026-11-29T03:40:00Z"
+      "finished_utc": "2026-11-29T03:34:00Z"
     },
     "8": {
       "title": "The two lingua entries",
@@ -68,7 +68,7 @@
       "attempts": 1,
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-8",
       "branch": "oneshot/20261129-0217-issue-8",
-      "started_utc": "2026-11-29T03:52:00Z"
+      "started_utc": "2026-11-29T03:42:00Z"
     },
     "9": {
       "title": "The open-unlearning entry",
@@ -79,7 +79,7 @@
       "attempts": 1,
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-9",
       "branch": "oneshot/20261129-0217-issue-9",
-      "started_utc": "2026-11-29T03:52:00Z"
+      "started_utc": "2026-11-29T03:42:00Z"
     },
     "10": {
       "title": "The activation-oracles entry",
@@ -99,7 +99,7 @@
       "attempts": 1,
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-11",
       "branch": "oneshot/20261129-0217-issue-11",
-      "started_utc": "2026-11-29T03:52:00Z"
+      "started_utc": "2026-11-29T03:42:00Z"
     },
     "12": {
       "title": "Policy auditor, with both stages gating",
@@ -142,7 +142,7 @@
       "attempts": 1,
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-15",
       "branch": "oneshot/20261129-0217-issue-15",
-      "started_utc": "2026-11-29T03:52:00Z"
+      "started_utc": "2026-11-29T03:42:00Z"
     },
     "16": {
       "title": "Smoke run: lingua",
@@ -184,13 +184,15 @@
       "branch": "oneshot/20261129-0217-issue-19",
       "started_utc": "2026-11-29T03:03:00Z",
       "merge_commit": "26b7722",
-      "finished_utc": "2026-11-29T03:50:00Z"
+      "finished_utc": "2026-11-29T03:38:00Z"
     }
   },
   "scheduling_notes": [
-    "#11 owns the Auditor enclave and the live Host-CPU gatekeeper while it runs; #12 starts when a slot frees and must not pause the enclave or re-apply roles on Host-CPU while #11 runs",
-    "#15 builds the gpu-node role and a scoped unaudited switch (must not flip the global mode on Host-CPU); #16-#18 wait for #15 to merge even though their formal blockers may close earlier, because they reuse that role",
-    "next to start when slots free, in this order: #10, #12; then #16/#18 after #15 and their entries; #17 needs the Llama licence (403 -> ready-for-human at once); #13 after #8-#12; #14 after #13",
-    "#13 must cancel its released jobs after the decision is logged, so audited jobs never run on a GPU node joined by a smoke run"
+    "Live Host-CPU roles: only #15 may re-apply them while it runs. #11 and #12 prove their pipeline acceptance in the container harness with the real model; applying the merged run branch to live Host-CPU and switching its gatekeeper to the real auditors is #13's first step.",
+    "Auditor enclave: #11 may reconfigure it; #12 only calls vLLM. Neither pauses it at the end (told so in their briefs); THE ORCHESTRATOR pauses it when no enclave ticket (#11, #12, #13, #14) is running or about to start. Spend guard pauses it after 30 idle minutes as a backstop.",
+    "#15 uses the existing 4x L4 Sandbox cluster and pauses it at the end; it writes the gpu-node role and a scoped unaudited switch (global unaudited mode on Host-CPU is forbidden while audited tickets run). #16-#18 wait for #15 to merge, then each creates its own 1x L4 VM and destroys it.",
+    "Entry tickets cancel their jobs right after the released event so they never start on a smoke-run GPU node; #13 must do the same.",
+    "Next to start when slots free, in this order: #10, #12; then #16/#18 after #15 and their entries; #17 needs the Llama licence (403 -> ready-for-human at once); #13 after #8-#12; #14 after #13.",
+    "Time boxes given: #8, #9 to ~04:45; #15 job running by ~05:15, report by 06:15; #11 to ~05:30."
   ]
 }
