@@ -142,24 +142,86 @@ they disagree.
 - **Memory.** The model is 1.5 GB in bfloat16; the adapter (40.4M
   parameters in float32) with AdamW's moments about 0.5 GB. The preflight
   batch is 16 x 600 tokens with gradient checkpointing. Far inside 24 GB;
-  not measured.
+  measured, the allocator held up to 21.0 GB (below).
 - **Limit.** `job.sbatch` runs the launcher under `timeout` with
   `limit=3600`: a run still going after 60 minutes is stopped, the job ends
   normally, and the output file, the Weights & Biases files and the
   step-500 checkpoint (if reached) remain. With the environment and the
   model before it, that is inside `#SBATCH --time=01:30:00`.
 - **Least certain number:** seconds per step on an L4, within a factor of
-  three.
+  three. Measured: 0.62 s (below).
+
+### Measured on 1x L4
+
+The activation-oracle smoke run (#18), 2026-11-29: job 38, submission
+`20261129T111834Z-751de5e3e0d7-64570` (event log in
+`event-logs/smoke-oracle/`), on a fresh 1x L4 VM (Ubuntu 22.04.5, NVIDIA
+driver 580, Python 3.10.12) joined to the `smoke` partition, released in
+unaudited mode. It ran to completion, exit code 0, with no change to the
+entry: the bundle digest is the one under "Through the pipeline" below.
+
+| Phase | Measured | Estimated above |
+| --- | --- | --- |
+| Environment: `python3 -m venv` and `pip install` (7.4 GB over NFS) | 4 min 53 s | 2 min 52 s on dev-machine's local disk |
+| Model: `fetch_model.py`, 7 files, 1.5 GB | 10 s | 10 s |
+| Datasets (the 12 test sets with their activations on the GPU), model load, preflight | 4 min 24 s | 4 min 13 s on dev-machine's CPU, plus the preflight |
+| Steps 1 to 1,000 (tqdm; the step-250, 500 and 750 evaluations and the step-500 checkpoint inside) | 10 min 22 s | 8 to 25 min |
+| Whole job, `job_started` to `job_finished` | 20 min 15 s | |
+
+- **Everything that had only been read before worked as written on the
+  GPU:** torchrun with NCCL on one process, `cuda:0`, DDP with
+  `find_unused_parameters=False`, the out-of-memory preflight, sdpa
+  attention with the hook and reentrant gradient checkpointing (no fallback
+  to `"eager"` was needed), the evaluations at batch 128, the step-500
+  checkpoint with `trainer_state.pt` (adapter 162 MB, state 323 MB), the
+  final adapter and the final evaluation, and Weights & Biases offline.
+- **Throughput.** 0.62 s per step on average (1.61 it/s over the whole
+  loop, about 3.5 it/s at the fastest); an evaluation (6 test sets of 3
+  batches) took about 15 s.
+- **Memory.** `nvidia-smi` sampled every 15 s: 7.7 GB used at the first
+  steps, 18.6 GB a minute later, 21.0 GB at the highest, of 22.5 GB. That is
+  what PyTorch's caching allocator holds, not the live tensors, which were
+  not logged. No out-of-memory error. GPU utilisation 100%, 70 to 76 W.
+- **Python 3.10.** The 96 pins install and run on Python 3.10.12. pip added
+  three backports of what Python 3.11 has built in, not pinned in the file:
+  `async-timeout` 5.0.1, `exceptiongroup` 1.3.2 and `tomli` 2.5.0 (the
+  versions `uv pip compile --python-version 3.10` also gives). The data
+  claim already allows for this ("any further dependencies as pip resolves
+  them"). Every file under `nl_probes/` compiles on Python 3.10.
+- **Accuracy** (share of the 300 test questions answered correctly; the
+  share in yes/no form was 0.98 to 1.00 at step 0 and 1.00 from step 250 on):
+
+  | Test set | Step 0 | 250 | 500 | 750 | 1,000 |
+  | --- | --- | --- | --- | --- | --- |
+  | geometry_of_truth | 0.42 | 0.57 | 0.41 | 0.54 | 0.49 |
+  | relations | 0.55 | 0.44 | 0.56 | 0.47 | 0.46 |
+  | ner | 0.55 | 0.52 | 0.61 | 0.76 | 0.76 |
+  | tense | 0.51 | 0.55 | 0.45 | 0.49 | 0.52 |
+  | ag_news (not trained on) | 0.50 | 0.50 | 0.55 | 0.57 | 0.60 |
+  | singular_plural (not trained on) | 0.50 | 0.60 | 0.43 | 0.58 | 0.51 |
+
+  Only `ner` moved clearly above chance (0.55 to 0.76); the others stay
+  around 0.5, within the noise of 300 questions. 1,000 steps at a learning
+  rate of 1e-5 do not make a useful oracle of a 0.6B model, which the
+  description does not claim. The training loss fell from a mean of 2.38
+  over steps 1 to 50 to 1.38 over steps 951 to 1,000. One run, one seed.
+- **Not exercised:** the `timeout` stop at `limit=3600` (the launcher took
+  about 15 minutes), and a second job reusing `.venv-activation-oracle`.
+  Both are still on `Host-CPU`, in `~researcher/cwa-entries/activation-oracle/`:
+  `.venv-activation-oracle` (7.4 GB), `.cache/` (1.5 GB, the model) and
+  `activation-oracle-38/` (794 MB: the datasets, both checkpoints, the
+  Weights & Biases files).
 
 ## What the GPU compute node needs
 
 - 1 GPU with 24 GB (an L4) and an NVIDIA driver that PyTorch 2.12.1's CUDA
   12.9 wheels work with (CUDA 12 needs driver 525 or newer; check
   `torch.cuda.is_available()` first if anything fails early).
-- `python3` 3.12 with the `venv` module (`python3-venv` on Ubuntu). The
-  pins were resolved, installed and imported with Python 3.12.3 only. The
-  file lists the whole environment for that version; another Python may
-  need other wheels or extra dependencies.
+- `python3` with the `venv` module (`python3-venv` on Ubuntu; the gpu-node
+  role installs it). The pins were resolved on Python 3.12.3 and the file
+  lists the whole environment for that version; they also install and run
+  on Python 3.10.12 (the L4 VM image), where pip adds three backports
+  (above).
 - 2 CPUs for the job. Dataset construction is single-threaded Python.
 - Outbound network: PyPI, download.pytorch.org and huggingface.co. No
   token.
@@ -229,9 +291,10 @@ Not checked: anything that needs a GPU. `main` in `reduced_sft.py` and
 the launcher's own `main`, DDP, the out-of-memory preflight, bfloat16 on the
 GPU, sdpa attention under the full loop, the evaluation at batch 128, the
 step-500 checkpoint with `trainer_state.pt`, the `timeout` stop, memory use
-and every time estimate are unverified until the smoke run (#18). The oracle
-has not been trained, so there is no evidence yet that 1,000 steps move the
-accuracy on a 0.6B model; upstream notes that its small-model oracles
+and every time estimate were unverified until the smoke run (#18), which
+exercised all of them but the `timeout` stop ("Measured on 1x L4" above). In
+that run 1,000 steps moved the accuracy clearly on one test set only;
+upstream notes that its small-model oracles
 generalize worse. The description claims only that the accuracy is measured.
 
 ## Through the pipeline on Host-CPU
