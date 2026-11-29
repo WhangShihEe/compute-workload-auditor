@@ -254,6 +254,6 @@
   "integration_branch": {
     "branch": "oneshot/20261129-0217-auditors",
     "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/auditors",
-    "what": "run branch + #11 (96c4a36) + #12 (e779b12), NOT merged into the run branch. After the #12 merge tests/run.sh --container failed (14 checks in #11's enclave-adapter stage); an Opus fix-up agent a16376f89d24bb4b1 started 11:55 to fix it, time box 45 min. If capacity returns, real-model verification of #11 and #12 runs on this branch, then it is merged into the run branch and #13 starts."
+    "what": "run branch + #11 + #12, conflicts resolved, #11-vs-#15 test gaps fixed, combined fake check added. Tip 0d36cce, pushed. Full suite passes (21+94+63 unit, 212 container checks; verified by the orchestrator at 12:08). NOT merged into the run branch: neither auditor has run against the real model. If capacity returns: verify #11 and #12 on THIS branch (one agent, Opus), then merge it into the run branch and start #13 from it. Enclave key path is /etc/cwa/enclave_key for both auditors."
   }
 }

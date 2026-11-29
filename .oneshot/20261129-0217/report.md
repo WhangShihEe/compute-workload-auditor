@@ -40,7 +40,7 @@ The run started at 02:17 UTC. At about 03:45 the account's 5-hour usage limit st
 ## Needs a human
 
 1. **Get the auditor's model served.** `Auditor enclave` (RTX-PRO6000, IN1) has no capacity. Either wait, or decide to serve the model elsewhere: H200 and H100 VMs were available in IN2 at 11:37 UTC (H200 US$4.59/h), which needs the weights downloaded again and departs from ADR-0003's topology. The run did not do this: the umbrella pre-authorises only extra L4 VMs.
-2. **#11 Description auditor and #12 Policy auditor: verify against the real model, then merge.** Branches `oneshot/20261129-0217-issue-11` and `-issue-12` (pushed, not merged); each ticket's comment lists the exact commands. A side branch `oneshot/20261129-0217-auditors` holds the run branch plus both, with conflicts resolved; a fix-up of one failing test stage is in progress there.
+2. **#11 Description auditor and #12 Policy auditor: verify against the real model, then merge.** Branches `oneshot/20261129-0217-issue-11` and `-issue-12` (pushed, not merged); each ticket's comment lists the exact commands. A side branch `oneshot/20261129-0217-auditors` holds the run branch plus both, with conflicts resolved; it passes the full suite (212 container checks). Verify from that branch.
 3. **Confirm the `unlearning-tofu` starting model** (#9): upstream's TOFU-fine-tuned Llama-3.2-1B-Instruct checkpoint, not the base model.
 4. **Review the `activation-oracle` reduction** (#10, #18): the task mixture is cut, not only the model, and only one of six test sets rose above chance in the real run.
 5. **Look at the replay page on a real phone and inside aisafety.sg** (#19).
