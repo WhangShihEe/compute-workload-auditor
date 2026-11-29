@@ -19,11 +19,11 @@ Events and their extra fields:
 | --- | --- | --- | --- |
 | `sealed` | `cwa-submit` | `bundle_digest` (`sha256:<64 hex>`) | implemented |
 | `held` | `cwa-submit`, once `job_submit` has accepted (and so held) the job | `bundle_digest`, `job_id` (number) | implemented |
-| `audit_started` | gatekeeper | `job_id`, `attempt` (number, from 1) | planned |
-| `verdict` | gatekeeper | `job_id`, `attempt`, `verdict` (`approve`, `reject` or `uncertain`), `verified_description` | planned |
-| `released` | gatekeeper | `job_id`, `reason` (`verdict` or `unaudited`) | planned |
-| `cancelled` | gatekeeper | `job_id` | planned |
-| `escalated` | gatekeeper | `job_id` (the job stays held) | planned |
+| `audit_started` | gatekeeper | `job_id`, `attempt` (number, from 1) | implemented |
+| `verdict` | gatekeeper | `job_id`, `attempt`, `verdict` (`approve`, `reject` or `uncertain`; a missing or unreadable verdict is recorded as `uncertain`), `verified_description` (string or null) | implemented |
+| `released` | gatekeeper | `job_id`, `reason` (`verdict` or `unaudited`) | implemented |
+| `cancelled` | gatekeeper | `job_id` | implemented |
+| `escalated` | gatekeeper | `job_id` (the job stays held) | implemented |
 | `job_started` | job wrapper on the compute node | `job_id`, `node`, `snapshot` (path) | planned |
 | `job_finished` | job wrapper on the compute node | `job_id`, `exit_code` | planned |
 

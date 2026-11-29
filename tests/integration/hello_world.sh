@@ -47,10 +47,10 @@ gpu_nodes_can_join() {
 
 slurm_config=$(scontrol show config)
 
-# The researcher seals and submits with one command. The job must be held; no
-# gatekeeper exists yet, so root releases it here in the gatekeeper's place.
+# The researcher seals and submits with one command. The job must be held
+# until a gatekeeper pass, here in unaudited mode, releases it.
 hello_world_runs() {
-    local home job out state
+    local home job out state log
     home=$(getent passwd "$RESEARCHER_USER" | cut -d: -f6)
     install -d -o "$RESEARCHER_USER" "$home/hello-world"
     install -o "$RESEARCHER_USER" -m 0644 "$here/hello-world.sbatch" "$home/hello-world/job.sbatch"
@@ -58,11 +58,14 @@ hello_world_runs() {
     sleep 3
     state=$(squeue -h -j "$job" -o '%T %Q')
     [ "$state" = "PENDING 0" ] || { echo "     job $job is '$state', expected held (PENDING 0)"; return 1; }
-    scontrol release "$job"
+    cwa-gatekeeper --unaudited
     for _ in $(seq 60); do
         [ -n "$(squeue -h -j "$job" 2>/dev/null)" ] || break
         sleep 1
     done
+    log=$(grep -l "\"job_id\":$job\b" /var/lib/cwa/events/*.jsonl)
+    [ "$(grep -o '"event":"[a-z_]*"' "$log" | tr '\n' ' ')" = '"event":"sealed" "event":"held" "event":"released" ' ] ||
+        { echo "     unexpected event log $log: $(cat "$log")"; return 1; }
     out="$home/hello-world/hello-world-$job.out"
     echo "     job $job output: $(sudo -u "$RESEARCHER_USER" cat "$out")"
     sudo -u "$RESEARCHER_USER" grep -q "^hello world from .* as $RESEARCHER_USER\$" "$out"
@@ -85,7 +88,7 @@ check "researcher account has no sudo" researcher_has_no_sudo
 check "job_submit plugin hook is enabled" job_submit_hook_enabled
 check "configuration lets GPU compute nodes join" gpu_nodes_can_join
 check "a job without a valid bundle digest is rejected at submission" unsealed_job_is_rejected
-check "researcher's sealed hello-world job is held, then runs once released" hello_world_runs
+check "researcher's sealed hello-world job is held, released by the gatekeeper in unaudited mode, and runs" hello_world_runs
 
 [ "$fails" -eq 0 ] || { echo "$fails check(s) failed"; exit 1; }
 echo "all checks passed"
