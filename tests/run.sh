@@ -12,7 +12,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo"
 
-mapfile -t scripts < <(find deploy tests -name '*.sh' -o -name '*.sbatch' | sort)
+mapfile -t scripts < <(find deploy tests -name '*.sh' -o -name '*.sbatch' -o -path 'deploy/bin/*' -type f | sort)
 
 echo "== syntax"
 for s in "${scripts[@]}"; do bash -n "$s"; done

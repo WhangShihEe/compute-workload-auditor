@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Seal a directory into a bundle in the bundle store and submit a job carrying
+# its bundle digest (ADR-0007). One command for the researcher:
+#
+#   cwa-submit <dir> [batch-script] [-- sbatch options...]
+#
+# <dir> is the working code; batch-script is a path inside it (default
+# job.sbatch) and is sealed with the rest. The bundle is a tar of <dir> with
+# normalised order, owners and times, so the same content always gets the same
+# digest, stored as <store>/<sha256 hex>.tar. The job's comment carries
+# "bundle=sha256:<hex> submission=<id>", which is what job_submit checks.
+# Prints the job id on stdout; the job stays held until the gatekeeper acts.
+#
+# Installed as /usr/local/bin/cwa-submit by deploy/roles/controller.sh.
+set -euo pipefail
+
+store=${CWA_BUNDLE_STORE:-/var/lib/cwa/bundles}
+events=${CWA_EVENT_LOG_DIR:-/var/lib/cwa/events}
+
+usage() { echo "usage: cwa-submit <dir> [batch-script] [-- sbatch options...]" >&2; exit 2; }
+
+[ "$#" -ge 1 ] && [ "$1" != "--" ] || usage
+dir=$1
+shift
+script=job.sbatch
+if [ "$#" -ge 1 ] && [ "$1" != "--" ]; then
+    script=$1
+    shift
+fi
+if [ "$#" -ge 1 ]; then
+    [ "$1" = "--" ] || usage
+    shift
+fi
+
+[ -d "$dir" ] || { echo "cwa-submit: not a directory: $dir" >&2; exit 2; }
+[ -f "$dir/$script" ] || { echo "cwa-submit: no batch script $script in $dir (it must be sealed with the code)" >&2; exit 2; }
+[ -d "$store" ] || { echo "cwa-submit: bundle store $store does not exist" >&2; exit 1; }
+
+# event SUBMISSION NAME [EXTRA-JSON-MEMBERS] : append one event (docs/event-log.md).
+event() {
+    printf '{"ts":"%s","submission":"%s","event":"%s"%s}\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "${3:+,$3}" >>"$events/$1.jsonl"
+}
+
+# Seal.
+tmp=$(mktemp "$store/.sealing.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$dir" -cf "$tmp" .
+hex=$(sha256sum "$tmp" | cut -d' ' -f1)
+if [ -e "$store/$hex.tar" ]; then
+    rm -f "$tmp"
+else
+    chmod 0444 "$tmp"
+    mv "$tmp" "$store/$hex.tar"
+fi
+digest="sha256:$hex"
+submission="$(date -u +%Y%m%dT%H%M%SZ)-${hex:0:12}-$$"
+event "$submission" sealed "\"bundle_digest\":\"$digest\""
+
+# Submit. job_submit holds every job it accepts, so acceptance means held.
+job=$(cd "$dir" && sbatch --parsable --comment="bundle=$digest submission=$submission" "$@" "$script")
+job=${job%%;*}
+event "$submission" held "\"bundle_digest\":\"$digest\",\"job_id\":$job"
+
+echo "cwa-submit: job $job is held for audit (submission $submission, bundle $digest)" >&2
+echo "$job"
