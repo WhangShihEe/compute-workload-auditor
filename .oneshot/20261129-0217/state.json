@@ -180,7 +180,7 @@
     },
     "17": {
       "title": "Smoke run: open-unlearning",
-      "status": "running",
+      "status": "done",
       "blocked_by": [
         3,
         5,
@@ -188,10 +188,11 @@
       ],
       "attempts": 1,
       "model": "opus",
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-17",
       "branch": "oneshot/20261129-0217-issue-17",
       "started_utc": "2026-11-29T11:18:00Z",
-      "gpu": "creates its own 1x L4 VM named smoke-unlearning; must destroy it"
+      "gpu": "creates its own 1x L4 VM named smoke-unlearning; must destroy it",
+      "merge_commit": "f690ad0",
+      "finished_utc": "2026-11-29T11:54:00Z"
     },
     "18": {
       "title": "Smoke run: activation-oracles",
@@ -240,5 +241,11 @@
   "facts": [
     "Llama-3.2-1B-Instruct access with the .env token returned HTTP 200 at ~10:40 (licence appears accepted); .env names the token HF_TOKEN, not HF_API_KEY"
   ],
-  "enclave_watch": "Background read-only watcher (scratchpad/wait_enclave_capacity.sh, task bxwr0ads5) exits when jl gpus shows a free RTX-PRO6000 VM in IN1 or the enclave leaves Paused, or at 15:45. #12's agent (a4e5357196b21cf13) may have its own resume loop. #13 and #14 cannot start without the model."
+  "enclave_watch": "Background read-only watcher (scratchpad/wait_enclave_capacity.sh, task bxwr0ads5) exits when jl gpus shows a free RTX-PRO6000 VM in IN1 or the enclave leaves Paused, or at 15:45. #12's agent (a4e5357196b21cf13) may have its own resume loop. #13 and #14 cannot start without the model.",
+  "dod": {
+    "1 sandbox checks": "reached: #15, #16, #17, #18 all ran to completion in unaudited mode",
+    "2 audited mode": "blocked on Auditor enclave capacity (#11 unmerged, #12 running, #13 not started)",
+    "3 harnesses": "blocked (#14 needs #11, #13)",
+    "4 replay page": "page done (#19); unaudited logs for all four entries exported; audited batch-1 logs wait on #13"
+  }
 }
