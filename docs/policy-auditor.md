@@ -44,6 +44,10 @@ is `CWA_POLICY_MAX_TOKENS` (default 16,384, reasoning included).
 - If the model cannot be reached (vLLM restarting, enclave paused), each
   request is retried every 10 s for `CWA_POLICY_RETRY_S` (default 300 s); then
   it fails closed the same way, `reason: "model unreachable: …"`.
+- A request the model answers with an HTTP 4xx error (a prompt too long, say)
+  is not retried: deny, failed closed, `reason: "request refused: …"`. A
+  setting that is not a number (`CWA_POLICY_SEED`, …) is deny, failed closed,
+  `reason: "bad setting: …"`.
 - No verified description (null or empty): deny, failed closed, without
   asking the model.
 - In the gatekeeper, a policy auditor that leaves no readable `decision.json`,

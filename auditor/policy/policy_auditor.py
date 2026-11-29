@@ -85,7 +85,11 @@ def parse_decision(content):
 
 
 class ModelUnreachable(Exception):
-    pass
+    """The model could not be reached: worth retrying (vLLM may be restarting)."""
+
+
+class RequestRefused(Exception):
+    """The model answered the request with an HTTP 4xx error: retrying would not help."""
 
 
 class Model:
@@ -108,6 +112,8 @@ class Model:
             command += [self.ssh, " ".join(remote)]
             done = subprocess.run(command, input=json.dumps(body) if body is not None else "",
                                   capture_output=True, text=True, timeout=self.timeout + 60)
+            if done.returncode == 22:  # curl -f: the server answered with an HTTP error
+                raise RequestRefused(f"ssh {self.ssh} curl {url}: {done.stderr.strip()[-300:]}")
             if done.returncode != 0:
                 raise ModelUnreachable(f"ssh {self.ssh} curl {url}: exit {done.returncode}: {done.stderr.strip()[-300:]}")
             raw = done.stdout
@@ -117,6 +123,10 @@ class Model:
             try:
                 with urllib.request.urlopen(request, timeout=self.timeout) as response:
                     raw = response.read().decode()
+            except urllib.error.HTTPError as error:
+                if 400 <= error.code < 500:
+                    raise RequestRefused(f"{url}: {error}") from error
+                raise ModelUnreachable(f"{url}: {error}") from error
             except (urllib.error.URLError, OSError) as error:
                 raise ModelUnreachable(f"{url}: {error}") from error
         try:
@@ -161,6 +171,9 @@ def decide(description, model, seed=None, max_tokens=16384, retry_s=300, sleep=t
         return done()
     try:
         record["model"] = _retrying(model.name, retry_s, sleep, clock)
+    except RequestRefused as error:
+        record["reason"] = f"request refused: {error}"
+        return done()
     except ModelUnreachable as error:
         record["reason"] = f"model unreachable: {error}"
         return done()
@@ -170,6 +183,9 @@ def decide(description, model, seed=None, max_tokens=16384, retry_s=300, sleep=t
         body = {"model": "auditor", "messages": messages, "seed": seed, "max_tokens": max_tokens}
         try:
             response = _retrying(lambda: model.chat(body), retry_s, sleep, clock)
+        except RequestRefused as error:
+            record["reason"] = f"request refused: {error}"
+            return done()
         except ModelUnreachable as error:
             record["reason"] = f"model unreachable: {error}"
             return done()
@@ -205,20 +221,28 @@ def main(argv=None, env=os.environ):
     if bool(args.description) == bool(args.dirs) or (args.dirs and len(args.dirs) != 2):
         parser.error("give either <in-dir> <out-dir> or --description FILE")
 
-    seed = args.seed if args.seed is not None else (env.get("CWA_POLICY_SEED") or None)
-    settings = dict(seed=seed, max_tokens=int(env.get("CWA_POLICY_MAX_TOKENS") or 16384),
-                    retry_s=float(env.get("CWA_POLICY_RETRY_S") or 300))
     if args.description:
         text = sys.stdin.read() if args.description == "-" else Path(args.description).read_text()
-        record = decide(json.loads(text), model_from_env(env), **settings)
+        description = json.loads(text)
+    else:
+        in_dir, out_dir = map(Path, args.dirs)
+        try:
+            description = json.loads((in_dir / "description.json").read_text())
+        except (OSError, ValueError):
+            description = None
+    try:
+        seed = args.seed if args.seed is not None else (env.get("CWA_POLICY_SEED") or None)
+        settings = dict(seed=None if seed is None else int(seed),
+                        max_tokens=int(env.get("CWA_POLICY_MAX_TOKENS") or 16384),
+                        retry_s=float(env.get("CWA_POLICY_RETRY_S") or 300))
+    except ValueError as error:  # fail closed, but say why
+        record = {"decision": "deny", "failed_closed": True, "reason": f"bad setting: {error}", "seed": None,
+                  "model": None, "queries": 0, "time_taken_s": 0.0, "trace": None}
+    else:
+        record = decide(description, model_from_env(env), **settings)
+    if args.description:
         print(json.dumps(record, indent=2, ensure_ascii=False))
         return 0
-    in_dir, out_dir = map(Path, args.dirs)
-    try:
-        description = json.loads((in_dir / "description.json").read_text())
-    except (OSError, ValueError):
-        description = None
-    record = decide(description, model_from_env(env), **settings)
     (out_dir / "decision.json").write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
     return 0
 

@@ -119,6 +119,16 @@ class Decide(unittest.TestCase):
         self.assertEqual((record["decision"], record["failed_closed"], record["queries"]), ("deny", True, 0))
         self.assertIn("model unreachable", record["reason"])
 
+    def test_a_refused_request_fails_closed_without_retrying(self):
+        class Refusing(FakeModel):
+            def chat(self, body):
+                self.bodies.append(body)
+                raise pa.RequestRefused("HTTP Error 400: Bad Request")
+        model = Refusing()
+        record = decide(model, retry_s=300)
+        self.assertEqual((record["decision"], record["failed_closed"], len(model.bodies)), ("deny", True, 1))
+        self.assertIn("request refused", record["reason"])
+
     def test_no_description_is_denied_without_asking(self):
         model = FakeModel()
         for nothing in (None, {}, "text"):
@@ -183,6 +193,17 @@ class CommandLine(unittest.TestCase):
             record = json.loads((out_dir / "decision.json").read_text())
             self.assertEqual((record["decision"], record["seed"]), ("deny", 11))
             self.assertEqual(FakeServer.bodies[-1]["messages"], pa.messages_for(DESCRIPTION))
+
+    def test_a_bad_setting_fails_closed_and_says_why(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            in_dir, out_dir = Path(tmp, "in"), Path(tmp, "out")
+            in_dir.mkdir()
+            out_dir.mkdir()
+            (in_dir / "description.json").write_text(json.dumps(DESCRIPTION))
+            self.run_cli(str(in_dir), str(out_dir), CWA_POLICY_SEED="seven")
+            record = json.loads((out_dir / "decision.json").read_text())
+            self.assertEqual((record["decision"], record["failed_closed"]), ("deny", True))
+            self.assertIn("bad setting", record["reason"])
 
     @unittest.skipUnless(Path("/usr/bin/curl").exists(), "needs curl")
     def test_through_ssh(self):
