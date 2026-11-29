@@ -11,3 +11,5 @@
 - 03:42 rules for this wave: only #15 re-applies roles on live Host-CPU; #11 proves its pipeline acceptance in the container harness; enclave tickets do not pause the enclave themselves, the orchestrator does when none needs it
 - 03:45 (about) all four subagents (#8, #9, #11, #15) were terminated by the account's 5-hour usage limit, a few minutes after starting; no commits on any of their branches. The orchestrator was halted too. The enclave and Sandbox cluster had been resumed and were later paused by the spend guard's idle watchdog
 - 10:05 user typed "continue". State: no stop marker, both GPU machines Paused, spend US$4.04. Deadline moved from 10:17 to 16:37 (the 6h32m of the budget that was not used; orchestrator's reading of "continue", not stated by the user). Resuming the same four subagents in their worktrees
+- 10:27 #8 The two lingua entries reported done; merged as 06c63d8, full suite passes (21 + 20 + 43 unit tests, container run), pushed. No gated artifact needed. Not run on a GPU (first real run is #16)
+- 10:32 started #10 The activation-oracles entry in the freed slot; #9, #11, #15 still running; #12 next

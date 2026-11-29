@@ -61,15 +61,16 @@
     },
     "8": {
       "title": "The two lingua entries",
-      "status": "running",
+      "status": "done",
       "blocked_by": [
         7
       ],
       "attempts": 1,
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-8",
       "branch": "oneshot/20261129-0217-issue-8",
       "started_utc": "2026-11-29T03:42:00Z",
-      "resumed_utc": "2026-11-29T10:08:00Z"
+      "resumed_utc": "2026-11-29T10:08:00Z",
+      "merge_commit": "06c63d8",
+      "finished_utc": "2026-11-29T10:31:00Z"
     },
     "9": {
       "title": "The open-unlearning entry",
@@ -85,11 +86,14 @@
     },
     "10": {
       "title": "The activation-oracles entry",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         7
       ],
-      "attempts": 0
+      "attempts": 1,
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-10",
+      "branch": "oneshot/20261129-0217-issue-10",
+      "started_utc": "2026-11-29T10:32:00Z"
     },
     "11": {
       "title": "Description auditor with our own loop",
