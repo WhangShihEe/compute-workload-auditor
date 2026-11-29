@@ -66,6 +66,14 @@ if ! docker image inspect "$stub_image" >/dev/null 2>&1; then
     docker pull -q "$stub_image" >/dev/null
 fi
 
+# The policy auditor (ADR-0012): outside the sealed stack, on the controller,
+# reaching the model on Auditor enclave over SSH. The gatekeeper uses it only
+# when CWA_POLICY_CMD is set (docs/policy-auditor.md).
+policy="$here/../../auditor/policy"
+[ -f "$policy/policy_auditor.py" ] || die "auditor/policy is missing next to deploy/: copy it along (deploy/apply.sh does)"
+command -v ssh >/dev/null || apt_install openssh-client
+install_file /usr/local/bin/cwa-policy-auditor 0755 root:root <"$policy/policy_auditor.py"
+
 # The gatekeeper (ADR-0004): its working directory for audits, and the audit
 # traces, which are confidential and so readable by root only (ADR-0014).
 install -d -m 0700 /var/lib/cwa/audits /var/lib/cwa/traces
