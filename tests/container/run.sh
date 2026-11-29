@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Rebuild-from-scratch check without a cloud VM: boot a fresh Ubuntu 24.04
 # systemd container, apply the controller and submit roles twice (the second
-# run must change nothing and restart nothing), then run the hello-world
-# integration check. Needs docker; the container is removed afterwards.
+# run must change nothing and restart nothing), run the hello-world
+# integration check, and show that slurmctld calls the job_submit plugin.
+# Needs docker; the container is removed afterwards.
 #
 #   tests/container/run.sh
 set -euo pipefail
@@ -41,3 +42,25 @@ echo "ok   - roles are idempotent"
 
 echo "== integration check"
 in_vm /opt/tests/integration/hello_world.sh
+
+# The no-op hook cannot show that slurmctld really calls it, so swap in a
+# plugin that refuses everything, then let the controller role put the repo's
+# version back: the path the gatekeeper's plugin will take.
+echo "== job_submit hook"
+submit() { in_vm sudo -u researcher -H sbatch --chdir=/home/researcher --wrap true >/dev/null 2>&1; }
+docker exec -i "$name" tee /opt/deploy/slurm/job_submit.lua >/dev/null <<'LUA'
+function slurm_job_submit(job_desc, part_list, submit_uid)
+    return slurm.ERROR
+end
+function slurm_job_modify(job_desc, job_rec, part_list, modify_uid)
+    return slurm.SUCCESS
+end
+return slurm.SUCCESS
+LUA
+in_vm /opt/deploy/roles/controller.sh
+if submit; then echo "FAIL - a refusing job_submit plugin did not stop sbatch"; exit 1; fi
+echo "ok   - slurmctld runs the installed job_submit plugin on submission"
+docker exec -i "$name" tee /opt/deploy/slurm/job_submit.lua >/dev/null <"$repo/deploy/slurm/job_submit.lua"
+in_vm /opt/deploy/roles/controller.sh
+submit || { echo "FAIL - sbatch refused after the no-op plugin was restored"; exit 1; }
+echo "ok   - rerunning the controller role installs a changed plugin"

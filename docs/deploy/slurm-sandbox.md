@@ -19,7 +19,11 @@ Both roles are idempotent: a rerun that finds nothing to change prints `unchange
 
 ### Before the first rebuild: SSH access
 
-`deploy/apply.sh` needs the target to accept the SSH key of the machine it runs from. `dev-machine`'s key is `~/.ssh/id_ed25519`, registered with Jarvis Labs as `dev-machine` (`jl ssh-key list`). Jarvis Labs installs registered keys when a VM is created; a VM that already existed when the key was registered (as `Host-CPU` did) needs the public key appended to `~ubuntu/.ssh/authorized_keys` once, from a machine that already has access.
+`deploy/apply.sh` needs the target to accept the SSH key of the machine it runs from. `dev-machine`'s key is `~/.ssh/id_ed25519`, registered with Jarvis Labs as `dev-machine` (`jl ssh-key list`).
+
+Registering a key does not reach a VM that is already running: `Host-CPU` still refused the key afterwards. Whether a pause and resume would install it is untested. The sure way is to append `dev-machine`'s `~/.ssh/id_ed25519.pub` to `~ubuntu/.ssh/authorized_keys` on the target once, from a machine that already has access.
+
+**As of 2026-11-29 this step is still outstanding for `Host-CPU`**, so the roles have been applied and checked only in the container test below, not on `Host-CPU` itself. Delete this paragraph once the rebuild commands above have passed there.
 
 ### Jarvis Labs gotchas
 
@@ -70,4 +74,4 @@ tests/run.sh              # syntax, shellcheck (if installed), unit tests of the
 tests/run.sh --container  # plus: rebuild from scratch in a fresh Ubuntu 24.04 systemd container (needs docker)
 ```
 
-The container run applies both roles twice, requires the second run to be a no-op, and then runs the same `tests/integration/hello_world.sh` used on `Host-CPU`.
+The container run applies both roles twice, requires the second run to be a no-op, runs the same `tests/integration/hello_world.sh` used on `Host-CPU`, and swaps in a refusing `job_submit.lua` to show that `slurmctld` really calls the plugin.
