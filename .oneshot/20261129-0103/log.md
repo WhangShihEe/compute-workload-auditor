@@ -11,3 +11,5 @@
 - 01:30 #4 retry started: same subagent resumed in the same worktree to apply the roles on Host-CPU, time-boxed to 01:48
 - 01:33 #4 CPU Slurm sandbox reported done on its retry; merged as 78bbf21, full suite passes (21 unit tests + tests/run.sh), live cluster checked (cpu partition idle, JobSubmitPlugins=lua), pushed
 - 01:36 started #5 Tracer bullet (unblocked by #4), time-boxed to 01:50, off-machine first; #6 still running
+- 01:44 #6 Serve the auditor model reported done; merged as bb0750c, full suite passes (21 + 7 unit tests, tests/run.sh), pushed. Auditor enclave confirmed Paused. Spend US$1.01. Flagged: batch invariance off (departs from ADR-0005); enclave disk 94% full
+- 01:45 frontier empty: #7, #19 wait on #5 (running, time-boxed to 01:52); #11, #12 wait on #7

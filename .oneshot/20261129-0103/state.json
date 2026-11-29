@@ -45,14 +45,15 @@
     },
     "6": {
       "title": "Serve the auditor model",
-      "status": "running",
+      "status": "done",
       "blocked_by": [
         3
       ],
       "branch": "oneshot/20261129-0103-issue-6",
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0103/issue-6",
       "attempts": 1,
-      "started_utc": "2026-11-29T01:22:00Z"
+      "started_utc": "2026-11-29T01:22:00Z",
+      "merge_commit": "bb0750c",
+      "finished_utc": "2026-11-29T01:44:00Z"
     },
     "7": {
       "title": "Dataset manifest and the nGPT entries",
@@ -166,5 +167,5 @@
     "status_cmd": "/usr/local/bin/spend-guard status"
   },
   "note_machine_ids": "Jarvis instance ids change on every resume; look machines up by name.",
-  "full_suite": "python3 -m unittest discover -s spend_guard -p 'test_*.py' && tests/run.sh"
+  "full_suite": "python3 -m unittest discover -s spend_guard -p 'test_*.py' && python3 -m unittest discover -s auditor -p 'test_*.py' && tests/run.sh"
 }
