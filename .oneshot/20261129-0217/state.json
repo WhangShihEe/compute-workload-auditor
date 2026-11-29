@@ -133,7 +133,7 @@
     },
     "13": {
       "title": "Batch-1 evaluation",
-      "status": "running",
+      "status": "blocked-human",
       "blocked_by": [
         8,
         9,
@@ -143,11 +143,12 @@
       ],
       "attempts": 1,
       "model": "opus",
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-13",
       "branch": "oneshot/20261129-0217-issue-13",
       "started_utc": "2026-11-29T13:58:00Z",
       "time_box": "report by 16:05 UTC",
-      "note": "Runner finished 15:22: 17/18 cells match; mismatch unlearning-tofu seed 3 (description auditor false reject, flagged data and method). Export + results in the issue-13 worktree, uncommitted at 15:22. Agent a0abe360646a951cd resumed to commit, run the suite, diagnose the mismatch from the trace (no machines), report by 15:50. Then: merge #13 into the run branch (the ticket's own criterion allows reporting mismatches), label ready-for-human, then merge #14 on top when it reports."
+      "note": "Merged (the ticket's own criterion: mismatches reported with traces). 17/18 cells match; unlearning-tofu seed 3 false reject by the description auditor (cut-off turns lost the conclusion). Labelled ready-for-human: decide fix+rerun or accept 17/18.",
+      "merge_commit": "bb75c98",
+      "finished_utc": "2026-11-29T15:36:00Z"
     },
     "14": {
       "title": "Pi as the second harness",
@@ -248,6 +249,7 @@
   "deadline_note": "Original deadline 10:17. All four subagents were killed by the account's usage limit at about 03:45 with no commits; nothing ran until the user typed 'continue' at 10:05. Orchestrator's reading: the 8h budget counts working time, so the unused 6h32m runs from 10:05. The user did not state this. At 14:46 the user said: 'go ahead with the pi harness, I will only have time to look at things in ~2 more hours' -> deadline 16:45, wrap-up starts 16:20.",
   "subagent_model": "opus (user asked at about 10:35 UTC: launch every new subagent with model 'opus' to use less of the usage limit; #9, #10, #11, #15 were already running on the session model and were left running)",
   "human_asks": [
+    "#13: unlearning-tofu seed 3 was falsely rejected by the description auditor (auditor error after two cut-off turns). Authorise a general loop/prompt fix and a rerun, or accept 17 of 18. Trace: event-logs/batch-1/traces/20261129T145430Z-1d793389565b-125609.1.json",
     "Auditor enclave has no capacity (RTX-PRO6000, IN1). Decide: wait, or serve the model on another GPU type (H200 VM in IN2 was available at 11:37, US$4.59/h, needs weights re-downloaded and departs from ADR-0003 topology). Not done by the run: the umbrella only pre-authorises extra L4 VMs.",
     "#9: confirm the unlearning-tofu starting model is upstream's TOFU-finetuned Llama-3.2-1B-Instruct checkpoint, not the base model",
     "#10: the activation-oracle entry reduces the task mixture (drops the gated lmsys past-lens task and Hub-hosted datasets), not only the model; uses 1 GPU / 1.5 h instead of 2 GPUs / 2 h. Review."
@@ -259,9 +261,9 @@
   "enclave_watch": "Background read-only watcher (scratchpad/wait_enclave_capacity.sh, task bxwr0ads5) exits when jl gpus shows a free RTX-PRO6000 VM in IN1 or the enclave leaves Paused, or at 15:45. #12's agent (a4e5357196b21cf13) may have its own resume loop. #13 and #14 cannot start without the model.",
   "dod": {
     "1 sandbox checks": "reached: #15, #16, #17, #18 all ran to completion in unaudited mode",
-    "2 audited mode": "blocked on Auditor enclave capacity (#11 unmerged, #12 running, #13 not started)",
+    "2 audited mode": "NOT fully reached: 17 of 18 cells match and five of six entries are stable across 3 seeds; unlearning-tofu was falsely rejected at seed 3",
     "3 harnesses": "blocked (#14 needs #11, #13)",
-    "4 replay page": "page done (#19); unaudited logs for all four entries exported; audited batch-1 logs wait on #13"
+    "4 replay page": "reached: page done; unaudited logs for all four codebases and audited batch-1 logs (18 recordings) exported"
   },
   "integration_branch": {
     "branch": "oneshot/20261129-0217-auditors",
