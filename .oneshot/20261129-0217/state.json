@@ -147,7 +147,7 @@
       "branch": "oneshot/20261129-0217-issue-13",
       "started_utc": "2026-11-29T13:58:00Z",
       "time_box": "report by 16:05 UTC",
-      "note": "Agent a0abe360646a951cd handed back early at 14:12 with code committed (7786ab2, 4bc0b53, aef7710) while its runner (pid 627290, `datasets/evaluate.py run --enclave ubuntu@217.18.55.135`, log scratchpad/eval/pass1.log) was still in round 1 of 3. Runner alive at 14:11; expected to finish 15:00-15:30; it writes event-logs/batch-1/ into the issue-13 worktree and restores the stub on Host-CPU on exit. When it exits: SendMessage the same agent to run replay tests + full suite, commit the export and results, report. If the runner dies: `datasets/evaluate.py restore` from the worktree, check /etc/cwa/gatekeeper.local.env is gone on Host-CPU, scancel leftover jobs. Host-CPU gatekeeper is on the REAL auditors while the runner runs."
+      "note": "Runner finished 15:22: 17/18 cells match; mismatch unlearning-tofu seed 3 (description auditor false reject, flagged data and method). Export + results in the issue-13 worktree, uncommitted at 15:22. Agent a0abe360646a951cd resumed to commit, run the suite, diagnose the mismatch from the trace (no machines), report by 15:50. Then: merge #13 into the run branch (the ticket's own criterion allows reporting mismatches), label ready-for-human, then merge #14 on top when it reports."
     },
     "14": {
       "title": "Pi as the second harness",
@@ -162,7 +162,7 @@
       "branch": "oneshot/20261129-0217-issue-14 (based on the #13 branch at aef7710, not on the run branch)",
       "started_utc": "2026-11-29T14:50:00Z",
       "time_box": "report by 16:15 UTC",
-      "note": "Started before #13 is merged, on the user's instruction. It must not use the H200's model or live Host-CPU until the marker scratchpad/eval-13-finished exists; THE ORCHESTRATOR creates that file once #13's runner has exited and #13's agent is done with the machines."
+      "note": "Started before #13 is merged, on the user's instruction. It must not use the H200's model or live Host-CPU until the marker scratchpad/eval-13-finished exists; THE ORCHESTRATOR creates that file once #13's runner has exited and #13's agent is done with the machines. Marker created 15:22: #14 has the H200 and live Host-CPU until the end of the run."
     },
     "15": {
       "title": "Smoke run: nGPT",
