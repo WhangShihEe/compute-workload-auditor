@@ -1327,3 +1327,23 @@ button.primary {
     .t-stopped { display: inline; font-size: 0.875rem; font-weight: 600; color: var(--bad); }
     .draft { align-items: flex-start; }
 }
+
+/* ---- fourth pass ------------------------------------------------------------ */
+
+.result h3 { font-size: clamp(1.9rem, 2.8vw, 2.5rem); margin: 0 0 10px; min-height: 0; }
+.result-claim { color: var(--muted); font-size: 1rem; line-height: 1.4; min-height: 2.8em; margin-bottom: 6px !important; }
+.tbc { font-family: var(--display); font-size: 3.2rem; line-height: 1; color: var(--soft-line); margin-top: 20px !important; }
+
+.sub { margin-bottom: 6px !important; }
+.hint { color: var(--muted); margin-bottom: 18px !important; }
+#picker .t-row, #more .t-row { cursor: pointer; }
+#picker .t-row:hover, #more .t-row:hover { background: linear-gradient(90deg, rgba(42, 36, 201, 0.05), transparent 75%); }
+
+.dg-node { min-height: 52px; }
+
+@media (max-width: 1020px) {
+    .result-claim { min-height: 0; }
+}
+
+.outcome { flex-wrap: wrap; }
+.outcome .pill { white-space: normal; }

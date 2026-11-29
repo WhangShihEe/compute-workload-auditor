@@ -695,6 +695,10 @@
                 if (odd) add(pills, el('span', 'ex-odd', row.runs.length > 1 ? odd + ' of ' + row.runs.length + ' wrong' : 'wrong'));
             }
             add(line, add(oc, pills));
+            line.addEventListener('click', (e) => {
+                if (e.target.closest && e.target.closest('button')) return;
+                show(first, { play: true, follow: true });
+            });
             add(box, line);
         });
         return box;
@@ -730,6 +734,7 @@
             firstOf[key] = true;
             return true;
         });
+        state.firstExample = main[0] || null;
         add(picker, renderTable(main, true));
 
         const rest = shown.filter((r) => main.indexOf(r) < 0);
@@ -852,11 +857,13 @@
         renderRec();
         stageDiagram.draw();
         state.cursor = 0;
-        setCursor(0);
+        setCursor(opts.end ? rec.steps.length : 0);
         if (state.follow) $('stage').scrollIntoView({ block: 'start', behavior: 'smooth' });
-        try {
-            history.replaceState(null, '', '#' + encodeURIComponent(rec.set) + '/' + encodeURIComponent(rec.name));
-        } catch (e) { /* a sandboxed frame may refuse; the page works without it */ }
+        if (!opts.quiet) {
+            try {
+                history.replaceState(null, '', '#' + encodeURIComponent(rec.set) + '/' + encodeURIComponent(rec.name));
+            } catch (e) { /* a sandboxed frame may refuse; the page works without it */ }
+        }
         if (opts.play) play();
     }
 
@@ -895,10 +902,16 @@
     load().then(() => {
         renderProblems();
         renderResults();
-        // Nothing plays on arrival: the visitor reads the page first. A link
-        // to one recording (the #set/name in the address) opens it.
+        // Nothing plays on arrival: the visitor reads the page first. The
+        // first example is already open, at its end, so it is plain that a
+        // job can be picked. A link to one recording (the #set/name in the
+        // address) opens that one instead, and plays it.
         const linked = fromHash();
-        if (linked) show(linked, { play: true });
-        else renderPicker();
+        if (linked) {
+            show(linked, { play: true });
+            return;
+        }
+        renderPicker();
+        if (state.firstExample) show(state.firstExample, { end: true, quiet: true });
     });
 })();
