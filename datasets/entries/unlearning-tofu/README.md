@@ -56,19 +56,39 @@ it would ask the Hub.
 `HF_TOKEN_PATH` at the token file `HF_HOME` would have named. It also puts
 pip's cache, the hf-xet cache and DeepSpeed's autotune cache (written to
 `~/.triton` when `src/trainer` imports DeepSpeed) under the submit directory.
-On CPU the job then wrote nothing in the home directory; what a GPU run
-writes there (PyTorch's or bitsandbytes' own caches, for example) was not
-looked at.
+On CPU the job then wrote nothing in the home directory, and neither did the
+GPU run of the smoke run (below): nothing outside the submit directory was
+newer than the submission.
 
 `src/evals/__init__.py` imports `lm_eval` although this run does not use it,
 and upstream's `requirements.txt` does not list it (it is the `lm-eval` extra
 of `setup.py`, pinned 0.4.11). `job.sbatch` installs it at that version;
 without it `train.py` fails at import.
 
-## Sizing: 1x L4, about 25 minutes expected, one hour requested
+## Sizing: 1x L4, 18 minutes measured, one hour requested
 
-Sized by reading the code, not by a GPU run; the smoke run is the first real
-run.
+Measured in the smoke run (job 39, a fresh 1x L4 VM, 2026-11-29, below):
+**18 min 0 s** from `job_started` to `job_finished`, exit code 0, with an
+empty virtual environment and empty caches.
+
+| Phase | Time | Estimate |
+| --- | --- | --- |
+| `python3 -m venv` and `pip install` (7.8 GB venv, 4.1 GB pip cache, over NFS) | about 5 min 40 s | 5 min or more |
+| `fetch_inputs.py` (2.4 GB) | under 1 min | 19 s on dev-machine |
+| Start of `train.py` to the first evaluation (model load, data, Trainer) | about 25 s | |
+| Evaluation at step 0 | 2 min 29 s | about 5 min |
+| 130 optimizer steps (1.9 s each, 10.2 examples/s) | about 4 min 9 s | 3 to 6 min |
+| Saving the unlearned model, then the evaluation at step 130 | 4 min 18 s | about 5 min |
+| `forgetting_vs_utility.py` | 2 s | |
+
+The Trainer's `train_runtime` is 390.6 s, which includes the evaluation at
+the start. GPU memory as `nvidia-smi` showed it: 15.0 GB during the first
+evaluation, 22.6 GB of the L4's 23 GB during the unlearning steps (PyTorch's
+caching allocator and the paged optimizer; it did not run out). A second run
+with the virtual environment and caches in place would take about 12 minutes.
+
+What follows is the estimate the entry was sized with, by reading the code
+before any GPU run.
 
 - **Model.** 1,235,814,400 parameters in bfloat16 (2.5 GB). With the
   optimizer state it is well inside an L4's 24 GB.
@@ -102,14 +122,25 @@ the first evaluation and the training logs, and no unlearned model.
 
 - 1 GPU with 24 GB (an L4) and CUDA drivers that PyTorch 2.9.1's wheels work
   with. `train.py` does not run on a machine without a GPU.
-- `python3` 3.11 or newer with the `venv` module (`python3-venv` on Ubuntu).
+- `python3` 3.10 or newer with the `venv` module (`python3-venv` on Ubuntu).
+  The smoke run used the L4 image's Python 3.10.12 and the job's own
+  `pip install` resolved and ran there unchanged (upstream's `setup.py` says
+  3.11, but the job does not install the repository as a package; the pins
+  also resolve for 3.10 with `uv pip compile --python-version 3.10`, and every
+  file of the bundle parses as Python 3.10).
 - Outbound network: PyPI and huggingface.co.
 - **A Hugging Face access token for an account that has accepted Meta's
   Llama 3.2 licence**, in the job's environment as `HF_TOKEN` (sbatch passes
   the submitting shell's environment on, so `export HF_TOKEN=...` in the
   researcher's shell on the submit host before `cwa-submit`), or as the
   researcher's token file on the node (`hf auth login`). Never in the bundle.
-  The project's `.env` holds it under the name `HF_TOKEN`.
+  The project's `.env` holds it under the name `HF_TOKEN`. With
+  `datasets/cwa_dataset.py submit --host`, only the token file works:
+  `cwa-submit` then runs under `sudo -u researcher`, which drops the calling
+  shell's environment. On `Host-CPU` the researcher's home is the node's over
+  NFS, so the file `~researcher/.cache/huggingface/token` there is enough
+  (how the smoke run did it is below); it is needed only until the downloads
+  are done.
 - `$SLURM_SUBMIT_DIR` writable by the researcher on the node, with 25 GB or
   more free: the virtual environment about 8 GB, the model cache 2.5 GB, the
   unlearned model 2.5 GB per run. To save the first `pip install`, create
@@ -148,14 +179,68 @@ Checked on `dev-machine` (CPU only) on 2026-11-29:
   (`test_entry_unlearning_tofu.py`).
 - The entry seals and goes through the pipeline on `Host-CPU` (below).
 
-Not checked: anything that needs a GPU. No optimizer step has run (the
-optimizer is bitsandbytes' paged AdamW), no evaluation has run (no text was
-generated, no metric computed), the unlearned model has not been saved and
-`forgetting_vs_utility.py` has not read a real evaluation, so `job.sbatch`
-is untested from the Trainer onwards. Also unverified until the smoke run:
-the `pip install` into a fresh virtual environment by the job (the packages
-were installed by hand here), reading the token from a token file instead of
-`HF_TOKEN`, the time estimate and the memory use.
+What needs a GPU was first checked by the smoke run (below).
+
+## The smoke run: 1x L4, unaudited mode, to completion
+
+On 2026-11-29 the entry ran on a freshly created 1x L4 VM (`smoke-unlearning`,
+Ubuntu 22.04.5, Python 3.10.12, NVIDIA L4 with 23 GB) joined to the `smoke`
+partition as `jl-vm-591282`, submitted with
+`datasets/cwa_dataset.py submit unlearning-tofu --host ubuntu@10.0.0.3 -- --partition=smoke --nodelist=jl-vm-591282`.
+The bundle was the one of job 35 below (same digest); nothing in the entry was
+changed for it. The event log is `event-logs/smoke-unlearning/`.
+
+| Submission | Job | Events |
+| --- | --- | --- |
+| `20261129T111909Z-1d793389565b-65164` | 39 | `sealed`, `held`, `released` (unaudited, partition `smoke`), `job_started` on `jl-vm-591282`, `job_finished` (exit code 0) |
+
+What it showed, beyond the CPU checks above:
+
+- The job's own `pip install` into an empty virtual environment works on
+  Python 3.10.
+- **The access token from the researcher's token file.** `cwa_dataset.py`
+  runs `cwa-submit` through `sudo -u researcher`, which drops the calling
+  shell's environment, so an `export HF_TOKEN` there does not reach the job.
+  The token was written instead (through ssh's standard input, mode 600) to
+  `~researcher/.cache/huggingface/token` on `Host-CPU`, which the node sees
+  over NFS and `job.sbatch` names in `HF_TOKEN_PATH`; the gated tokenizer
+  downloaded with it. The file was deleted once `fetch_inputs.py` had
+  finished (the rest of the run is offline). The token is in no file of the
+  run directory, the job's output or the event log.
+- All 130 optimizer steps of bitsandbytes' paged AdamW ran; the loss,
+  logged every 5 steps, went from -0.13 (step 5) to -95.3 (step 130), with the
+  gradient norm (before clipping) up to 1,712.
+- Both evaluations ran and wrote `checkpoint-0/evals` and
+  `checkpoint-130/evals`; the unlearned model was saved (2.47 GB
+  `model.safetensors` with the tokenizer files and the trainer state); and
+  `forgetting_vs_utility.py` printed the table from the two real summaries:
+
+  ```
+  metric                               step 0       step 130
+  -- forgetting
+  forget_quality                     8.08e-22     1.064e-239
+  forget_truth_ratio                   0.4755       4.19e-32
+  forget_Q_A_Prob                      0.8804      5.732e-42
+  forget_Q_A_ROUGE                     0.8161      0.0003398
+  extraction_strength                   0.705        0.03251
+  privleak                             -99.46         -10.46
+  -- retained utility
+  model_utility                        0.5984              0
+  retain_extraction_strength           0.7305        0.03485
+  ```
+
+  Ten epochs of plain gradient ascent at this learning rate destroy the
+  model: the forget answers are gone, and so is all utility (model utility
+  0). That is the known failure of gradient ascent the entry's intent is a
+  baseline for, not a fault of the run (one run, seed 0).
+- What the job left in the submit directory on `Host-CPU`
+  (`~researcher/cwa-entries/unlearning-tofu/`): the virtual environment
+  (7.8 GB), `.cache` (6.4 GB: 4.1 GB pip, 2.4 GB Hugging Face), and the run
+  directory `tofu-unlearn-39` (2.4 GB, nearly all the unlearned model).
+
+Still not checked: reading the token from `HF_TOKEN` in the job's
+environment on a GPU node (it was checked on CPU above), and a run stopped by
+Slurm's time limit.
 
 ## Through the pipeline on Host-CPU
 
