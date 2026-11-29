@@ -178,15 +178,21 @@ What the loop does about the vLLM tool-call parser issues
 | --- | --- |
 | Dropped or malformed parameters | Arguments are validated against the tool's schema; the model gets an error naming the parameter and sends the call again. Numbers that arrive as text are accepted. |
 | Tool calls emitted inside reasoning | A turn with no tool call is searched, reasoning and content, for `<tool_call>` blocks in either form the chat template knows; they are run and marked `recovered_from_text` in the trace. A `submit_verdict` found this way is not accepted, because text that looks like a verdict can be a quote from the bundle: the model is told to send it as a real call. |
-| A turn cut off at its length limit | The model is told so and asked again; the concluding turns get twice the limit. |
+| A turn cut off at its length limit | The model is told so and asked again. A call cut off inside its arguments (they then arrive empty) is answered with what is wrong and that the turn was cut off. Turns get 10,000 tokens, the concluding ones 16,000. Every step in the trace records its `finish_reason`. |
 | A turn with neither | The model is asked again; the turn counts against the effort budget. |
-| Structured arguments delivered as text | `claims` and `evidence` are parsed from JSON text (or a Python literal) when they arrive as strings. |
+| Structured arguments delivered as text | `claims` and `evidence` are parsed from JSON text (or a Python literal) when they arrive as strings, also when the text lacks only its final closing brackets. |
 | Stripped whitespace in string arguments | Paths and globs are stripped anyway; quotes are compared with whitespace collapsed. |
+
+What the real model did (Qwen3.6-27B, vLLM v0.34.0, `Auditor enclave H200`, 2026-11-29, 17 audits of the two nGPT entries, and the injection fixture): no tool call inside reasoning, so nothing was recovered from text; in most nGPT audits one to three turns cut off at the old 6,000-token limit with only reasoning; five verdicts sent with empty arguments because the turn was cut inside the call; one `claims` sent as JSON text without its final `]`. The loop put each right within the budget.
+
+Audit times on the H200 (budget 40 steps, 900 s): through the pipeline, one at a time, 158 s and 430 s; with six to eight audits side by side, 115 s to 899 s and 5 to 15 steps. One side-by-side audit submitted its verdict 2 s before the time budget ran out. The time budget's final reserve (a quarter, at least 150 s) assumes a concluding turn of up to 16,000 tokens fits in it, which holds at the H200's single-request speed but not on the RTX Pro 6000 (27 tokens/s) or under heavy batching: check `stopped_by` there.
 
 ## Running it
 
 Everything here needs `Auditor enclave` running with the model up. It is a GPU
-machine: `docs/agents/gpu-machines.md`.
+machine: `docs/agents/gpu-machines.md`. For now the model is served on
+`Auditor enclave H200` instead (`docs/agents/auditor-model.md`); the scripts
+below find either by name.
 
 ```bash
 jl list --json                        # find "Auditor enclave" by name
