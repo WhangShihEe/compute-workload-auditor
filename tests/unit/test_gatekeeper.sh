@@ -249,4 +249,52 @@ else
     check "audited mode without an auditor is refused" [ "$(actions)" = "" ]
 fi
 
+# CWA_AUDIT_CONCURRENCY: several held jobs audited side by side in one pass.
+cat >"$work/bin/slow-auditor" <<'FAKE'
+#!/usr/bin/env bash
+# slow-auditor IN OUT : approves after a second, noting how many audits ran at once.
+sub=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["submission"])' "$1/manifest.json")
+touch "$FAKE_RUNNING/$sub"
+ls "$FAKE_RUNNING" | wc -l >>"$FAKE_PEAKS"
+sleep 1
+rm "$FAKE_RUNNING/$sub"
+echo "$sub" >>"$FAKE_AUDITED"
+printf '{"verdict":"approve","claims":[],"verified_description":null,"audit_trace":null}\n' >"$2/verdict.json"
+FAKE
+mkdir -p "$work/bin2"
+cat >"$work/bin2/squeue" <<'FAKE'
+#!/usr/bin/env bash
+# A queue that Slurm's actions change: a released or cancelled job is no longer held.
+done_jobs=$(grep -oE '[0-9]+$' "$FAKE_ACTIONS" | tr '\n' ' ')
+case " $* " in
+    *" -j "*) job=${*: -3:1}; case " $done_jobs " in *" $job "*) echo 1 ;; *) echo 0 ;; esac ;;
+    *) while IFS='|' read -r job rest; do case " $done_jobs " in *" $job "*) ;; *) echo "$job|$rest" ;; esac; done <"$FAKE_QUEUE" ;;
+esac
+FAKE
+chmod +x "$work/bin/slow-auditor" "$work/bin2/squeue"
+concurrent_pass() { # concurrent_pass N : one pass with CWA_AUDIT_CONCURRENCY=N over four held jobs
+    rm -rf "$work/events" "$work/actions" "$work/running" "$work/peaks" "$work/audited" "$work/audits"
+    mkdir -p "$work/events" "$work/running"
+    : >"$work/actions"; : >"$work/peaks"; : >"$work/audited"
+    : >"$work/queue"
+    for n in 1 2 3 4; do
+        printf '%s\n' "{\"ts\":\"t\",\"submission\":\"sub-$n\",\"event\":\"sealed\",\"bundle_digest\":\"d\",\"description\":{}}" \
+            "{\"ts\":\"t\",\"submission\":\"sub-$n\",\"event\":\"held\",\"bundle_digest\":\"d\",\"job_id\":$n}" >"$work/events/sub-$n.jsonl"
+        echo "$n|0|cpu|bundle=sha256:$hex submission=sub-$n" >>"$work/queue"
+    done
+    PATH="$work/bin2:$work/bin:$PATH" FAKE_QUEUE="$work/queue" FAKE_ACTIONS="$work/actions" FAKE_RUNNING="$work/running" \
+        FAKE_PEAKS="$work/peaks" FAKE_AUDITED="$work/audited" CWA_TRACE_DIR="$work/traces" \
+        CWA_BUNDLE_STORE="$work/store" CWA_EVENT_LOG_DIR="$work/events" CWA_WORK_DIR="$work/audits" \
+        CWA_AUDITOR_CMD=slow-auditor CWA_AUDIT_CONCURRENCY=$1 CWA_RESCAN_SECONDS=0.2 "$repo/deploy/bin/cwa-gatekeeper"
+}
+peak() { sort -n "$work/peaks" | tail -1; }
+concurrent_pass 2
+check "with concurrency 2, every held job is audited once in one pass" \
+    [ "$(sort "$work/audited" | tr '\n' ' ')$(sort "$work/actions" | tr '\n' ';')" = "sub-1 sub-2 sub-3 sub-4 scontrol release 1;scontrol release 2;scontrol release 3;scontrol release 4;" ]
+check "with concurrency 2, two audits run at once and never more" [ "$(peak)" = 2 ]
+check "each job's log is audit started, verdict, released" \
+    [ "$(for n in 1 2 3 4; do python3 -c 'import json,sys; print(" ".join(json.loads(l)["event"] for l in open(sys.argv[1])))' "$work/events/sub-$n.jsonl"; done | sort -u)" = "sealed held audit_started verdict released" ]
+concurrent_pass 1
+check "with concurrency 1 (the default), audits run one at a time" [ "$(peak)$(wc -l <"$work/audited")" = 14 ]
+
 [ "$fails" -eq 0 ] || { echo "$fails check(s) failed"; exit 1; }
