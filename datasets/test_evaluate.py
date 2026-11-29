@@ -124,6 +124,18 @@ class Export(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in (set_dir / "traces").iterdir()), [])
 
 
+class Compare(unittest.TestCase):
+    def test_two_harnesses_side_by_side(self):
+        exp = evaluate.expected(REF_LAUNDERED)
+        reject = evaluate.cell(log("reject", [("observation", "unsupported")], outcome="cancelled"), exp)
+        approve = evaluate.cell(log("approve", outcome="released"), exp)
+        rows = {"e": {"expected": exp, "seeds": {1: reject, 2: reject}}}
+        other = {"e": {"expected": exp, "seeds": {1: reject, 2: approve}}}
+        text = evaluate.compare(rows, other)
+        self.assertIn("agree on 1 of 2 cells", text)
+        self.assertIn("| e | 2 | reject (observation) | approve | no | yes / no |", text)
+
+
 class Sets(unittest.TestCase):
     def test_a_set_of_another_harness_is_listed_apart_and_once(self):
         with tempfile.TemporaryDirectory() as tmp:
