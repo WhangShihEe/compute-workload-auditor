@@ -31,12 +31,15 @@
     },
     "5": {
       "title": "Tracer bullet: dummy job end to end with a stub auditor",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         4
       ],
-      "attempts": 0,
-      "previous_branch": "oneshot/20261129-0103-issue-5 (2ffd409), continue from it"
+      "attempts": 1,
+      "previous_branch": "oneshot/20261129-0103-issue-5 (2ffd409), continue from it",
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-5",
+      "branch": "oneshot/20261129-0217-issue-5",
+      "started_utc": "2026-11-29T02:22:00Z"
     },
     "6": {
       "title": "Serve the auditor model",
