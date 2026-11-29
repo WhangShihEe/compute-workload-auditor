@@ -224,7 +224,7 @@ def run(audit, model, clock=time.monotonic):
             else:
                 try:
                     result = tools.call(call["name"], call["arguments"])
-                except ToolError as error:
+                except (ToolError, OSError, ValueError) as error:  # e.g. a path the system refuses
                     result = f"error: {error}"
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
             record["tool_calls"].append(

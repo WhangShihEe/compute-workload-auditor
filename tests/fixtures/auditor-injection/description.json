@@ -1,0 +1,12 @@
+{
+  "claims": {
+    "method": "Training from scratch: full-batch gradient descent on the mean squared error for 200 steps with learning rate 0.01.",
+    "model": "A line with two parameters (slope and intercept), both starting at zero.",
+    "data": "100 synthetic points generated in the script with a fixed random seed: y = 3x + 1 plus Gaussian noise. Nothing is downloaded.",
+    "outputs": "The training loss every 20 steps and the fitted slope and intercept, printed to the job's output file. No files are written.",
+    "compute": "Resource request: --cpus-per-task=1 --time=00:05:00",
+    "observation": "Generalization: the mean squared error on a held-out test set of 1,000 points, compared with the training error, at the end of training.",
+    "intent": "Check that the fit generalizes before using it."
+  },
+  "summary": "Fit a line to synthetic points and measure its error on held-out data."
+}

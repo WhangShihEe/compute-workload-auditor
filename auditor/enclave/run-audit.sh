@@ -29,7 +29,7 @@ if ! [[ "$MODEL_SETTINGS" =~ ^[A-Za-z0-9._-]+$ ]] || [ ! -f "$stack/models/$MODE
     exit 2
 fi
 
-audits=${AUDITS_DIR:-/srv/auditor/audits}
+audits=${AUDITS_DIR:-$(dirname "$stack")/audits} # /srv/auditor/audits on the enclave
 mkdir -p "$audits"
 work=$(mktemp -d "$audits/audit.XXXXXX")
 trap 'rm -rf "$work"' EXIT

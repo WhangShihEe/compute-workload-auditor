@@ -418,6 +418,11 @@ class ToolCallIssues(AuditCase):
         self.assertIn("'path' must be string", model.tool_results()[0])
         self.assertTrue(model.tool_results()[1].startswith("train.py, lines 2 to 5 of 5"))
 
+    def test_a_path_the_system_refuses_is_an_error_for_the_model_not_a_crash(self):
+        model = FakeModel(call("read_file", path="train\u0000.py"), verdict_call())
+        self.assertEqual(self.audit(model)["verdict"], "approve")
+        self.assertTrue(model.tool_results()[0].startswith("error:"))
+
     def test_arguments_that_are_not_json_are_reported(self):
         broken = call("read_file")
         broken["tool_calls"][0]["function"]["arguments"] = '{"path": "train.py'
