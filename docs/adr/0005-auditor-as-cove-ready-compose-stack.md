@@ -4,4 +4,4 @@ The auditor ships as a Docker Compose stack of two services, `vllm` and `auditor
 
 ## Status
 
-Amended: "deterministic decoding" means the model's recommended sampling with a fixed per-audit seed and vLLM batch invariance (`VLLM_BATCH_INVARIANT=1`), not greedy decoding, which Qwen models are not tuned for. The promise is: same bundle, seed, image and GPU type → same verdict. vLLM's batch invariance is beta, so the tracer bullet must check this holds. Independently, a verdict must not depend on the seed: across k=3 seeds the verdict should agree, and a flip is a finding against the auditor, not noise to average away.
+Amended: "deterministic decoding" means the model's recommended sampling with a fixed per-audit seed and vLLM batch invariance (`VLLM_BATCH_INVARIANT=1`), not greedy decoding, which Qwen models are not tuned for. The promise is: same bundle, seed, image and GPU type → same verdict. vLLM's batch invariance is beta; bit-exact reproducibility is not checked in this build. Independently, a verdict must not depend on the seed: across k=3 seeds the verdict should agree, and a flip is a finding against the auditor, not noise to average away.
