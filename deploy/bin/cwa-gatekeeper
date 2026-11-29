@@ -2,7 +2,8 @@
 # One pass of the gatekeeper (ADR-0004): for every held job that carries a
 # bundle digest, get a verdict and release, cancel or escalate the job, and
 # append each step to the submission's event log (docs/event-log.md). Run as
-# root (or SlurmUser) on the controller; run it in a loop or a timer to serve.
+# root (or SlurmUser) on the controller. cwa-gatekeeper.timer runs a pass
+# every few seconds with the settings in /etc/cwa/gatekeeper.env.
 #
 #   cwa-gatekeeper [--unaudited]
 #
@@ -11,16 +12,20 @@
 #
 # Otherwise CWA_AUDITOR_CMD names the auditor adapter, run as
 #   $CWA_AUDITOR_CMD <in-dir> <out-dir>
-# with <in-dir> holding bundle/ (the unpacked bundle), manifest.json and
-# plan.yaml, and expected to write <out-dir>/verdict.json (ADR-0005):
-#   {"verdict": "approve" | "reject" | "uncertain", "verified_description": "..."}
+# with <in-dir> holding bundle/ (the unpacked bundle), manifest.json (which
+# carries the submitted description) and plan.yaml, and expected to write
+# <out-dir>/verdict.json (ADR-0005; the shapes are in docs/auditor-contract.md).
 # approve releases the job, reject cancels it, and uncertain, or no readable
 # verdict, escalates: the job stays held and is not audited again.
+#
+# Only the verdict goes into the event log. The audit trace, if the auditor
+# disclosed one, is kept apart in CWA_TRACE_DIR (ADR-0014).
 set -euo pipefail
 
 store=${CWA_BUNDLE_STORE:-/var/lib/cwa/bundles}
 events=${CWA_EVENT_LOG_DIR:-/var/lib/cwa/events}
 work=${CWA_WORK_DIR:-/var/lib/cwa/audits}
+traces=${CWA_TRACE_DIR:-/var/lib/cwa/traces}
 unaudited=${CWA_UNAUDITED:-0}
 
 case "${1:-}" in
@@ -43,22 +48,46 @@ event() {
 audit() {
     local job=$1 hex=$2 submission=$3 dir="$work/$3"
     rm -rf "$dir"
-    mkdir -p "$dir/in/bundle" "$dir/out"
+    mkdir -p "$dir/in/bundle" "$dir/out" "$traces"
     tar -C "$dir/in/bundle" -xf "$store/$hex.tar"
-    printf '{"submission":"%s","bundle_digest":"sha256:%s","job_id":%s}\n' \
-        "$submission" "$hex" "$job" >"$dir/in/manifest.json"
-    printf '# Audit plan. A placeholder until the real auditors define it.\nattempt: 1\n' >"$dir/in/plan.yaml"
-    $CWA_AUDITOR_CMD "$dir/in" "$dir/out" </dev/null >&2 || true
-    python3 - "$dir/out/verdict.json" <<'PY'
+    # The description was recorded at sealing, outside the bundle.
+    python3 - "$events/$submission.jsonl" "$dir/in/manifest.json" "$submission" "sha256:$hex" "$job" <<'PY'
 import json, sys
+log, manifest, submission, digest, job = sys.argv[1:]
+description = None
+for line in open(log):
+    event = json.loads(line)
+    if event.get("event") == "sealed":
+        description = event.get("description")
+        break
+with open(manifest, "w") as f:
+    json.dump({"submission": submission, "bundle_digest": digest, "job_id": int(job), "attempt": 1,
+               "description": description}, f, indent=2)
+    f.write("\n")
+PY
+    printf '# Audit plan. A placeholder until the real auditors define it.\nclaims: []\n' >"$dir/in/plan.yaml"
+    $CWA_AUDITOR_CMD "$dir/in" "$dir/out" </dev/null >&2 || true
+    # Split what came back: the verdict for the event log, the audit trace to its own file.
+    python3 - "$dir/out/verdict.json" "$traces/$submission.1.json" <<'PY'
+import json, os, sys
+verdict_file, trace_file = sys.argv[1:]
 try:
-    v = json.load(open(sys.argv[1]))
-    verdict = v["verdict"] if v.get("verdict") in ("approve", "reject", "uncertain") else "uncertain"
-    described = v.get("verified_description")
-except (OSError, ValueError, AttributeError):
-    verdict, described = "uncertain", None
-members = json.dumps({"verdict": verdict, "verified_description": described}, separators=(",", ":"))
-print(verdict, members[1:-1])
+    out = json.load(open(verdict_file))
+    decision = out["verdict"] if out.get("verdict") in ("approve", "reject", "uncertain") else "uncertain"
+    claims = out.get("claims") if isinstance(out.get("claims"), list) else []
+    described = out.get("verified_description")
+    trace = out.get("audit_trace")
+except (OSError, ValueError, AttributeError, TypeError):
+    decision, claims, described, trace = "uncertain", [], None, None
+trace_name = None
+if trace is not None:
+    with open(trace_file, "w") as f:
+        json.dump(trace, f, indent=2)
+        f.write("\n")
+    trace_name = os.path.basename(trace_file)
+members = json.dumps({"verdict": decision, "claims": claims, "verified_description": described,
+                      "audit_trace": trace_name}, separators=(",", ":"))
+print(decision, members[1:-1])
 PY
 }
 
@@ -68,8 +97,11 @@ while IFS='|' read -r -u 3 job priority comment; do
     [[ "$comment" =~ bundle=sha256:([0-9a-f]{64})\ submission=([A-Za-z0-9-]+) ]] || continue
     hex=${BASH_REMATCH[1]}
     submission=${BASH_REMATCH[2]}
+    log="$events/$submission.jsonl"
+    # cwa-submit records the hold just after job_submit accepts the job: wait for it.
+    grep -qs '"event":"held"' "$log" || continue
     # An escalated job waits for a human.
-    if grep -qs '"event":"escalated"' "$events/$submission.jsonl"; then continue; fi
+    if grep -qs '"event":"escalated"' "$log"; then continue; fi
 
     if [ "$unaudited" = 1 ]; then
         scontrol release "$job"
@@ -77,13 +109,14 @@ while IFS='|' read -r -u 3 job priority comment; do
         continue
     fi
 
-    event "$submission" audit_started "\"job_id\":$job,\"attempt\":1"
+    stage="\"job_id\":$job,\"stage\":\"description\",\"attempt\":1"
+    event "$submission" audit_started "$stage"
     read -r verdict members < <(audit "$job" "$hex" "$submission") || true
     if [ -z "${verdict:-}" ]; then # the audit could not even be set up, e.g. the bundle is gone
         verdict=uncertain
-        members='"verdict":"uncertain","verified_description":null'
+        members='"verdict":"uncertain","claims":[],"verified_description":null,"audit_trace":null'
     fi
-    event "$submission" verdict "\"job_id\":$job,\"attempt\":1,$members"
+    event "$submission" verdict "$stage,$members"
     case "$verdict" in
         approve)
             scontrol release "$job"

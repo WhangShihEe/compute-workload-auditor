@@ -1,25 +1,41 @@
 #!/usr/bin/env bash
 # Seal a directory into a bundle in the bundle store and submit a job carrying
-# its bundle digest (ADR-0007). One command for the researcher:
+# its bundle digest (ADR-0007), with its description. One command for the
+# researcher:
 #
-#   cwa-submit <dir> [batch-script] [-- sbatch options...]
+#   cwa-submit --description <file> <dir> [batch-script] [-- sbatch options...]
 #
 # <dir> is the working code; batch-script is a path inside it (default
 # job.sbatch) and is sealed with the rest. The bundle is a tar of <dir> with
 # normalised order, owners and times, so the same content always gets the same
-# digest, stored as <store>/<sha256 hex>.tar. The job's comment carries
-# "bundle=sha256:<hex> submission=<id>", which is what job_submit checks.
-# Prints the job id on stdout; the job stays held until the gatekeeper acts.
+# digest, stored as <store>/<sha256 hex>.tar.
+#
+# The description is a JSON file kept outside the bundle: the same code
+# submitted under another description is the same bundle. It is recorded in
+# the submission's event log, where the gatekeeper finds it.
+#
+# The job's comment carries "bundle=sha256:<hex> submission=<id>", which is
+# what job_submit checks. What is submitted is not the batch script itself but
+# its #SBATCH lines followed by a call to cwa-job, which runs the sealed batch
+# script from a read-only snapshot of the bundle. Prints the job id on stdout;
+# the job stays held until the gatekeeper acts.
 #
 # Installed as /usr/local/bin/cwa-submit by deploy/roles/controller.sh.
 set -euo pipefail
 
 store=${CWA_BUNDLE_STORE:-/var/lib/cwa/bundles}
 events=${CWA_EVENT_LOG_DIR:-/var/lib/cwa/events}
+run_job=${CWA_JOB_CMD:-/usr/local/bin/cwa-job}
 
-usage() { echo "usage: cwa-submit <dir> [batch-script] [-- sbatch options...]" >&2; exit 2; }
+usage() { echo "usage: cwa-submit --description <file> <dir> [batch-script] [-- sbatch options...]" >&2; exit 2; }
 
-[ "$#" -ge 1 ] && [ "$1" != "--" ] || usage
+description_file=
+if [ "${1:-}" = "--description" ]; then
+    [ "$#" -ge 2 ] || usage
+    description_file=$2
+    shift 2
+fi
+if [ "$#" -lt 1 ] || [ "$1" = "--" ]; then usage; fi
 dir=$1
 shift
 script=job.sbatch
@@ -32,9 +48,16 @@ if [ "$#" -ge 1 ]; then
     shift
 fi
 
+[ -n "$description_file" ] || { echo "cwa-submit: a job needs a description: --description <file>" >&2; usage; }
 [ -d "$dir" ] || { echo "cwa-submit: not a directory: $dir" >&2; exit 2; }
 [ -f "$dir/$script" ] || { echo "cwa-submit: no batch script $script in $dir (it must be sealed with the code)" >&2; exit 2; }
 [ -d "$store" ] || { echo "cwa-submit: bundle store $store does not exist" >&2; exit 1; }
+# The description on one line, as it goes into the event log.
+description=$(python3 -c '
+import json, sys
+print(json.dumps(json.load(open(sys.argv[1])), separators=(",", ":")))
+' "$description_file" 2>/dev/null) ||
+    { echo "cwa-submit: description $description_file is not a readable JSON file" >&2; exit 2; }
 
 # event SUBMISSION NAME [EXTRA-JSON-MEMBERS] : append one event (docs/event-log.md).
 event() {
@@ -44,7 +67,8 @@ event() {
 
 # Seal.
 tmp=$(mktemp "$store/.sealing.XXXXXX")
-trap 'rm -f "$tmp"' EXIT
+wrapper_dir=$(mktemp -d)
+trap 'rm -rf "$tmp" "$wrapper_dir"' EXIT
 tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$dir" -cf "$tmp" .
 hex=$(sha256sum "$tmp" | cut -d' ' -f1)
 if [ -e "$store/$hex.tar" ]; then
@@ -55,10 +79,20 @@ else
 fi
 digest="sha256:$hex"
 submission="$(date -u +%Y%m%dT%H%M%SZ)-${hex:0:12}-$$"
-event "$submission" sealed "\"bundle_digest\":\"$digest\""
+event "$submission" sealed "\"bundle_digest\":\"$digest\",\"description\":$description"
+
+# What sbatch gets: the sealed batch script's #SBATCH lines, so its resource
+# request and output file still apply, then cwa-job. It keeps the batch
+# script's name, which Slurm uses as the default job name.
+wrapper="$wrapper_dir/$(basename "$script")"
+{
+    echo '#!/bin/bash'
+    awk 'NR == 1 && /^#!/ {next} /^#SBATCH/ {print; next} /^#/ || /^[[:space:]]*$/ {next} {exit}' "$dir/$script"
+    printf 'exec %q %q %q %q\n' "$run_job" "$digest" "$submission" "$script"
+} >"$wrapper"
 
 # Submit. job_submit holds every job it accepts, so acceptance means held.
-job=$(cd "$dir" && sbatch --parsable --comment="bundle=$digest submission=$submission" "$@" "$script")
+job=$(cd "$dir" && sbatch --parsable --comment="bundle=$digest submission=$submission" "$@" "$wrapper")
 job=${job%%;*}
 event "$submission" held "\"bundle_digest\":\"$digest\",\"job_id\":$job"
 

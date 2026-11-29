@@ -31,10 +31,21 @@ FAKE
 done
 cat >"$work/bin/fake-auditor" <<'FAKE'
 #!/usr/bin/env bash
-# fake-auditor IN OUT : proves it saw the bundle, then writes the verdict.
+# fake-auditor IN OUT : proves it saw the bundle, then writes the verdict,
+# passing the description in the manifest through as the verified description.
 [ -f "$1/bundle/job.sbatch" ] && [ -f "$1/manifest.json" ] && [ -f "$1/plan.yaml" ] || exit 1
+cp "$1/manifest.json" "$FAKE_MANIFEST"
 [ "$FAKE_VERDICT" = none ] && exit 0
-printf '{"verdict":"%s","verified_description":"trains a \\"small\\" model"}\n' "$FAKE_VERDICT" >"$2/verdict.json"
+python3 - "$1/manifest.json" "$2/verdict.json" "$FAKE_VERDICT" "${FAKE_TRACE:-yes}" <<'PY'
+import json, sys
+manifest, out, verdict, trace = sys.argv[1:]
+json.dump({
+    "verdict": verdict,
+    "claims": [{"claim": "method", "result": "supported"}],
+    "verified_description": json.load(open(manifest))["description"],
+    "audit_trace": {"reasoning": "SECRET-CODE-QUOTE"} if trace == "yes" else None,
+}, open(out, "w"))
+PY
 FAKE
 chmod +x "$work/bin"/*
 
@@ -48,30 +59,57 @@ mv "$work/bundle.tar" "$work/store/$hex.tar"
 pass() {
     local verdict=$1
     shift
-    rm -rf "$work/events" "$work/actions"
+    rm -rf "$work/events" "$work/actions" "$work/traces" "$work/manifest.json"
     mkdir -p "$work/events"
     : >"$work/actions"
+    if [ "${HOLD_RECORDED:-yes}" = yes ]; then # what cwa-submit wrote
+        printf '%s\n' \
+            '{"ts":"t","submission":"sub-7","event":"sealed","bundle_digest":"d","description":{"summary":"trains a \"small\" model"}}' \
+            '{"ts":"t","submission":"sub-7","event":"held","bundle_digest":"d","job_id":7}' >"$work/events/sub-7.jsonl"
+    fi
     printf '%s\n' "7|0|bundle=sha256:$hex submission=sub-7" "8|4294901759|bundle=sha256:$hex submission=sub-8" "9|0|(null)" >"$work/queue"
     PATH="$work/bin:$PATH" FAKE_QUEUE="$work/queue" FAKE_ACTIONS="$work/actions" FAKE_VERDICT="$verdict" \
+        FAKE_MANIFEST="$work/manifest.json" CWA_TRACE_DIR="$work/traces" \
         CWA_BUNDLE_STORE="$work/store" CWA_EVENT_LOG_DIR="$work/events" CWA_WORK_DIR="$work/audits" \
         "$repo/deploy/bin/cwa-gatekeeper" "$@"
 }
 again() { # a second pass over the same queue and event logs
     PATH="$work/bin:$PATH" FAKE_QUEUE="$work/queue" FAKE_ACTIONS="$work/actions" FAKE_VERDICT=approve \
+        FAKE_MANIFEST="$work/manifest.json" CWA_TRACE_DIR="$work/traces" \
         CWA_BUNDLE_STORE="$work/store" CWA_EVENT_LOG_DIR="$work/events" CWA_WORK_DIR="$work/audits" \
         CWA_AUDITOR_CMD=fake-auditor "$repo/deploy/bin/cwa-gatekeeper"
 }
-events() { # the event names in sub-7's log, in order; fails on a line that is not JSON
-    python3 -c 'import json,sys; print(" ".join(json.loads(l)["event"] for l in open(sys.argv[1])))' "$work/events/sub-7.jsonl"
+events() { # what the pass appended to sub-7's log, in order; fails on a line that is not JSON
+    python3 -c 'import json,sys; print(" ".join(json.loads(l)["event"] for l in open(sys.argv[1]))[len("sealed held "):])' "$work/events/sub-7.jsonl"
+}
+verdict_event() { # one field of sub-7's verdict event, as JSON
+    python3 -c '
+import json, sys
+event = [e for e in map(json.loads, open(sys.argv[1])) if e["event"] == "verdict"][0]
+print(json.dumps(event[sys.argv[2]]))' "$work/events/sub-7.jsonl" "$1"
 }
 actions() { tr '\n' ';' <"$work/actions"; }
 
 CWA_AUDITOR_CMD=fake-auditor pass approve
 check "approve releases the held job and nothing else" [ "$(actions)" = "scontrol release 7;" ]
 check "approve is logged as audit started, verdict, released" [ "$(events)" = "audit_started verdict released" ]
+check "the auditor is handed the submitted description in the manifest" \
+    [ "$(python3 -c 'import json,sys; m = json.load(open(sys.argv[1])); print(m["submission"], m["job_id"], m["description"]["summary"])' "$work/manifest.json")" = 'sub-7 7 trains a "small" model' ]
 check "the verdict event carries the verified description" \
-    grep -q '"verdict":"approve","verified_description":"trains a \\"small\\" model"' "$work/events/sub-7.jsonl"
-check "only the held, sealed job gets an event log" [ "$(ls "$work/events")" = sub-7.jsonl ]
+    [ "$(verdict_event verified_description)" = '{"summary": "trains a \"small\" model"}' ]
+check "the verdict event carries the result for each claim" \
+    [ "$(verdict_event claims)" = '[{"claim": "method", "result": "supported"}]' ]
+check "the audit trace is kept out of the event log" bash -c "! grep -q SECRET-CODE-QUOTE '$work/events/sub-7.jsonl'"
+check "the audit trace is kept in its own file, named by the verdict event" \
+    grep -q SECRET-CODE-QUOTE "$work/traces/$(verdict_event audit_trace | tr -d '"')"
+check "only the held, sealed job is audited" \
+    [ "$(cd "$work" && find events audits -mindepth 1 -maxdepth 1 | sort | tr '\n' ' ')" = "audits/sub-7 events/sub-7.jsonl " ]
+
+FAKE_TRACE=no CWA_AUDITOR_CMD=fake-auditor pass approve
+check "an undisclosed audit trace leaves no file" [ "$(verdict_event audit_trace)$(ls "$work/traces")" = null ]
+
+HOLD_RECORDED=no CWA_AUDITOR_CMD=fake-auditor pass approve
+check "a job whose hold is not recorded yet is left for the next pass" [ "$(actions)$(ls "$work/events")" = "" ]
 
 CWA_AUDITOR_CMD=fake-auditor pass reject
 check "reject cancels the job" [ "$(actions)" = "scancel 7;" ]

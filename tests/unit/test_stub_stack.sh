@@ -60,6 +60,7 @@ check "the auditor does not run as root" [ "$(probe 'id -u')" = 65534 ]
 check "the auditor holds no capabilities" [ "$(probe 'grep CapEff /proc/self/status | cut -f2')" = 0000000000000000 ]
 check "the auditor can read the bundle" [ "$(probe 'head -n 1 /in/bundle/job.sbatch')" = '#!/bin/bash' ]
 check "/in is read-only" [ "$(probe 'touch /in/probe /in/bundle/probe 2>/dev/null; ls /in /in/bundle | grep -c probe')" = 0 ]
+# shellcheck disable=SC2016  # the probes are expanded inside the container
 check "nothing outside /out is writable" \
     [ "$(probe 'for d in / /tmp /app /home /var/tmp; do touch $d/probe 2>/dev/null && echo $d; done; true')" = "" ]
 check "/out is writable" [ "$(probe 'touch /out/probe && rm /out/probe && echo yes')" = yes ]
