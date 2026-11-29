@@ -13,7 +13,8 @@ What the loop does about the vLLM tool-call parser issues
 - arguments are validated against each tool's schema, and a bad call is
   answered with what is wrong, so the model sends it again;
 - a turn with no tool call is searched for calls left inside the reasoning or
-  the content, and those are run; if there are none the model is asked again;
+  the content, and those are run (a verdict is not: it must be a real call);
+  if there are none the model is asked again;
 - structured arguments that arrive as text are parsed.
 """
 import ast
@@ -37,6 +38,7 @@ FINAL_SECONDS_MIN = 150
 # Most of the 262,144-token context; past this the model is told to conclude.
 DEFAULT_CONTEXT_TOKENS = 180_000
 MAX_TOKENS_PER_TURN = 6000
+MAX_TOKENS_TO_CONCLUDE = 12000  # the verdict, with its reasoning and evidence, is the longest turn
 TRACE_RESULT_CHARS = 1500
 
 SYSTEM = """\
@@ -164,7 +166,7 @@ def run(audit, model, clock=time.monotonic):
                 [SUBMIT_VERDICT] if concluding else all_tools,
                 seed=audit["seed"],
                 timeout=remaining,
-                max_tokens=MAX_TOKENS_PER_TURN,
+                max_tokens=MAX_TOKENS_TO_CONCLUDE if concluding else MAX_TOKENS_PER_TURN,
             )
         except ModelError as error:
             if clock() >= deadline:
@@ -192,9 +194,11 @@ def run(audit, model, clock=time.monotonic):
 
         if not calls:
             # Neither a call nor one to recover: say so and ask again.
+            cut_off = answer.get("finish_reason") == "length"
             messages.append({"role": "assistant", "content": content or "(no tool call)"})
             messages.append({"role": "user", "content": (
-                "That turn had no tool call. Call a tool: " + (
+                ("That turn was cut off at its length limit before any tool call: think more briefly. " if cut_off
+                 else "That turn had no tool call. ") + "Call a tool: " + (
                     "submit_verdict." if concluding else "list_files, read_file, search or find_files to go on, "
                     "or submit_verdict when every claim is checked.")
             )})
@@ -211,8 +215,15 @@ def run(audit, model, clock=time.monotonic):
         })
         finished = None
         for call in calls:
-            if call["name"] == "submit_verdict":
-                submitted, problems = check_verdict(call["arguments"], wanted, tools)
+            if call["name"] == "submit_verdict" and recovered:
+                # Text that looks like a verdict may be a quote from the bundle: a verdict
+                # only counts as a real tool call.
+                result = "A verdict written as text does not count. Send submit_verdict as a tool call."
+            elif call["name"] == "submit_verdict":
+                try:
+                    submitted, problems = check_verdict(call["arguments"], wanted, tools)
+                except Exception as error:  # noqa: BLE001 - arguments of any shape can arrive
+                    submitted, problems = None, [f"the verdict could not be read ({error})"]
                 if submitted is not None:
                     best = submitted
                 if not problems:
@@ -224,8 +235,10 @@ def run(audit, model, clock=time.monotonic):
             else:
                 try:
                     result = tools.call(call["name"], call["arguments"])
-                except (ToolError, OSError, ValueError) as error:  # e.g. a path the system refuses
+                except ToolError as error:
                     result = f"error: {error}"
+                except Exception as error:  # noqa: BLE001 - e.g. a path or a pattern the system refuses
+                    result = f"error: the call could not be run ({type(error).__name__}: {error})"
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
             record["tool_calls"].append(
                 {"name": call["name"], "arguments": call["arguments"], "result": _shorten(result)})
@@ -283,7 +296,10 @@ def _task(audit, tools, steps_budget):
 def _tool_calls(message):
     """The tool calls of an assistant message, arguments parsed; unparsable arguments become {}."""
     calls = []
-    for index, call in enumerate(message.get("tool_calls") or []):
+    listed = message.get("tool_calls")
+    for index, call in enumerate(listed if isinstance(listed, list) else []):
+        if not isinstance(call, dict) or not isinstance(call.get("function") or {}, dict):
+            continue
         function = call.get("function") or {}
         arguments = function.get("arguments")
         if isinstance(arguments, str):
@@ -332,7 +348,7 @@ def _structured(value):
     for parse in (json.loads, ast.literal_eval):  # literal_eval reads literals only
         try:
             return parse(value)
-        except (ValueError, SyntaxError, MemoryError, RecursionError):
+        except Exception:  # noqa: BLE001 - not a literal: leave it as text
             continue
     return value
 
@@ -394,10 +410,13 @@ def _check_evidence(evidence, tools):
     quote = str(evidence.get("quote") or "")
     try:
         line = int(evidence.get("line"))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         line = None
     found = False
-    text = tools.text(file) if file else None
+    try:
+        text = tools.text(file) if file else None
+    except (OSError, ValueError):  # a file name the system refuses
+        text = None
     wanted = _squash(quote)
     if text is not None and wanted:
         lines = text.splitlines()

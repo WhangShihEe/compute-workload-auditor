@@ -32,7 +32,9 @@ fi
 audits=${AUDITS_DIR:-$(dirname "$stack")/audits} # /srv/auditor/audits on the enclave
 mkdir -p "$audits"
 work=$(mktemp -d "$audits/audit.XXXXXX")
-trap 'rm -rf "$work"' EXIT
+container="auditor-$(basename "$work" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-')"
+# Afterwards: no container and no file of the audit is left, whatever modes the bundle's files had.
+trap 'docker rm -f "$container" >/dev/null 2>&1 || true; chmod -R u+rwX "$work" 2>/dev/null || true; rm -rf "$work"' EXIT
 mkdir "$work/in" "$work/out"
 tar -C "$work/in" --no-same-owner -xf -
 # The auditor runs as an unprivileged user of its own: let it read its input
@@ -44,9 +46,10 @@ chmod a+rwx "$work/out"
 # The spend guard pauses the enclave when the GPU idles: an audit is activity.
 touch "$HOME/.spend-guard-keepalive" 2>/dev/null || true
 
-# The effort budget is the auditor's own to keep; this limit is a backstop.
-AUDIT_IN="$work/in" AUDIT_OUT="$work/out" timeout "$((${EFFORT_BUDGET_SECONDS:-900} + 120))" \
+# The effort budget is the auditor's own to keep, and it ends itself a minute after the
+# time budget; this limit is a backstop behind both.
+AUDIT_IN="$work/in" AUDIT_OUT="$work/out" timeout -k 10 "$((${EFFORT_BUDGET_SECONDS:-900} + 120))" \
     docker compose --progress quiet --env-file "$stack/models/$MODEL_SETTINGS" -f "$stack/compose.yaml" \
-    run --rm -T --no-deps --quiet-pull auditor </dev/null >&2 || true
+    run --rm -T --no-deps --quiet-pull --name "$container" auditor </dev/null >&2 || true
 [ -s "$work/out/verdict.json" ] || { echo "run-audit.sh: the auditor wrote no verdict" >&2; exit 1; }
 cat "$work/out/verdict.json"

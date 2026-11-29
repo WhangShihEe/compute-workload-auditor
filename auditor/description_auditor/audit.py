@@ -5,6 +5,8 @@ HARNESS setting on the claims the audit plan says to check against the code,
 and writes /out/verdict.json: the verdict, and apart from it the audit trace
 (ADR-0014). It knows nothing about Slurm, executes nothing from the bundle and
 writes nothing else. Whatever goes wrong, a verdict is written: uncertain.
+An uncertain verdict is in place before the audit starts, and the process ends
+itself a minute after the time budget, so that holds even if the audit hangs.
 
 Settings (environment):
   MODEL_URL               the model's OpenAI-compatible endpoint (default http://vllm:8000/v1)
@@ -22,6 +24,7 @@ Standard library only.
 """
 import json
 import os
+import signal
 import time
 import traceback
 from pathlib import Path
@@ -83,8 +86,16 @@ def settings_from(environ):
     }
 
 
-def audit(in_dir, settings, model=None, clock=time.monotonic):
-    """Return the contents of verdict.json for the audit in in_dir. Never raises."""
+# After the time budget, how long the process may still take to write its verdict.
+HARD_LIMIT_GRACE_SECONDS = 60  # AUDIT_HARD_LIMIT_GRACE_SECONDS overrides it (for tests)
+
+
+def audit(in_dir, settings, model=None, clock=time.monotonic, unfinished=False):
+    """Return the contents of verdict.json for the audit in in_dir. Never raises.
+
+    With unfinished=True nothing is audited: the result is the verdict of an
+    audit that was stopped before it could give one.
+    """
     started = clock()
     description, claims, findings, problem, failed = None, [], None, None, False
     served = None
@@ -97,7 +108,9 @@ def audit(in_dir, settings, model=None, clock=time.monotonic):
         to_check = [c for c in claims if c.get("check") == "code"]
         missing = [c["name"] for c in to_check if not str(described.get(c["name"]) or "").strip()]
         run = harnesses.HARNESSES.get(settings["harness"])
-        if not to_check:
+        if unfinished:
+            problem = "the audit was stopped at its hard limit before it gave a verdict"
+        elif not to_check:
             problem = "the audit plan names no claim to check against the code"
         elif missing:
             problem = "the description lacks the required claim(s) " + ", ".join(missing) + "; nothing was audited"
@@ -133,7 +146,8 @@ def audit(in_dir, settings, model=None, clock=time.monotonic):
         results.append({"claim": name, "result": result})
     verdict = decide([r["result"] for r in results]) if results else "uncertain"
 
-    stopped_by = (findings or {}).get("stopped_by") or ("error" if failed else "not-audited")
+    stopped_by = (findings or {}).get("stopped_by") or (
+        "error" if failed else "hard-limit" if unfinished else "not-audited")
     auditor = {
         "stage": "description",
         "harness": settings["harness"],
@@ -182,8 +196,23 @@ def audit(in_dir, settings, model=None, clock=time.monotonic):
 def main():
     in_dir = Path(os.environ.get("AUDIT_IN_DIR", "/in"))
     out_dir = Path(os.environ.get("AUDIT_OUT_DIR", "/out"))
-    verdict = audit(in_dir, settings_from(os.environ))
-    (out_dir / "verdict.json").write_text(json.dumps(verdict, indent=2) + "\n")
+    settings = settings_from(os.environ)
+
+    def write(verdict):
+        (out_dir / "verdict.json").write_text(json.dumps(verdict, indent=2) + "\n")
+
+    # The verdict of an audit that never finished, in place first. Then a hard limit the
+    # audit cannot outlast: the alarm has no handler, so it ends the process outright,
+    # even inside a regular-expression search that would not return.
+    write(audit(in_dir, settings, unfinished=True))
+    try:
+        grace = int(os.environ.get("AUDIT_HARD_LIMIT_GRACE_SECONDS") or HARD_LIMIT_GRACE_SECONDS)
+    except ValueError:
+        grace = HARD_LIMIT_GRACE_SECONDS
+    signal.alarm(max(1, settings["effort_budget"]["seconds"] + grace))
+    verdict = audit(in_dir, settings)
+    signal.alarm(0)
+    write(verdict)
 
 
 if __name__ == "__main__":

@@ -71,6 +71,8 @@ services:
     image: python@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
     command: ["python3", "-m", "description_auditor"]
     working_dir: /app
+    # An init process, so that the auditor ends when it is told to.
+    init: true
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
       MODEL_URL: http://vllm:8000/v1

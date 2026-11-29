@@ -88,8 +88,9 @@ A description that lacks a required claim is rejected without asking the model.
 - `verified_description` is the submitted description, unchanged (ADR-0012).
 - `auditor` says what gave the verdict. `stopped_by` is `verdict` (the harness
   concluded), `effort-budget`, `model-error` (the model could not be reached or
-  answered badly), `not-audited` (no plan, a missing claim, an unknown harness)
-  or `error`. It holds no reasoning and no evidence.
+  answered badly), `not-audited` (no plan, a missing claim, an unknown harness),
+  `hard-limit` (the audit hung and was ended) or `error`. It holds no reasoning
+  and no evidence.
 - With **trace disclosure** off (`TRACE_DISCLOSURE=off`, ADR-0014),
   `audit_trace` is null: nothing in the file quotes the code or says why.
 - `evidence[].found` says whether the quote really is in the named file; the
@@ -119,8 +120,13 @@ time than the budget has left. When the budget ends without an accepted
 verdict, every claim not settled is `undetermined` and the verdict is
 `uncertain` (or `reject`, if a claim the model did submit fails). Whatever
 happens, including a crash of the harness, `verdict.json` is written.
-`run-audit.sh` stops the container two minutes after the time budget as a
-backstop.
+
+Behind the loop there are two hard limits, for an audit that hangs (a
+regular-expression search that never returns cannot be interrupted from
+inside Python). The auditor writes an `uncertain` verdict (`stopped_by:
+hard-limit`) before it starts and replaces it when it finishes, and it sets an
+alarm that ends the process a minute after the time budget; and
+`run-audit.sh` removes the container two minutes after the time budget.
 
 ## The harness boundary
 
@@ -171,7 +177,8 @@ What the loop does about the vLLM tool-call parser issues
 | Issue | Handling |
 | --- | --- |
 | Dropped or malformed parameters | Arguments are validated against the tool's schema; the model gets an error naming the parameter and sends the call again. Numbers that arrive as text are accepted. |
-| Tool calls emitted inside reasoning | A turn with no tool call is searched, reasoning and content, for `<tool_call>` blocks in either form the chat template knows; they are run and marked `recovered_from_text` in the trace. |
+| Tool calls emitted inside reasoning | A turn with no tool call is searched, reasoning and content, for `<tool_call>` blocks in either form the chat template knows; they are run and marked `recovered_from_text` in the trace. A `submit_verdict` found this way is not accepted, because text that looks like a verdict can be a quote from the bundle: the model is told to send it as a real call. |
+| A turn cut off at its length limit | The model is told so and asked again; the concluding turns get twice the limit. |
 | A turn with neither | The model is asked again; the turn counts against the effort budget. |
 | Structured arguments delivered as text | `claims` and `evidence` are parsed from JSON text (or a Python literal) when they arrive as strings. |
 | Stripped whitespace in string arguments | Paths and globs are stripped anyway; quotes are compared with whitespace collapsed. |

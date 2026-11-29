@@ -203,11 +203,13 @@ import json, sys
 entries = []
 for line in sys.stdin.read().split():
     name, submission, trace = line.split("|")
-    entries.append({"name": name, "mode": "audited", "submission": submission,
+    verdict = next((e for e in map(json.loads, open(f"{sys.argv[1]}/events/{submission}.jsonl")) if e["event"] == "verdict"), {})
+    entries.append({"name": name, "entry": name, "seed": (verdict.get("auditor") or {}).get("seed"),
+                    "mode": "audited", "submission": submission,
                     "events": f"events/{submission}.jsonl",
                     "audit_traces": [f"traces/{trace}"] if trace else []})
 json.dump(entries, sys.stdout, indent=2)
-print()' >"$record_dir/index.json"
+print()' "$record_dir" >"$record_dir/index.json"
     echo "recorded ${#recorded[@]} event log(s) in $record_dir"
 fi
 
