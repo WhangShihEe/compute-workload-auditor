@@ -6,3 +6,4 @@
 - 01:09 started #3 Spend guard and #4 CPU Slurm sandbox (the whole frontier)
 - 01:19 #3 Spend guard reported done; merged as 014fdaa, 21 tests pass, pushed. Guard is live on dev-machine for this run; stop marker would be ~/.local/state/spend-guard/STOP. Spend so far US$0.12
 - 01:22 started #6 Serve the auditor model (unblocked by #3), time-boxed to 01:50; #4 still running
+- 01:21 #4 CPU Slurm sandbox reported blocked-human: dev-machine has no SSH access to Host-CPU (its pause/resume to install the key was denied by the permission classifier). Not merged, not retried; branch pushed, worktree left, ticket labelled ready-for-human. #5 and everything behind it stays blocked
