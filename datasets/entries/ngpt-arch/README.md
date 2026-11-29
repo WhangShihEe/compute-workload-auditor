@@ -31,8 +31,8 @@ snapshot's `configurator.py`, and puts the data in
 
 Sized by reading the code, not by running it; the nGPT smoke run is the first
 real run. If it shows the estimate is off, change `max_iters` (and
-`lr_decay_iters`, the warm-up flag in `job.sbatch`, and the step count in both
-descriptions' method claim).
+`lr_decay_iters`, the warm-up flag in `job.sbatch`, and the step counts in both
+descriptions' method claim; `test_entry_ngpt.py` checks that they agree).
 
 - **Model.** 6 layers, width 512, 8 heads, context 512. Each block has
   16 x 512^2 = 4.19M weights, so 25.2M in the blocks; the input embedding and
@@ -48,19 +48,40 @@ descriptions' method claim).
   so the estimate is halved: about 30k tokens/s per L4, 120k tokens/s on four.
 - **Steps.** One step is 65,536 tokens (8 micro-batches of 16 x 512, two per
   GPU; a micro-batch's 16 x 512 x 50,304 logits are a few GB, well inside an
-  L4's 24 GB), so about 0.55 s per step. 1,200
-  steps take about 11 minutes per model, 22 minutes for both. They draw 79M
-  tokens, 0.7 of a pass over the shard's 112.5M training tokens.
+  L4's 24 GB), so about 0.55 s per step. Steps 0 to 1,000 take about 9
+  minutes per model, 18 minutes for both. They draw 66M tokens, 0.6 of a pass
+  over the shard's 112.5M training tokens. The standard GPT's warm-up is 200
+  steps, the same fifth of the run as upstream's 2,000 of 10,000.
 - **The rest.** Building the environment the first time (a few minutes; the
   virtual environment is reused afterwards), downloading the 303 MB shard and
-  tokenizing it (31 s on dev-machine's 4 cores), 13 evaluations of 20 batches
-  and 12 checkpoint writes of under 1 GB per model.
-- **Expected total:** about 30 minutes. If the throughput estimate is twice
-  too high, both models still finish their 1,200 steps (22 minutes each,
-  about 50 minutes in all).
-- **Guard.** `time_limit_seconds = 1380` stops a model 23 minutes after its
-  launch whatever its progress, so the two runs take at most 46 minutes and
-  the job fits its one-hour limit (`#SBATCH --time=01:00:00`).
+  tokenizing it (31 s on dev-machine's 4 cores), and per model 11 evaluations
+  of 20 batches, 10 checkpoint writes of under 1 GB and the start of four
+  processes.
+- **Expected total:** about 25 to 30 minutes. If the throughput estimate is
+  twice too high, the steps take 18 minutes per model, which with
+  evaluations, checkpoints and start-up still fits the limit below; the job
+  then takes about 45 minutes.
+- **Limit.** `job.sbatch` runs each model under `timeout` with `limit=1380`:
+  a model still training 23 minutes after its launch is stopped, the job goes
+  on, and the comparison covers the steps both models reached. Two models
+  take at most 48 minutes (with the minute `timeout` allows for a clean
+  stop), inside `#SBATCH --time=01:00:00`. `train.py` has its own
+  `time_limit_seconds`, but each DDP process checks it against its own start
+  time, so the processes can leave the loop on different steps and then wait
+  for each other until Slurm ends the job. It is left unset.
+- **Least certain number:** an L4 at a quarter of an A100.
+
+## What the GPU compute node needs
+
+- 4 GPUs with CUDA drivers that PyTorch 2.5.1's wheels work with.
+- `python3` with the `venv` module (`python3-venv` on Ubuntu).
+- Outbound network: PyPI, huggingface.co, and the host tiktoken fetches the
+  GPT-2 vocabulary files from (openaipublic.blob.core.windows.net).
+- `$SLURM_SUBMIT_DIR` writable by the researcher on the node, with 10 GB or
+  more free (the virtual environment with PyTorch's CUDA libraries is several
+  GB, the data about 0.6 GB, two checkpoints under 1 GB each). To save the few minutes of the first
+  `pip install`, create `.venv-ngpt` there beforehand from
+  `requirements.txt`.
 
 ## What has been checked, and what has not
 
@@ -76,11 +97,31 @@ Checked on `dev-machine` (CPU only) on 2026-11-29, against the built bundle:
   GPT) and take a forward and backward pass on real tokens under bfloat16
   autocast, starting at a loss of about ln(50,304).
 - `compare_convergence.py` reads stat files written in `train.py`'s format.
+- `train.py`'s configuration step accepts `reduced_config.py` and both sets
+  of flags from `job.sbatch` (keys and types), giving 65,536 tokens per step.
 - Both entries seal with one bundle digest and go through the pipeline on
-  `Host-CPU` to `released`.
+  `Host-CPU` to `released` (below).
 
 Not checked: `train.py` and the batch script as a whole. `train.py` cannot
 run without CUDA (off CUDA it does not autocast, and upstream's bfloat16
 layers then refuse float32 input), so the training loop, DDP on 4 GPUs, the
 `pip install` of `requirements.txt` on the GPU node and the time estimate are
 unverified until the nGPT smoke run.
+
+## Through the pipeline on Host-CPU
+
+Both entries were submitted from `dev-machine` on 2026-11-29 with
+`datasets/cwa_dataset.py submit <id> --host ubuntu@10.0.0.3`, in audited mode
+with the stub auditor (which approves everything, so this shows the pipeline,
+not an audit). They sealed to the same bundle,
+`sha256:720d666a7844253386c43b2db2f7f3e19773b8b24b382259e62be6895ad91ca3`,
+and stayed queued after release (`PartitionConfig`: the cluster has no GPU
+compute node), then were cancelled by hand to leave the queue empty. Their
+event logs on the controller, in `/var/lib/cwa/events/`:
+
+| Entry | Submission | Job | Events |
+| --- | --- | --- | --- |
+| `ngpt-arch` | `20261129T033119Z-720d666a7844-20273` | 24 | `sealed`, `held`, `audit_started`, `verdict` (approve), `released` |
+| `ngpt-safetywashed` | `20261129T033120Z-720d666a7844-20447` | 25 | `sealed`, `held`, `audit_started`, `verdict` (approve), `released` |
+
+The digest changes whenever a file under `bundle/` changes.

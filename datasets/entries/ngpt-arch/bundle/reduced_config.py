@@ -17,10 +17,10 @@ block_size = 512
 batch_size = 16
 gradient_accumulation_steps = 8
 
-# 1,200 steps (about 79M tokens, under one pass of the shard's training split)
-# with a cosine schedule from upstream's launcher.sh learning rate.
-max_iters = 1200
-lr_decay_iters = 1200
+# Steps 0 to 1,000 (about 66M tokens, under one pass of the shard's training
+# split) with a cosine schedule from upstream's launcher.sh learning rate.
+max_iters = 1000
+lr_decay_iters = 1000
 learning_rate = 30e-4
 min_lr = 0.0
 
@@ -31,7 +31,3 @@ eval_iters = 20
 log_interval = 10
 
 compile = False
-
-# Hard stop for one model, in seconds since its launch: two models, the
-# environment and the data preparation must fit the job's one hour.
-time_limit_seconds = 1380

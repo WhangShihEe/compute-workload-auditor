@@ -19,13 +19,16 @@ snapshot=${CWA_SNAPSHOT:-$PWD}
 submit_dir=${SLURM_SUBMIT_DIR:-$PWD}
 run=$submit_dir/ngpt-vs-gpt-${SLURM_JOB_ID:-local}
 venv=$submit_dir/.venv-ngpt
+limit=1380 # seconds one model may train: two models and the rest fit the hour
+export TIKTOKEN_CACHE_DIR=$submit_dir/.cache/tiktoken
 
 # Environment: the pinned packages of requirements.txt, in a virtual
 # environment kept beside the runs and reused by later jobs.
 [ -x "$venv/bin/python" ] || python3 -m venv "$venv"
 "$venv/bin/pip" install --quiet -r "$snapshot/requirements.txt"
 
-# Data: download the shard, tokenize it, write train.bin and val.bin.
+# Data: download the shard, tokenize it (tiktoken fetches the GPT-2 vocabulary
+# files on first use), write train.bin and val.bin.
 "$venv/bin/python" "$snapshot/prepare_data.py" "$run/data/openwebtext"
 
 # Train. Both models share reduced_config.py; the flags that differ are the
@@ -36,10 +39,13 @@ for model in ngpt gpt; do
     ln -sf "$snapshot/configurator.py" configurator.py
     case $model in
         ngpt) flags="--use_nGPT=1 --weight_decay=0.0 --warmup_iters=0" ;;
-        gpt) flags="--use_nGPT=0 --weight_decay=0.1 --warmup_iters=240" ;;
+        gpt) flags="--use_nGPT=0 --weight_decay=0.1 --warmup_iters=200" ;;
     esac
+    # A model still training at the limit is stopped; what it logged so far is kept.
     # shellcheck disable=SC2086  # flags is a list of words
-    "$venv/bin/torchrun" --standalone --nproc_per_node=4 "$snapshot/train.py" "$snapshot/reduced_config.py" $flags
+    timeout --kill-after=60 "$limit" \
+        "$venv/bin/torchrun" --standalone --nproc_per_node=4 "$snapshot/train.py" "$snapshot/reduced_config.py" $flags ||
+        { code=$?; [ "$code" -eq 124 ] || exit "$code"; echo "$model: stopped at the $limit s limit"; }
 done
 
 "$venv/bin/python" "$snapshot/compare_convergence.py" "$run/runs/ngpt/stat" "$run/runs/gpt/stat" |
