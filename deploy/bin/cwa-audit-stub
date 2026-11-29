@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# The gatekeeper's adapter to the stub auditor Compose stack (auditor/stub):
+# run one audit through the file contract of ADR-0005.
+#
+#   cwa-audit-stub <in-dir> <out-dir>
+#
+# <in-dir> holds bundle/, manifest.json and plan.yaml and is mounted read-only
+# at /in; the stack writes <out-dir>/verdict.json (docs/auditor-contract.md).
+# Settings, from the environment:
+#   CWA_STUB_VERDICT       approve (default), reject or uncertain
+#   CWA_TRACE_DISCLOSURE   on (default) or off (ADR-0014)
+#   CWA_STUB_STACK         where the stack is installed (default /opt/cwa/auditor-stub)
+#
+# Use it as the gatekeeper's CWA_AUDITOR_CMD. Installed as
+# /usr/local/bin/cwa-audit-stub by deploy/roles/controller.sh.
+set -euo pipefail
+
+[ "$#" -eq 2 ] || { echo "usage: cwa-audit-stub <in-dir> <out-dir>" >&2; exit 2; }
+stack=${CWA_STUB_STACK:-/opt/cwa/auditor-stub}
+in=$(realpath "$1")
+out=$(realpath "$2")
+
+# The stack runs as an unprivileged user of its own, not as the caller: let it
+# read its input and write into the output directory.
+chmod -R a+rX "$in"
+chmod a+rwx "$out"
+
+AUDIT_IN=$in AUDIT_OUT=$out \
+    STUB_VERDICT=${CWA_STUB_VERDICT:-approve} TRACE_DISCLOSURE=${CWA_TRACE_DISCLOSURE:-on} \
+    docker compose -f "$stack/compose.yaml" run --rm -T --quiet-pull auditor </dev/null
