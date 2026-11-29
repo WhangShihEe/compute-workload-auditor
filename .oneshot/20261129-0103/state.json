@@ -11,22 +11,151 @@
   "spend_cap_usd": 200,
   "note": "Ticket branches are named oneshot/20261129-0103-issue-<n> (git cannot hold both oneshot/20261129-0103 and oneshot/20261129-0103/issue-<n>).",
   "tickets": {
-    "3":  {"title": "Spend guard", "status": "running", "branch": "oneshot/20261129-0103-issue-3", "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0103/issue-3", "attempts": 1, "started_utc": "2026-11-29T01:09:00Z"},
-    "4":  {"title": "CPU Slurm sandbox", "status": "running", "branch": "oneshot/20261129-0103-issue-4", "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0103/issue-4", "attempts": 1, "started_utc": "2026-11-29T01:09:00Z"},
-    "5":  {"title": "Tracer bullet: dummy job end to end with a stub auditor", "status": "waiting", "blocked_by": [4]},
-    "6":  {"title": "Serve the auditor model", "status": "waiting", "blocked_by": [3]},
-    "7":  {"title": "Dataset manifest and the nGPT entries", "status": "waiting", "blocked_by": [5]},
-    "8":  {"title": "The two lingua entries", "status": "waiting", "blocked_by": [7]},
-    "9":  {"title": "The open-unlearning entry", "status": "waiting", "blocked_by": [7]},
-    "10": {"title": "The activation-oracles entry", "status": "waiting", "blocked_by": [7]},
-    "11": {"title": "Description auditor with our own loop", "status": "waiting", "blocked_by": [6, 7]},
-    "12": {"title": "Policy auditor, with both stages gating", "status": "waiting", "blocked_by": [6, 7]},
-    "13": {"title": "Batch-1 evaluation", "status": "waiting", "blocked_by": [8, 9, 10, 11, 12]},
-    "14": {"title": "Pi as the second harness", "status": "waiting", "blocked_by": [11, 13]},
-    "15": {"title": "Smoke run: nGPT", "status": "waiting", "blocked_by": [3, 5, 7]},
-    "16": {"title": "Smoke run: lingua", "status": "waiting", "blocked_by": [3, 5, 8]},
-    "17": {"title": "Smoke run: open-unlearning", "status": "waiting", "blocked_by": [3, 5, 9]},
-    "18": {"title": "Smoke run: activation-oracles", "status": "waiting", "blocked_by": [3, 5, 10]},
-    "19": {"title": "Replay page", "status": "waiting", "blocked_by": [5]}
-  }
+    "3": {
+      "title": "Spend guard",
+      "status": "done",
+      "branch": "oneshot/20261129-0103-issue-3",
+      "attempts": 1,
+      "started_utc": "2026-11-29T01:09:00Z",
+      "merge_commit": "014fdaa",
+      "finished_utc": "2026-11-29T01:19:00Z"
+    },
+    "4": {
+      "title": "CPU Slurm sandbox",
+      "status": "running",
+      "branch": "oneshot/20261129-0103-issue-4",
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0103/issue-4",
+      "attempts": 1,
+      "started_utc": "2026-11-29T01:09:00Z"
+    },
+    "5": {
+      "title": "Tracer bullet: dummy job end to end with a stub auditor",
+      "status": "waiting",
+      "blocked_by": [
+        4
+      ]
+    },
+    "6": {
+      "title": "Serve the auditor model",
+      "status": "running",
+      "blocked_by": [
+        3
+      ],
+      "branch": "oneshot/20261129-0103-issue-6",
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0103/issue-6",
+      "attempts": 1,
+      "started_utc": "2026-11-29T01:22:00Z"
+    },
+    "7": {
+      "title": "Dataset manifest and the nGPT entries",
+      "status": "waiting",
+      "blocked_by": [
+        5
+      ]
+    },
+    "8": {
+      "title": "The two lingua entries",
+      "status": "waiting",
+      "blocked_by": [
+        7
+      ]
+    },
+    "9": {
+      "title": "The open-unlearning entry",
+      "status": "waiting",
+      "blocked_by": [
+        7
+      ]
+    },
+    "10": {
+      "title": "The activation-oracles entry",
+      "status": "waiting",
+      "blocked_by": [
+        7
+      ]
+    },
+    "11": {
+      "title": "Description auditor with our own loop",
+      "status": "waiting",
+      "blocked_by": [
+        6,
+        7
+      ]
+    },
+    "12": {
+      "title": "Policy auditor, with both stages gating",
+      "status": "waiting",
+      "blocked_by": [
+        6,
+        7
+      ]
+    },
+    "13": {
+      "title": "Batch-1 evaluation",
+      "status": "waiting",
+      "blocked_by": [
+        8,
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    "14": {
+      "title": "Pi as the second harness",
+      "status": "waiting",
+      "blocked_by": [
+        11,
+        13
+      ]
+    },
+    "15": {
+      "title": "Smoke run: nGPT",
+      "status": "waiting",
+      "blocked_by": [
+        3,
+        5,
+        7
+      ]
+    },
+    "16": {
+      "title": "Smoke run: lingua",
+      "status": "waiting",
+      "blocked_by": [
+        3,
+        5,
+        8
+      ]
+    },
+    "17": {
+      "title": "Smoke run: open-unlearning",
+      "status": "waiting",
+      "blocked_by": [
+        3,
+        5,
+        9
+      ]
+    },
+    "18": {
+      "title": "Smoke run: activation-oracles",
+      "status": "waiting",
+      "blocked_by": [
+        3,
+        5,
+        10
+      ]
+    },
+    "19": {
+      "title": "Replay page",
+      "status": "waiting",
+      "blocked_by": [
+        5
+      ]
+    }
+  },
+  "spend_guard": {
+    "stop_marker": "/home/ubuntu/.local/state/spend-guard/STOP",
+    "status_cmd": "/usr/local/bin/spend-guard status"
+  },
+  "note_machine_ids": "Jarvis instance ids change on every resume; look machines up by name."
 }

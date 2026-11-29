@@ -4,3 +4,5 @@
 - 01:07 installed the `jl` CLI on dev-machine (`uv tool install jarvislabs`); it was missing
 - 01:07 start balance US$286.87. Machines: dev-machine running; Host-CPU, Sandbox cluster, Auditor enclave all paused
 - 01:09 started #3 Spend guard and #4 CPU Slurm sandbox (the whole frontier)
+- 01:19 #3 Spend guard reported done; merged as 014fdaa, 21 tests pass, pushed. Guard is live on dev-machine for this run; stop marker would be ~/.local/state/spend-guard/STOP. Spend so far US$0.12
+- 01:22 started #6 Serve the auditor model (unblocked by #3), time-boxed to 01:50; #4 still running
