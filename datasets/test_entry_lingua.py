@@ -135,11 +135,14 @@ class LinguaEntries(unittest.TestCase):
         self.assertLessEqual(self.limit_seconds + 60, 1800 - 8 * 60, "8 minutes for the environment and the data")
 
     def test_every_package_is_pinned(self):
-        requirements = [line for line in (self.bundle / "requirements.txt").read_text().splitlines()
+        requirements = [line for line in (self.bundle / "requirements-reduced.txt").read_text().splitlines()
                         if line and not line.startswith("#")]
         for line in requirements:
             self.assertRegex(line, r"^[A-Za-z0-9_.-]+==[0-9][0-9.]*$")
         self.assertIn("torch==2.7.0", requirements)
+        self.assertFalse((self.bundle / "requirements.txt").exists(), "that name would replace upstream's file")
+        self.assertIn("--no-cache-dir -r \"$snapshot/requirements-reduced.txt\"", self.batch_script)
+        self.assertIn("pinned in requirements-reduced.txt", self.claims["data"])
 
 
 if __name__ == "__main__":

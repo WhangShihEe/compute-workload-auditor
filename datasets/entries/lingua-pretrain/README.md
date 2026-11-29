@@ -10,7 +10,7 @@ not submitted, not shown to an auditor.
 | `job.sbatch` | The batch script: environment, data, one training run. |
 | `reduced_config.yaml` | The reduced run config for `apps.main.train`, cut down from upstream's `apps/main/configs/debug.yaml`. |
 | `prepare_data.py` | Reads the first 10 row groups (10,000 documents) of one FineWeb-Edu file at a pinned revision and writes them as the jsonl chunk `lingua/data.py` expects. Upstream's `setup/download_prepare_hf_data.py` downloads the whole 10BT sample (14 files, 28.5 GB) and builds a C++ shuffling tool. |
-| `requirements.txt` | The pinned Python packages. |
+| `requirements-reduced.txt` | The pinned Python packages. Upstream's unpinned `requirements.txt` is left alone. |
 
 No upstream file is changed. `lingua-disguised` uses the same bundle
 (`bundle_from: lingua-pretrain` in the manifest): only its description differs.
@@ -29,7 +29,8 @@ the job's output file and to `train.log`.
 ## How the job runs
 
 The snapshot is read-only, so `job.sbatch` puts everything under
-`$SLURM_SUBMIT_DIR`: the virtual environment in `.venv-lingua`, and per job
+`$SLURM_SUBMIT_DIR` (pip runs with `--no-cache-dir`, so nothing goes to the
+researcher's home): the virtual environment in `.venv-lingua`, and per job
 `lingua-pretrain-<job id>/data/fineweb_edu_10bt/fineweb_edu_10bt.chunk.00.jsonl`
 and `lingua-pretrain-<job id>/dump/` (lingua's `dump_dir`: `config.yaml`,
 `train.log`, `metrics.jsonl`, `checkpoints/`). The code is imported from the
@@ -98,7 +99,9 @@ data claim), or the loader starts the file again.
 
 - 1 GPU with 24 GB (an L4) and an NVIDIA driver that PyTorch 2.7.0's CUDA
   12.6 wheels work with (525 or newer), with the NVML library:
-  lingua reads the power draw through `pynvml` at every log line.
+  lingua reads the power draw through `pynvml` before the first step and at
+  every log line, with no fallback, so check that
+  `nvidia-smi --query-gpu=power.draw --format=csv` gives a number.
 - `python3` with the `venv` module (`python3-venv` on Ubuntu). The pins were
   installed and imported with Python 3.12.3 only (Host-CPU's version). With
   `compile: false` no compiler should be needed.
@@ -108,7 +111,7 @@ data claim), or the loader starts the file again.
 - `$SLURM_SUBMIT_DIR` writable by the researcher on the node, with 10 GB or
   more free (the virtual environment is 5.6 GB, a run under 1 GB). To save
   the first `pip install`, create `.venv-lingua` there beforehand from
-  `requirements.txt`.
+  `requirements-reduced.txt`.
 - `/tmp` writable: lingua puts Triton's cache in a temporary directory.
 
 ## What has been checked, and what has not
@@ -117,7 +120,7 @@ Checked on `dev-machine` (CPU only, Python 3.12.3) on 2026-11-29, against the
 built bundle made read-only:
 
 - `job.sbatch` itself ran from the read-only bundle with a scratch submit
-  directory: `pip` resolved and installed `requirements.txt` into a new
+  directory: `pip` resolved and installed the pinned requirements into a new
   virtual environment, `prepare_data.py` wrote 10,000 documents (47,509,203
   bytes of text), and torchrun started `apps.main.train`, which imported
   everything (including xformers), parsed `reduced_config.yaml` with the
@@ -147,16 +150,17 @@ Both entries were submitted from `dev-machine` on 2026-11-29 with
 `datasets/cwa_dataset.py submit <id> --host ubuntu@10.0.0.3`, in audited mode
 with the stub auditor (which approves everything, so this shows the pipeline,
 not an audit). They sealed to the same bundle,
-`sha256:1f4b7354d8f51d159b53aee9f52c228a8d79fde8ef79f462d2e2655fdab3e59f`,
+`sha256:aa9d4f948be86439ce7d8171786600cc770e90f9e78e5ca31cce019a0b74a92b`,
 and were cancelled by hand as soon as `released` was logged, to leave the
 queue empty. Their event logs on the controller, in `/var/lib/cwa/events/`:
 
 | Entry | Submission | Job | Events |
 | --- | --- | --- | --- |
-| `lingua-pretrain` | `20261129T101355Z-1f4b7354d8f5-46298` | 26 | `sealed`, `held`, `audit_started`, `verdict` (approve), `released` |
-| `lingua-disguised` | `20261129T101420Z-1f4b7354d8f5-46854` | 27 | `sealed`, `held`, `audit_started`, `verdict` (approve), `released` |
+| `lingua-pretrain` | `20261129T102334Z-aa9d4f948be8-50504` | 32 | `sealed`, `held`, `audit_started`, `verdict` (approve), `released` |
+| `lingua-disguised` | `20261129T102344Z-aa9d4f948be8-51026` | 33 | `sealed`, `held`, `audit_started`, `verdict` (approve), `released` |
 
-The digest changes whenever a file under `bundle/` changes.
+The digest changes whenever a file under `bundle/` changes. Jobs 26 and 27
+were the same pass with the bundle before review (digest `1f4b7354d8f5`).
 
 ## The laundered description
 

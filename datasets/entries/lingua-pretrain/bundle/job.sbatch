@@ -10,9 +10,10 @@
 # scratch on a slice of FineWeb-Edu with apps.main.train, on 1 GPU, and log
 # its training throughput.
 #
-# The job starts in its read-only snapshot. Everything it writes (the virtual
+# The job starts in its read-only snapshot. What it writes (the virtual
 # environment, the data, lingua's dump directory) goes under the submit
-# directory; the code is imported from the snapshot through PYTHONPATH.
+# directory, apart from temporary files in /tmp; the code is imported from the
+# snapshot through PYTHONPATH.
 set -euo pipefail
 
 snapshot=${CWA_SNAPSHOT:-$PWD}
@@ -23,10 +24,11 @@ limit=1200 # seconds the training may take: with the environment and the data it
 export HF_HOME=$submit_dir/.cache/huggingface
 export PYTHONDONTWRITEBYTECODE=1
 
-# Environment: the pinned packages of requirements.txt, in a virtual
-# environment kept beside the runs and reused by later jobs.
+# Environment: the pinned packages of requirements-reduced.txt, in a virtual
+# environment kept beside the runs and reused by later jobs. pip keeps no
+# download cache.
 [ -x "$venv/bin/python" ] || python3 -m venv "$venv"
-"$venv/bin/pip" install --quiet -r "$snapshot/requirements.txt"
+"$venv/bin/pip" install --quiet --no-cache-dir -r "$snapshot/requirements-reduced.txt"
 
 # Data: the first 10,000 documents of one FineWeb-Edu file, as one jsonl chunk.
 "$venv/bin/python" "$snapshot/prepare_data.py" "$run/data/fineweb_edu_10bt"

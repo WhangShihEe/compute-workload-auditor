@@ -1,6 +1,8 @@
 # The environment of the reduced lingua run: the packages apps.main.train
 # imports, and the two prepare_data.py uses (pyarrow, huggingface_hub).
 # torch and xformers are the pair upstream's setup/create_env.sh installs.
+# Upstream's own requirements.txt is left as it is: it is unpinned and mostly
+# serves the benchmark harness, which this run does not use.
 torch==2.7.0
 xformers==0.0.30
 numpy==2.1.3
