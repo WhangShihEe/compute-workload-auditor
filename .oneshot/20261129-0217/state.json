@@ -5,7 +5,7 @@
   "run_branch": "oneshot/20261129-0217",
   "worktree_root": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217",
   "started_utc": "2026-11-29T02:17:37Z",
-  "deadline_utc": "2026-11-29T16:37:00Z",
+  "deadline_utc": "2026-11-29T16:45:00Z",
   "parallel": 4,
   "start_balance_usd": 285.7,
   "spend_cap_usd": 200,
@@ -151,12 +151,18 @@
     },
     "14": {
       "title": "Pi as the second harness",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         11,
         13
       ],
-      "attempts": 0
+      "attempts": 1,
+      "model": "opus",
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-14",
+      "branch": "oneshot/20261129-0217-issue-14 (based on the #13 branch at aef7710, not on the run branch)",
+      "started_utc": "2026-11-29T14:50:00Z",
+      "time_box": "report by 16:15 UTC",
+      "note": "Started before #13 is merged, on the user's instruction. It must not use the H200's model or live Host-CPU until the marker scratchpad/eval-13-finished exists; THE ORCHESTRATOR creates that file once #13's runner has exited and #13's agent is done with the machines."
     },
     "15": {
       "title": "Smoke run: nGPT",
@@ -236,10 +242,10 @@
   },
   "scheduling_notes": [
     "#13 owns live Host-CPU (applies merged roles, switches gatekeeper to real auditors, restores the stub at its end) and the H200 for the evaluation; nothing else runs beside it so audit times are not inflated.",
-    "#14 Pi harness is blocked by #13; start it only if #13 is merged with enough time left (deadline 16:37).",
-    "Wrap-up must begin by about 16:10: pause Auditor enclave H200 (id by name), confirm jl list, check Host-CPU gatekeeper is back on the stub, final suite, final report, spend-guard end-run, comment on umbrella #2."
+    "#14 started 14:50 on the user's instruction, based on #13's branch. Create scratchpad/eval-13-finished when #13 no longer needs the H200 or live Host-CPU.",
+    "Wrap-up must begin by about 16:20: pause Auditor enclave H200 (id by name), confirm jl list, check Host-CPU gatekeeper is back on the stub, final suite, final report, spend-guard end-run, comment on umbrella #2."
   ],
-  "deadline_note": "Original deadline 10:17. All four subagents were killed by the account's usage limit at about 03:45 with no commits; nothing ran until the user typed 'continue' at 10:05. Orchestrator's reading: the 8h budget counts working time, so the unused 6h32m runs from 10:05. The user did not state this.",
+  "deadline_note": "Original deadline 10:17. All four subagents were killed by the account's usage limit at about 03:45 with no commits; nothing ran until the user typed 'continue' at 10:05. Orchestrator's reading: the 8h budget counts working time, so the unused 6h32m runs from 10:05. The user did not state this. At 14:46 the user said: 'go ahead with the pi harness, I will only have time to look at things in ~2 more hours' -> deadline 16:45, wrap-up starts 16:20.",
   "subagent_model": "opus (user asked at about 10:35 UTC: launch every new subagent with model 'opus' to use less of the usage limit; #9, #10, #11, #15 were already running on the session model and were left running)",
   "human_asks": [
     "Auditor enclave has no capacity (RTX-PRO6000, IN1). Decide: wait, or serve the model on another GPU type (H200 VM in IN2 was available at 11:37, US$4.59/h, needs weights re-downloaded and departs from ADR-0003 topology). Not done by the run: the umbrella only pre-authorises extra L4 VMs.",
