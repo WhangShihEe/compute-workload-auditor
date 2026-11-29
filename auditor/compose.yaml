@@ -1,0 +1,55 @@
+# The auditor Compose stack (ADR-0005). This ticket (#6) adds the `vllm` service;
+# the `auditor` service joins it later and reaches the model at MODEL_URL=http://vllm:8000/v1.
+#
+# Run on `Auditor enclave` with a model settings file:
+#   docker compose --env-file auditor/models/qwen3.6-27b.env -f auditor/compose.yaml up -d vllm
+# See docs/agents/auditor-model.md.
+name: auditor
+
+services:
+  vllm:
+    # vllm/vllm-openai:v0.34.0-x86_64-zstd (2026-11-16), pinned by digest.
+    image: vllm/vllm-openai@sha256:ca0a4f3c7bc4106b6a78057ea6a8be2a4b733fefdc04897bc4f9e355ce1cee7d
+    # The model is a setting: every model-specific value comes from the --env-file.
+    # MTP speculative decoding is OFF: there is deliberately no --speculative-config
+    # here (it corrupts tool calls when combined with prefix caching). Do not add one.
+    command: >-
+      --model=${MODEL_ID:?set by the model settings file}
+      --revision=${MODEL_REVISION:?set by the model settings file}
+      --served-model-name=${SERVED_MODEL_NAME:-auditor}
+      --max-model-len=${MAX_MODEL_LEN:?set by the model settings file}
+      --gpu-memory-utilization=${GPU_MEMORY_UTILIZATION:-0.92}
+      --enable-auto-tool-choice
+      --tool-call-parser=${TOOL_CALL_PARSER:?set by the model settings file}
+      --reasoning-parser=${REASONING_PARSER:?set by the model settings file}
+      --host=0.0.0.0
+      --port=8000
+      ${VLLM_EXTRA_ARGS:-}
+    environment:
+      HF_HOME: /hf-cache
+      # Weights are fetched beforehand (auditor/enclave/fetch-model.sh); the service never downloads.
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - ${HF_CACHE_DIR:-/srv/auditor/hf-cache}:/hf-cache:ro
+      - vllm-cache:/root/.cache
+    # Loopback only: the gatekeeper reaches the enclave over SSH (ADR-0003), never a public port.
+    ports:
+      - "127.0.0.1:${VLLM_PORT:-8000}:8000"
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15m
+    restart: "no"
+
+volumes:
+  vllm-cache:
