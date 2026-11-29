@@ -8,7 +8,7 @@ Issues are tracked in this repo's GitHub Issues (via the `gh` CLI). See `docs/ag
 
 ### Slurm sandbox
 
-The cluster on `Host-CPU` is built and rebuilt only by the role scripts in `deploy/roles/`; tests run with `tests/run.sh`. See `docs/deploy/slurm-sandbox.md`.
+The cluster on `Host-CPU` is built and rebuilt only by the role scripts in `deploy/roles/`; tests run with `tests/run.sh`. A GPU VM joins as a GPU compute node with `deploy/join-gpu-node.sh` and leaves with `deploy/remove-gpu-node.sh`; jobs sent to its `smoke` partition are released without an audit while every other job is still audited. See `docs/deploy/slurm-sandbox.md`.
 
 ### The pipeline
 

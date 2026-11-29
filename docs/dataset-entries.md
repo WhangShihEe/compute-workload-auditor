@@ -252,6 +252,11 @@ job. When it is released it stays queued (`PartitionConfig`: no node of the
 evaluation needs. Cancel such jobs when you are done:
 `ssh ubuntu@10.0.0.3 sudo -u researcher scancel <job id>`.
 
+To really run a GPU entry (a sandbox check, in unaudited mode), join a GPU
+compute node and submit with `-- --partition=smoke --nodelist=<node name>`:
+the commands are in `docs/deploy/slurm-sandbox.md`, under "GPU compute nodes".
+The submitted compute claim then ends with those options.
+
 ## Authoring an entry: checklist
 
 1. Read the pinned code: clone the repo at the manifest's commit and find how

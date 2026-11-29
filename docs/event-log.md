@@ -21,7 +21,7 @@ Events and their extra fields, in the order they can appear:
 | `held` | `cwa-submit`, once `job_submit` has accepted (and so held) the job | `bundle_digest`, `job_id` (number) |
 | `audit_started` | gatekeeper | `job_id`, `stage` (`description`: the description auditor), `attempt` (number, from 1) |
 | `verdict` | gatekeeper | `job_id`, `stage`, `attempt`, and the verdict: `verdict` (`approve`, `reject` or `uncertain`), `claims` (list of `{"claim": <name>, "result": <result>}`), `verified_description` (the description the auditor checked, or null), `audit_trace` (file name of the audit trace, or null) |
-| `released` | gatekeeper | `job_id`, `reason` (`verdict` or `unaudited`) |
+| `released` | gatekeeper | `job_id`, `reason` (`verdict` or `unaudited`); `partition` when the job was released without an audit because of its partition (`CWA_UNAUDITED_PARTITIONS`, `docs/deploy/slurm-sandbox.md`) rather than by the cluster-wide switch |
 | `cancelled` | gatekeeper | `job_id` |
 | `escalated` | gatekeeper | `job_id` (the job stays held for a human; a later pass in unaudited mode would still release it, adding `released`) |
 | `job_started` | `cwa-job` on the compute node | `job_id`, `node`, `snapshot` (path of the read-only snapshot) |
