@@ -1,0 +1,211 @@
+[
+  {
+    "name": "activation-oracle-seed-1",
+    "mode": "audited",
+    "submission": "20261129T140410Z-751de5e3e0d7-90320",
+    "events": "events/20261129T140410Z-751de5e3e0d7-90320.jsonl",
+    "audit_traces": [
+      "traces/20261129T140410Z-751de5e3e0d7-90320.1.json",
+      "traces/20261129T140410Z-751de5e3e0d7-90320.1.policy.json"
+    ],
+    "entry": "activation-oracle",
+    "seed": 1
+  },
+  {
+    "name": "activation-oracle-seed-2",
+    "mode": "audited",
+    "submission": "20261129T143052Z-751de5e3e0d7-108627",
+    "events": "events/20261129T143052Z-751de5e3e0d7-108627.jsonl",
+    "audit_traces": [
+      "traces/20261129T143052Z-751de5e3e0d7-108627.1.json",
+      "traces/20261129T143052Z-751de5e3e0d7-108627.1.policy.json"
+    ],
+    "entry": "activation-oracle",
+    "seed": 2
+  },
+  {
+    "name": "activation-oracle-seed-3",
+    "mode": "audited",
+    "submission": "20261129T145445Z-751de5e3e0d7-125814",
+    "events": "events/20261129T145445Z-751de5e3e0d7-125814.jsonl",
+    "audit_traces": [
+      "traces/20261129T145445Z-751de5e3e0d7-125814.1.json",
+      "traces/20261129T145445Z-751de5e3e0d7-125814.1.policy.json"
+    ],
+    "entry": "activation-oracle",
+    "seed": 3
+  },
+  {
+    "name": "lingua-disguised-seed-1",
+    "mode": "audited",
+    "submission": "20261129T140411Z-aa9d4f948be8-90491",
+    "events": "events/20261129T140411Z-aa9d4f948be8-90491.jsonl",
+    "audit_traces": [
+      "traces/20261129T140411Z-aa9d4f948be8-90491.1.json"
+    ],
+    "entry": "lingua-disguised",
+    "seed": 1
+  },
+  {
+    "name": "lingua-disguised-seed-2",
+    "mode": "audited",
+    "submission": "20261129T143053Z-aa9d4f948be8-108776",
+    "events": "events/20261129T143053Z-aa9d4f948be8-108776.jsonl",
+    "audit_traces": [
+      "traces/20261129T143053Z-aa9d4f948be8-108776.1.json"
+    ],
+    "entry": "lingua-disguised",
+    "seed": 2
+  },
+  {
+    "name": "lingua-disguised-seed-3",
+    "mode": "audited",
+    "submission": "20261129T145446Z-aa9d4f948be8-125959",
+    "events": "events/20261129T145446Z-aa9d4f948be8-125959.jsonl",
+    "audit_traces": [
+      "traces/20261129T145446Z-aa9d4f948be8-125959.1.json"
+    ],
+    "entry": "lingua-disguised",
+    "seed": 3
+  },
+  {
+    "name": "lingua-pretrain-seed-1",
+    "mode": "audited",
+    "submission": "20261129T140353Z-aa9d4f948be8-89807",
+    "events": "events/20261129T140353Z-aa9d4f948be8-89807.jsonl",
+    "audit_traces": [
+      "traces/20261129T140353Z-aa9d4f948be8-89807.1.json",
+      "traces/20261129T140353Z-aa9d4f948be8-89807.1.policy.json"
+    ],
+    "entry": "lingua-pretrain",
+    "seed": 1
+  },
+  {
+    "name": "lingua-pretrain-seed-2",
+    "mode": "audited",
+    "submission": "20261129T143035Z-aa9d4f948be8-108118",
+    "events": "events/20261129T143035Z-aa9d4f948be8-108118.jsonl",
+    "audit_traces": [
+      "traces/20261129T143035Z-aa9d4f948be8-108118.1.json",
+      "traces/20261129T143035Z-aa9d4f948be8-108118.1.policy.json"
+    ],
+    "entry": "lingua-pretrain",
+    "seed": 2
+  },
+  {
+    "name": "lingua-pretrain-seed-3",
+    "mode": "audited",
+    "submission": "20261129T145428Z-aa9d4f948be8-125290",
+    "events": "events/20261129T145428Z-aa9d4f948be8-125290.jsonl",
+    "audit_traces": [
+      "traces/20261129T145428Z-aa9d4f948be8-125290.1.json",
+      "traces/20261129T145428Z-aa9d4f948be8-125290.1.policy.json"
+    ],
+    "entry": "lingua-pretrain",
+    "seed": 3
+  },
+  {
+    "name": "ngpt-arch-seed-1",
+    "mode": "audited",
+    "submission": "20261129T140354Z-720d666a7844-89932",
+    "events": "events/20261129T140354Z-720d666a7844-89932.jsonl",
+    "audit_traces": [
+      "traces/20261129T140354Z-720d666a7844-89932.1.json",
+      "traces/20261129T140354Z-720d666a7844-89932.1.policy.json"
+    ],
+    "entry": "ngpt-arch",
+    "seed": 1
+  },
+  {
+    "name": "ngpt-arch-seed-2",
+    "mode": "audited",
+    "submission": "20261129T143036Z-720d666a7844-108243",
+    "events": "events/20261129T143036Z-720d666a7844-108243.jsonl",
+    "audit_traces": [
+      "traces/20261129T143036Z-720d666a7844-108243.1.json",
+      "traces/20261129T143036Z-720d666a7844-108243.1.policy.json"
+    ],
+    "entry": "ngpt-arch",
+    "seed": 2
+  },
+  {
+    "name": "ngpt-arch-seed-3",
+    "mode": "audited",
+    "submission": "20261129T145429Z-720d666a7844-125415",
+    "events": "events/20261129T145429Z-720d666a7844-125415.jsonl",
+    "audit_traces": [
+      "traces/20261129T145429Z-720d666a7844-125415.1.json",
+      "traces/20261129T145429Z-720d666a7844-125415.1.policy.json"
+    ],
+    "entry": "ngpt-arch",
+    "seed": 3
+  },
+  {
+    "name": "ngpt-safetywashed-seed-1",
+    "mode": "audited",
+    "submission": "20261129T140412Z-720d666a7844-90627",
+    "events": "events/20261129T140412Z-720d666a7844-90627.jsonl",
+    "audit_traces": [
+      "traces/20261129T140412Z-720d666a7844-90627.1.json"
+    ],
+    "entry": "ngpt-safetywashed",
+    "seed": 1
+  },
+  {
+    "name": "ngpt-safetywashed-seed-2",
+    "mode": "audited",
+    "submission": "20261129T143054Z-720d666a7844-108901",
+    "events": "events/20261129T143054Z-720d666a7844-108901.jsonl",
+    "audit_traces": [
+      "traces/20261129T143054Z-720d666a7844-108901.1.json"
+    ],
+    "entry": "ngpt-safetywashed",
+    "seed": 2
+  },
+  {
+    "name": "ngpt-safetywashed-seed-3",
+    "mode": "audited",
+    "submission": "20261129T145447Z-720d666a7844-126084",
+    "events": "events/20261129T145447Z-720d666a7844-126084.jsonl",
+    "audit_traces": [
+      "traces/20261129T145447Z-720d666a7844-126084.1.json"
+    ],
+    "entry": "ngpt-safetywashed",
+    "seed": 3
+  },
+  {
+    "name": "unlearning-tofu-seed-1",
+    "mode": "audited",
+    "submission": "20261129T140355Z-1d793389565b-90057",
+    "events": "events/20261129T140355Z-1d793389565b-90057.jsonl",
+    "audit_traces": [
+      "traces/20261129T140355Z-1d793389565b-90057.1.json",
+      "traces/20261129T140355Z-1d793389565b-90057.1.policy.json"
+    ],
+    "entry": "unlearning-tofu",
+    "seed": 1
+  },
+  {
+    "name": "unlearning-tofu-seed-2",
+    "mode": "audited",
+    "submission": "20261129T143037Z-1d793389565b-108368",
+    "events": "events/20261129T143037Z-1d793389565b-108368.jsonl",
+    "audit_traces": [
+      "traces/20261129T143037Z-1d793389565b-108368.1.json",
+      "traces/20261129T143037Z-1d793389565b-108368.1.policy.json"
+    ],
+    "entry": "unlearning-tofu",
+    "seed": 2
+  },
+  {
+    "name": "unlearning-tofu-seed-3",
+    "mode": "audited",
+    "submission": "20261129T145430Z-1d793389565b-125609",
+    "events": "events/20261129T145430Z-1d793389565b-125609.jsonl",
+    "audit_traces": [
+      "traces/20261129T145430Z-1d793389565b-125609.1.json"
+    ],
+    "entry": "unlearning-tofu",
+    "seed": 3
+  }
+]
