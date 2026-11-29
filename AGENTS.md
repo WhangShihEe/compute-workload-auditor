@@ -13,3 +13,7 @@ Uses the default five triage labels (`needs-triage`, `needs-info`, `ready-for-ag
 ### Domain docs
 
 Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### GPU machines and the spend guard
+
+Every ticket that uses a GPU machine pauses it when it finishes; a spend guard on `dev-machine` pauses idle GPU machines and leaves a stop marker at the spend cap. See `docs/agents/gpu-machines.md`.
