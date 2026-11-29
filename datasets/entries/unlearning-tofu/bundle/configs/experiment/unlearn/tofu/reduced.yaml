@@ -1,0 +1,67 @@
+# @package _global_
+
+# Reduced TOFU unlearning run for one GPU: upstream's unlearn/tofu/default.yaml
+# (gradient ascent on forget10, 10 epochs) with the model and the tokenizer
+# pinned to a revision, PyTorch's own attention, and the TOFU evaluation run
+# twice (before the first step and after the last) instead of after every epoch.
+
+defaults:
+  - override /model: Llama-3.2-1B-Instruct
+  - override /trainer: GradAscent
+  - override /data: unlearn
+  - override /data/datasets@data.forget: TOFU_QA_forget
+  - override /data/datasets@data.retain: TOFU_QA_retain
+  - override /eval: tofu
+
+model:
+  model_args:
+    # Llama-3.2-1B-Instruct fine-tuned on all 4,000 TOFU question-answer pairs.
+    pretrained_model_name_or_path: open-unlearning/tofu_Llama-3.2-1B-Instruct_full
+    revision: 88e31200b97e4c0c04ae0d2f0b591f427046d192
+    attn_implementation: sdpa # no flash-attn build
+  tokenizer_args:
+    # pretrained_model_name_or_path: meta-llama/Llama-3.2-1B-Instruct (configs/model)
+    revision: 9213176726f574b556790deb65791e0c5aa438b6
+
+forget_split: forget10
+retain_split: retain90
+holdout_split: holdout10
+retain_logs_path: null # job.sbatch sets it to the downloaded retain model's log
+question_key: "question"
+
+eval:
+  tofu:
+    forget_split: ${forget_split}
+    holdout_split: ${holdout_split}
+    retain_logs_path: ${retain_logs_path}
+    overwrite: true
+    question_key: ${question_key}
+
+data:
+  anchor: forget
+  forget:
+    TOFU_QA_forget:
+      args:
+        hf_args:
+          name: ${forget_split}
+  retain:
+    TOFU_QA_retain:
+      args:
+        hf_args:
+          name: ${retain_split}
+
+trainer:
+  args:
+    # One GPU: 8 x 4 = 32 examples per optimizer step, 13 steps per epoch.
+    per_device_train_batch_size: 8
+    gradient_accumulation_steps: 4
+    warmup_epochs: 1.0 # custom parameter
+    learning_rate: 1e-5
+    weight_decay: 0.01
+    num_train_epochs: 10
+    # Evaluate at the start (eval_on_start) and at the end (do_eval) only.
+    eval_strategy: "no"
+    eval_on_start: true
+    do_eval: true
+
+task_name: ???
