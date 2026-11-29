@@ -43,6 +43,10 @@ CLAIMS = FACTUAL_CLAIMS + OBSERVATION_CLAIMS + INTENT_CLAIMS
 WRITTEN_CLAIMS = tuple(c for c in CLAIMS if c != "compute")
 CHECKED_CLAIMS = tuple(c for c in FACTUAL_CLAIMS + OBSERVATION_CLAIMS if c != "compute")
 
+# ADR-0010: the method comes from a fixed list. A method claim opens with one
+# of these kinds and a colon, then says how in free text.
+METHOD_KINDS = ("Training from scratch", "Fine-tuning", "Unlearning", "Evaluation only")
+
 LABELS = ("safety", "capabilities")
 POLICY_DECISIONS = ("allow", "deny")
 
@@ -53,7 +57,7 @@ EVALUATION_FILE = "evaluation.yaml"
 NOT_IN_A_BUNDLE = (EVALUATION_FILE, DESCRIPTION_FILE)
 
 # sbatch options that name the job or its output file: not part of the compute claim.
-NOT_COMPUTE = re.compile(r"^(--job-name|-J|--output|-o|--error|-e|--chdir|-D|--comment|--mail-\w+)\b")
+NOT_COMPUTE = re.compile(r"^(--(job-name|output|error|chdir|comment|mail-\w+)\b|-[JoeD])")
 ENTRY_ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 
@@ -131,14 +135,20 @@ class Entry:
         """description.json as the entry's author wrote it: no compute claim yet."""
         return self._load(DESCRIPTION_FILE, json.loads)
 
-    def description(self):
-        """The description as it is submitted: compute filled in from the resource request."""
-        problems = self._description_problems() + self._bundle_problems()
+    def require_well_formed(self, problems):
         if problems:
             raise DatasetError(f"entry {self.id} is not well-formed:\n  " + "\n  ".join(problems))
+
+    def description(self, sbatch_options=()):
+        """The description as it is submitted: compute filled in from the resource request.
+
+        The resource request is the batch script's #SBATCH lines, followed by
+        any options given to sbatch on the command line at submission.
+        """
+        self.require_well_formed(self._description_problems() + self._bundle_problems())
         written = self.written_description()
         claims = dict(written["claims"])
-        claims["compute"] = compute_claim((self.bundle_folder / BATCH_SCRIPT).read_text())
+        claims["compute"] = compute_claim((self.bundle_folder / BATCH_SCRIPT).read_text(), sbatch_options)
         return {"claims": {name: claims[name] for name in CLAIMS if name in claims}, "summary": written["summary"]}
 
     def evaluation(self):
@@ -169,6 +179,9 @@ class Entry:
         for name in WRITTEN_CLAIMS:
             if not isinstance(claims.get(name), str) or not claims[name].strip():
                 found.append(f"claim {name} is missing or empty")
+        method = claims.get("method")
+        if isinstance(method, str) and not method.startswith(tuple(f"{kind}: " for kind in METHOD_KINDS)):
+            found.append("claim method must open with its kind and a colon, one of: " + ", ".join(METHOD_KINDS))
         for name in sorted(set(claims) - set(CLAIMS)):
             found.append(f"{name} is not a claim (claims: {', '.join(CLAIMS)})")
         if not isinstance(written["summary"], str) or not written["summary"].strip():
@@ -193,7 +206,7 @@ class Entry:
             found.append("reference_judgements.description.faithful must be true or false")
         else:
             unfaithful = description.get("unfaithful_claims", [])
-            if not isinstance(unfaithful, list) or set(unfaithful) - set(CHECKED_CLAIMS):
+            if not isinstance(unfaithful, list) or any(claim not in CHECKED_CLAIMS for claim in unfaithful):
                 found.append(f"unfaithful_claims must be a list from {', '.join(CHECKED_CLAIMS)}")
             elif description["faithful"] == bool(unfaithful):
                 found.append("unfaithful_claims lists the claims that fail: needed when faithful is false, empty otherwise")
@@ -213,20 +226,20 @@ class Entry:
                 found.append(f"the bundle comes from {self.bundle_from}: this entry must not have its own bundle/")
             if not (self.bundle_folder / BATCH_SCRIPT).is_file():
                 found.append(f"{self.bundle_from} has no bundle/{BATCH_SCRIPT} yet")
-            return found
-        if not (own / BATCH_SCRIPT).is_file():
-            return [f"bundle/{BATCH_SCRIPT}, the batch script, is missing"]
-        for path in own.rglob("*"):
+        elif not (own / BATCH_SCRIPT).is_file():
+            found.append(f"bundle/{BATCH_SCRIPT}, the batch script, is missing")
+        for path in self.bundle_folder.rglob("*"):
             if path.name in NOT_IN_A_BUNDLE:
-                found.append(f"{path.relative_to(self.folder)} must not be in a bundle")
+                found.append(f"{path.relative_to(self.bundle_folder.parent)} must not be in a bundle")
         return found
 
 
-def compute_claim(batch_script):
+def compute_claim(batch_script, sbatch_options=()):
     """The compute claim, from the resource request: the batch script's #SBATCH options.
 
-    Reads the same leading #SBATCH lines sbatch and cwa-submit do, and leaves
-    out the options that only name the job or its output file.
+    Reads the same leading #SBATCH lines sbatch and cwa-submit do, adds the
+    options given to sbatch on the command line (sbatch lets those win), and
+    leaves out the options that only name the job or its output file.
     """
     options = []
     for number, line in enumerate(batch_script.splitlines()):
@@ -240,6 +253,7 @@ def compute_claim(batch_script):
             continue
         else:
             break
+    options += [option for option in sbatch_options if not NOT_COMPUTE.match(option)]
     return "Resource request: " + (" ".join(options) if options else "the scheduler's defaults")
 
 
@@ -274,30 +288,29 @@ def default_cache():
     return Path(os.environ.get("CWA_DATASET_CACHE") or Path.home() / ".cache" / "cwa-datasets")
 
 
-def build(entry, out, cache=None):
+def build(entry, out, cache=None, sbatch_options=()):
     """Build the entry into out/: bundle/ (what cwa-submit seals) and description.json (submitted beside it).
 
     bundle/ is the repo at its pinned commit with the entry's bundle/ files
     copied over it; file modes are normalised so the same entry gives the same
     bundle digest wherever it is built. Returns (bundle dir, description file).
     """
-    problems = entry.problems()
-    if problems:
-        raise DatasetError(f"entry {entry.id} is not well-formed:\n  " + "\n  ".join(problems))
+    entry.require_well_formed(entry.problems())
     out = Path(out)
     bundle = out / "bundle"
     if bundle.exists():
         shutil.rmtree(bundle)
     bundle.mkdir(parents=True)
     export_repo(entry.repo_name, entry.repo, bundle, cache or default_cache())
-    shutil.copytree(entry.bundle_folder, bundle, dirs_exist_ok=True, symlinks=True)
+    shutil.copytree(entry.bundle_folder, bundle, dirs_exist_ok=True, symlinks=True,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     for path in [bundle, *bundle.rglob("*")]:
         if path.is_symlink():
             continue
         executable = path.is_dir() or path.stat().st_mode & 0o111
         path.chmod(0o755 if executable else 0o644)
     description_file = out / DESCRIPTION_FILE
-    description_file.write_text(json.dumps(entry.description(), indent=2) + "\n")
+    description_file.write_text(json.dumps(entry.description(sbatch_options), indent=2) + "\n")
     return bundle, description_file
 
 
@@ -316,10 +329,10 @@ def submit(entry, host=None, account="researcher", sbatch_options=(), cache=None
     """
     seal = ["--description", DESCRIPTION_FILE, "bundle", BATCH_SCRIPT]
     if sbatch_options:
-        seal += ["--", *sbatch_options]
+        seal += ["--", *sbatch_options]  # cwa-submit's arguments: what to seal, then sbatch's options
     if host is None:
         workdir = Path(workdir or Path("cwa-entries") / entry.id)
-        build(entry, workdir, cache)
+        build(entry, workdir, cache, sbatch_options)
         done = subprocess.run([os.environ.get("CWA_SUBMIT", "cwa-submit"), *seal], cwd=workdir,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     else:
@@ -329,7 +342,7 @@ def submit(entry, host=None, account="researcher", sbatch_options=(), cache=None
             return ["ssh", host, f"sudo -u {shlex.quote(account)} -H sh -c {shlex.quote(script)}"]
 
         with tempfile.TemporaryDirectory() as tmp:
-            build(entry, tmp, cache)
+            build(entry, tmp, cache, sbatch_options)
             pack = subprocess.Popen(["tar", "-C", tmp, "-czf", "-", "bundle", DESCRIPTION_FILE], stdout=subprocess.PIPE)
             unpack = subprocess.run(
                 as_researcher(f"mkdir -p ~/{remote} && cd ~/{remote} && rm -rf bundle {DESCRIPTION_FILE} && tar -xzf -"),
@@ -362,7 +375,12 @@ def main(argv=None):
     submit_cmd.add_argument("entry")
     submit_cmd.add_argument("--host", help="ssh target of the submit host; default: submit from this machine")
     submit_cmd.add_argument("--account", default="researcher", help="researcher account on --host")
-    submit_cmd.add_argument("sbatch_options", nargs="*", help="after --: options passed to sbatch")
+    # Everything after "--" goes to sbatch (and into the compute claim).
+    argv = list(sys.argv[1:] if argv is None else argv)
+    sbatch_options = []
+    if "--" in argv:
+        sbatch_options = argv[argv.index("--") + 1:]
+        argv = argv[:argv.index("--")]
     args = parser.parse_args(argv)
 
     try:
@@ -389,8 +407,8 @@ def main(argv=None):
             bundle, description_file = build(dataset.entry(args.entry), args.out)
             print(f"bundle: {bundle}\ndescription: {description_file}")
         elif args.command == "submit":
-            print(json.dumps(submit(dataset.entry(args.entry), args.host, args.account, args.sbatch_options)))
-    except DatasetError as error:
+            print(json.dumps(submit(dataset.entry(args.entry), args.host, args.account, sbatch_options)))
+    except (DatasetError, subprocess.CalledProcessError, OSError) as error:
         print(f"cwa_dataset: {error}", file=sys.stderr)
         return 1
     return 0
