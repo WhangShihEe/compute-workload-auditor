@@ -10,7 +10,7 @@
   "start_balance_usd": 285.7,
   "spend_cap_usd": 200,
   "branch_naming": "oneshot/20261129-0217-issue-<n>",
-  "consecutive_failures": 1,
+  "consecutive_failures": 0,
   "shared_machines": "one ticket at a time may reconfigure Host-CPU or Auditor enclave; smoke runs create their own L4 VMs",
   "spend_guard": {
     "stop_marker": "/home/ubuntu/.local/state/spend-guard/STOP",
@@ -195,7 +195,7 @@
     },
     "18": {
       "title": "Smoke run: activation-oracles",
-      "status": "running",
+      "status": "done",
       "blocked_by": [
         3,
         5,
@@ -203,10 +203,11 @@
       ],
       "attempts": 1,
       "model": "opus",
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-18",
       "branch": "oneshot/20261129-0217-issue-18",
       "started_utc": "2026-11-29T11:18:00Z",
-      "gpu": "creates its own 1x L4 VM named smoke-oracle; must destroy it"
+      "gpu": "creates its own 1x L4 VM named smoke-oracle; must destroy it",
+      "merge_commit": "0adf6ba",
+      "finished_utc": "2026-11-29T11:49:00Z"
     },
     "19": {
       "title": "Replay page",
