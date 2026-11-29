@@ -80,7 +80,7 @@ pass() {
     printf '%s\n' \
         "{\"ts\":\"t\",\"submission\":\"sub-7\",\"event\":\"sealed\",\"bundle_digest\":\"d\",\"description\":$description}" \
         '{"ts":"t","submission":"sub-7","event":"held","bundle_digest":"d","job_id":7}' >"$work/events/sub-7.jsonl"
-    printf '%s\n' "7|0|bundle=sha256:$hex submission=sub-7" >"$work/queue"
+    printf '%s\n' "7|0|cpu|bundle=sha256:$hex submission=sub-7" >"$work/queue"
     env PATH="$work/bin:$PATH" FAKE_QUEUE="$work/queue" FAKE_ACTIONS="$work/actions" \
         FAKE_SSH_CALLS="$work/ssh-calls" FAKE_DOCKER_CALLS="$work/docker-calls" FAKE_PLAN_SEEN="$work/plan-seen" \
         FAKE_MODEL_URL="http://127.0.0.1:$port/v1" FAKE_AUDITOR_CODE="$repo/auditor" AUDITS_DIR="$work/enclave-audits" \
