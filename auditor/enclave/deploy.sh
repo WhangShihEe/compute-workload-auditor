@@ -20,7 +20,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 ssh_options=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 
 # The auditor's code without its tests; the copy on the enclave is replaced, not merged.
-tar -C "$here" --exclude=__pycache__ --exclude='test_*.py' -cf - compose.yaml models enclave description_auditor |
+tar -C "$here" --exclude=__pycache__ --exclude='test_*.py' -cf - compose.yaml models enclave description_auditor pi |
     ssh "${ssh_options[@]}" "$target" 'mkdir -p /srv/auditor/stack /srv/auditor/audits &&
         rm -rf /srv/auditor/stack/description_auditor /srv/auditor/stack/pi && tar -C /srv/auditor/stack -xf -'
 
