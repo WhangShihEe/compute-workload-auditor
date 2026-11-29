@@ -17,7 +17,7 @@
     "status_cmd": "/usr/local/bin/spend-guard status",
     "end_cmd": "/usr/local/bin/spend-guard end-run"
   },
-  "full_suite": "python3 -m unittest discover -s spend_guard -p 'test_*.py' && python3 -m unittest discover -s auditor -p 'test_*.py' && tests/run.sh",
+  "full_suite": "python3 -m unittest discover -s spend_guard -p 'test_*.py' && python3 -m unittest discover -s auditor -p 'test_*.py' && tests/run.sh --container",
   "tickets": {
     "3": {
       "title": "Spend guard",
@@ -31,15 +31,16 @@
     },
     "5": {
       "title": "Tracer bullet: dummy job end to end with a stub auditor",
-      "status": "running",
+      "status": "done",
       "blocked_by": [
         4
       ],
       "attempts": 1,
       "previous_branch": "oneshot/20261129-0103-issue-5 (2ffd409), continue from it",
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-5",
       "branch": "oneshot/20261129-0217-issue-5",
-      "started_utc": "2026-11-29T02:22:00Z"
+      "started_utc": "2026-11-29T02:22:00Z",
+      "merge_commit": "a23efd4",
+      "finished_utc": "2026-11-29T03:02:00Z"
     },
     "6": {
       "title": "Serve the auditor model",
@@ -48,11 +49,14 @@
     },
     "7": {
       "title": "Dataset manifest and the nGPT entries",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         5
       ],
-      "attempts": 0
+      "attempts": 1,
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-7",
+      "branch": "oneshot/20261129-0217-issue-7",
+      "started_utc": "2026-11-29T03:03:00Z"
     },
     "8": {
       "title": "The two lingua entries",
@@ -159,11 +163,14 @@
     },
     "19": {
       "title": "Replay page",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         5
       ],
-      "attempts": 0
+      "attempts": 1,
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-19",
+      "branch": "oneshot/20261129-0217-issue-19",
+      "started_utc": "2026-11-29T03:03:00Z"
     }
   }
 }
