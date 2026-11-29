@@ -20,7 +20,7 @@ Events and their extra fields, in the order they can appear:
 | `sealed` | `cwa-submit` | `bundle_digest` (`sha256:<64 hex>`), `description` (the submitted description, as JSON) |
 | `held` | `cwa-submit`, once `job_submit` has accepted (and so held) the job | `bundle_digest`, `job_id` (number) |
 | `audit_started` | gatekeeper | `job_id`, `stage` (`description`: the description auditor), `attempt` (number, from 1) |
-| `verdict` | gatekeeper | `job_id`, `stage`, `attempt`, and the verdict: `verdict` (`approve`, `reject` or `uncertain`), `claims` (list of `{"claim": <name>, "result": <result>}`), `verified_description` (the description the auditor checked, or null), `audit_trace` (file name of the audit trace, or null) |
+| `verdict` | gatekeeper | `job_id`, `stage`, `attempt`, and the verdict: `verdict` (`approve`, `reject` or `uncertain`), `claims` (list of `{"claim": <name>, "result": <result>}`), `verified_description` (the description the auditor checked, or null), `audit_trace` (file name of the audit trace, or null), `duration_s` (number: the seconds the audit took, measured by the gatekeeper around the auditor adapter, so the copy to and from `Auditor enclave` is included), and `auditor` when the auditor says what gave the verdict (object: `harness`, `model`, `model_revision`, `seed`, `effort_budget`, `effort_used`, `stopped_by`, `trace_disclosure`; `docs/description-auditor.md`). The stub auditor reports no `auditor` |
 | `released` | gatekeeper | `job_id`, `reason` (`verdict` or `unaudited`) |
 | `cancelled` | gatekeeper | `job_id` |
 | `escalated` | gatekeeper | `job_id` (the job stays held for a human; a later pass in unaudited mode would still release it, adding `released`) |
@@ -36,7 +36,9 @@ Which events a log holds:
 
 Things a reader should not assume:
 
-- A missing or unreadable verdict is recorded as `uncertain` with `claims: []` and `verified_description: null`.
+- A missing or unreadable verdict is recorded as `uncertain` with `claims: []` and `verified_description: null`. It still has `duration_s`, unless the audit could not even be set up (the bundle has left the store).
+- `duration_s` is the gatekeeper's wall-clock time for the whole audit; `auditor.effort_used.seconds` is the auditor's own count of the time it spent inside its effort budget, and is a little smaller.
+- A claim's `result` is `supported`, `contradicted`, `unsupported`, `undetermined`, `missing` or `not_checked` from the description auditor; the stub uses the first three.
 - A released job may wait in the queue: `job_started` can come much later than `released`, or never.
 - A job stopped while it runs (`scancel`, or its time limit) normally ends with `job_finished` and `exit_code` 143 (it was sent SIGTERM), but a job that is killed outright leaves `job_started` without `job_finished`.
 - `attempt` is 1 unless Slurm refused the gatekeeper's release or cancel after a verdict; the job is then audited again on the next pass, and the log holds a second `audit_started` and `verdict` with `attempt` 2.
@@ -53,7 +55,11 @@ Only the verdict goes in the event log. The audit trace is confidential
 `/var/lib/cwa/traces/<submission>.<attempt>.json` (`CWA_TRACE_DIR`; readable by
 root only) and the `verdict` event names that file in `audit_trace`. Its content
 is the auditor's own; the stub writes `{"auditor", "reasoning", "evidence":
-[{"claim", "file", "line", "quote"}]}`.
+[{"claim", "file", "line", "quote"}]}`, and the description auditor writes
+those three plus `harness`, `model`, `seed`, `claims` (the reasoning for each
+result), `usage` and `steps` (each model turn with its reasoning and tool
+calls); each piece of its evidence also has `found`, whether the quote was
+found in the file (`docs/description-auditor.md`).
 
 ## Example
 

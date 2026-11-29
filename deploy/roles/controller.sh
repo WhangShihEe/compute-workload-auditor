@@ -75,6 +75,7 @@ install_file /usr/local/bin/cwa-gatekeeper 0755 root:root <"$here/../bin/cwa-gat
 # (docs/description-auditor.md). The stub stays the default CWA_AUDITOR_CMD.
 install_file /etc/cwa/plan.yaml 0644 root:root <"$here/../plan.yaml"
 install_file /usr/local/bin/cwa-audit-enclave 0755 root:root <"$here/../bin/cwa-audit-enclave"
+command -v ssh >/dev/null 2>&1 || apt_install openssh-client
 install_file /etc/cwa/gatekeeper.env 0644 root:root <"$here/../systemd/gatekeeper.env"
 
 # The munge package generates /etc/munge/munge.key on install. Compute nodes
