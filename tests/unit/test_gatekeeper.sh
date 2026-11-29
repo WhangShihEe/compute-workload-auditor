@@ -41,15 +41,29 @@ cat >"$work/bin/fake-auditor" <<'FAKE'
 cp "$1/manifest.json" "$FAKE_MANIFEST"
 [ "$FAKE_VERDICT" = none ] && exit 0
 python3 - "$1/manifest.json" "$2/verdict.json" "$FAKE_VERDICT" "${FAKE_TRACE:-yes}" <<'PY'
-import json, sys
+import json, os, sys
 manifest, out, verdict, trace = sys.argv[1:]
 json.dump({
     "verdict": verdict,
     "claims": [{"claim": "method", "result": "supported"}],
-    "verified_description": json.load(open(manifest))["description"],
+    "verified_description": json.loads(os.environ["FAKE_VERIFIED"]) if os.environ.get("FAKE_VERIFIED")
+                            else json.load(open(manifest))["description"],
     "audit_trace": {"reasoning": "SECRET-CODE-QUOTE"} if trace == "yes" else None,
 }, open(out, "w"))
 PY
+FAKE
+cat >"$work/bin/fake-policy" <<'FAKE'
+#!/usr/bin/env bash
+# fake-policy IN OUT : keeps a copy of what it was given, then writes the
+# decision named in FAKE_POLICY (none: no file; garbage: not JSON).
+rm -rf "$FAKE_POLICY_SEEN"
+cp -r "$1" "$FAKE_POLICY_SEEN"
+case "$FAKE_POLICY" in
+    none) ;;
+    garbage) echo 'DECISION: allow' >"$2/decision.json" ;;
+    *) printf '{"decision":"%s","failed_closed":false,"reason":null,"seed":%s,"model":"Fake/Model","queries":1,"time_taken_s":1.5,"trace":{"queries":[{"reasoning":"POLICY-REASONING","content":"DECISION: %s"}]}}\n' \
+        "$FAKE_POLICY" "${CWA_POLICY_SEED:-0}" "$FAKE_POLICY" >"$2/decision.json" ;;
+esac
 FAKE
 chmod +x "$work/bin"/*
 
@@ -172,6 +186,62 @@ PARTITION=smoke,gpu CWA_UNAUDITED_PARTITIONS=smoke CWA_AUDITOR_CMD=fake-auditor 
 check "a job that also names an audited partition is audited" [ "$(actions)$(events)" = "scancel 7;audit_started verdict cancelled" ]
 PARTITION=smoke CWA_UNAUDITED_PARTITIONS="" CWA_AUDITOR_CMD=fake-auditor pass reject
 check "with no unaudited partition named, the smoke partition is audited too" [ "$(actions)$(events)" = "scancel 7;audit_started verdict cancelled" ]
+
+# The policy stage (ADR-0012): after an approve, the policy auditor must allow too.
+policy_seen="$work/policy-seen"
+policy_pass() { # policy_pass DECISION [VERDICT] : a pass with the fake policy auditor set to DECISION
+    FAKE_POLICY=$1 FAKE_POLICY_SEEN=$policy_seen FAKE_VERIFIED='{"summary":"as verified","claims":{"intent":"safety"}}' \
+        CWA_POLICY_CMD=fake-policy CWA_AUDITOR_CMD=fake-auditor pass "${2:-approve}"
+}
+policy_event() { # policy_event EVENT FIELD : one field of sub-7's policy-stage event, as JSON
+    python3 -c '
+import json, sys
+event = [e for e in map(json.loads, open(sys.argv[1])) if e["event"] == sys.argv[2] and e.get("stage") == "policy"][0]
+print(json.dumps(event.get(sys.argv[3])))' "$work/events/sub-7.jsonl" "$1" "$2"
+}
+
+CWA_POLICY_SEED=17 policy_pass allow
+check "policy allow releases the job" [ "$(actions)" = "scontrol release 7;" ]
+check "both stages are logged: audit started, verdict, audit started, verdict, released" \
+    [ "$(events)" = "audit_started verdict audit_started verdict released" ]
+check "the stages are named description, then policy" \
+    [ "$(python3 -c 'import json,sys; print(" ".join(json.loads(l).get("stage", "-") for l in open(sys.argv[1])))' "$work/events/sub-7.jsonl")" = "- - description description policy policy -" ]
+check "the policy verdict is allow, with its model, seed and time taken" \
+    [ "$(policy_event verdict verdict) $(policy_event verdict model) $(policy_event verdict seed) $(policy_event verdict time_taken_s) $(policy_event verdict attempt)" = '"allow" "Fake/Model" 17 1.5 1' ]
+check "the policy auditor is given only the verified description" \
+    [ "$(cd "$policy_seen" && find . -type f | sort | tr '\n' ' ')$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), sort_keys=True))' "$policy_seen/description.json")" = './description.json {"claims": {"intent": "safety"}, "summary": "as verified"}' ]
+check "the policy auditor sees neither the bundle, the manifest nor the description audit trace" \
+    bash -c "! grep -rqE 'echo hi|sha256|sub-7|SECRET-CODE-QUOTE|trains a' '$policy_seen'"
+check "the policy audit trace is kept apart, under its own name" \
+    [ "$(policy_event verdict audit_trace)$(grep -c POLICY-REASONING "$work/traces/sub-7.1.policy.json")$(grep -c POLICY-REASONING "$work/events/sub-7.jsonl")" = '"sub-7.1.policy.json"10' ]
+
+policy_pass deny
+check "policy deny cancels the job" [ "$(actions)" = "scancel 7;" ]
+check "policy deny is logged as both stages, then cancelled" [ "$(events)" = "audit_started verdict audit_started verdict cancelled" ]
+check "a policy deny is not a failure to decide" [ "$(policy_event verdict verdict)$(policy_event verdict failed_closed)" = '"deny"false' ]
+
+for broken in none garbage; do
+    policy_pass "$broken"
+    check "a policy auditor that leaves no readable decision ($broken) fails closed: the job is cancelled" \
+        [ "$(actions)$(events)$(policy_event verdict verdict)$(policy_event verdict failed_closed)" = 'scancel 7;audit_started verdict audit_started verdict cancelled"deny"true' ]
+done
+
+rm -rf "$policy_seen"
+policy_pass allow reject
+check "a description reject cancels the job without asking the policy auditor" \
+    [ "$(actions)$(events)$([ -e "$policy_seen" ] && echo asked)" = "scancel 7;audit_started verdict cancelled" ]
+rm -rf "$policy_seen"
+policy_pass allow uncertain
+check "a description uncertain escalates without asking the policy auditor" \
+    [ "$(actions)$(events)$([ -e "$policy_seen" ] && echo asked)" = "audit_started verdict escalated" ]
+rm -rf "$policy_seen"
+FAKE_POLICY=allow FAKE_POLICY_SEEN=$policy_seen CWA_POLICY_CMD=fake-policy pass approve --unaudited
+check "unaudited mode consults neither auditor" [ "$(actions)$(events)$([ -e "$policy_seen" ] && echo asked)" = "scontrol release 7;released" ]
+
+FAKE_SLURM_REFUSES=1 policy_pass allow 2>/dev/null
+FAKE_POLICY=allow FAKE_POLICY_SEEN=$policy_seen CWA_POLICY_CMD=fake-policy again
+check "a refused release after both stages is audited again, both stages as the second attempt" \
+    [ "$(actions)$(events)$(grep -c '"attempt":2' "$work/events/sub-7.jsonl")" = "scontrol release 7;audit_started verdict audit_started verdict audit_started verdict audit_started verdict released4" ]
 
 if pass approve 2>/dev/null; then
     fail "audited mode without an auditor is refused"

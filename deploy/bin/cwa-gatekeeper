@@ -27,6 +27,12 @@
 # mode still releases it). If Slurm refuses the release or the cancel, the job
 # is audited again on the next pass, as the next attempt.
 #
+# With CWA_POLICY_CMD set, approve is not enough: the policy auditor (ADR-0012)
+# then judges the verified description alone, run as
+#   $CWA_POLICY_CMD <in-dir> <out-dir>
+# and allow releases the job, deny (or no decision) cancels it. Without it,
+# approve releases the job (docs/policy-auditor.md).
+#
 # Only the verdict goes into the event log. The audit trace, if the auditor
 # disclosed one, is kept apart in CWA_TRACE_DIR (ADR-0014).
 set -euo pipefail
@@ -149,6 +155,63 @@ print(decision, members[1:-1])
 PY
 }
 
+# policy JOB SUBMISSION ATTEMPT : the policy stage (ADR-0011, ADR-0012), run once
+# the description auditor approves. $CWA_POLICY_CMD <in-dir> <out-dir> is given
+# <in-dir>/description.json, the verified description and nothing else, and
+# writes <out-dir>/decision.json (docs/policy-auditor.md). Logs the stage's
+# audit_started and verdict and prints allow or deny. Anything but allow, a
+# missing decision included, is deny: the policy stage fails closed.
+policy() {
+    local job=$1 submission=$2 attempt=$3 dir="$work/$2/policy" stage decision members
+    stage="\"job_id\":$job,\"stage\":\"policy\",\"attempt\":$attempt"
+    rm -rf "$dir"
+    mkdir -p "$dir/in" "$dir/out" "$traces"
+    event "$submission" audit_started "$stage"
+    python3 - "$events/$submission.jsonl" "$dir/in/description.json" <<'PY' || true
+import json, sys
+log, out = sys.argv[1:]
+verified = None
+for line in open(log):
+    event = json.loads(line)
+    if event.get("event") == "verdict" and event.get("stage") == "description":
+        verified = event.get("verified_description")  # the last one is this attempt's
+with open(out, "w") as f:
+    json.dump(verified, f, indent=2)
+    f.write("\n")
+PY
+    $CWA_POLICY_CMD "$dir/in" "$dir/out" </dev/null >&2 || true
+    read -r decision members < <(python3 - "$dir/out/decision.json" "$traces/$submission.$attempt.policy.json" <<'PY'
+import json, os, sys
+decision_file, trace_file = sys.argv[1:]
+try:
+    out = json.load(open(decision_file))
+    allowed = out.get("decision") == "allow"
+    members = {"verdict": "allow" if allowed else "deny",
+               "failed_closed": bool(out.get("failed_closed")) or out.get("decision") not in ("allow", "deny"),
+               "reason": out.get("reason"), "model": out.get("model"), "seed": out.get("seed"),
+               "queries": out.get("queries"), "time_taken_s": out.get("time_taken_s")}
+    trace = out.get("trace")
+except (OSError, ValueError, AttributeError, TypeError):
+    members = {"verdict": "deny", "failed_closed": True, "reason": "no readable decision", "model": None,
+               "seed": None, "queries": None, "time_taken_s": None}
+    trace = None
+members["audit_trace"] = None
+if trace is not None:
+    with open(trace_file, "w") as f:
+        json.dump({"auditor": "policy", **trace} if isinstance(trace, dict) else trace, f, indent=2)
+        f.write("\n")
+    members["audit_trace"] = os.path.basename(trace_file)
+print(members["verdict"], json.dumps(members, separators=(",", ":"))[1:-1])
+PY
+    ) || true
+    if [ -z "${decision:-}" ]; then
+        decision=deny
+        members='"verdict":"deny","failed_closed":true,"reason":"no readable decision","audit_trace":null'
+    fi
+    event "$submission" verdict "$stage,$members"
+    echo "$decision"
+}
+
 # The queue is read on fd 3 so that nothing run in the loop can swallow it.
 while IFS='|' read -r -u 3 job priority partition comment; do
     [ "$priority" = 0 ] || continue
@@ -173,7 +236,8 @@ while IFS='|' read -r -u 3 job priority partition comment; do
     [ "$(logged "$log" escalated)" -eq 0 ] || continue
 
     # A job is audited again only if the last pass could not act on its verdict.
-    attempt=$(($(logged "$log" audit_started) + 1))
+    # (Counted in description-stage audits: a policy stage shares its attempt.)
+    attempt=$(($(grep "^{\"ts\":\"[^\"]*\",\"submission\":\"[^\"]*\",\"event\":\"audit_started\"" "$log" | grep -c '"stage":"description"' || true) + 1))
     this_audit="\"job_id\":$job,\"stage\":\"description\",\"attempt\":$attempt"
     event "$submission" audit_started "$this_audit"
     read -r verdict members < <(audit "$job" "$hex" "$submission" "$attempt") || true
@@ -184,7 +248,14 @@ while IFS='|' read -r -u 3 job priority partition comment; do
     event "$submission" verdict "$this_audit,$members"
     case "$verdict" in
         approve)
-            release "$job" "$submission" verdict
+            # Both stages gate (ADR-0012): with a policy auditor set, it must allow too.
+            if [ -z "${CWA_POLICY_CMD:-}" ] || [ "$(policy "$job" "$submission" "$attempt")" = allow ]; then
+                release "$job" "$submission" verdict
+            elif scancel "$job"; then
+                event "$submission" cancelled "\"job_id\":$job"
+            else
+                echo "cwa-gatekeeper: could not cancel job $job; it is left for the next pass" >&2
+            fi
             ;;
         reject)
             if scancel "$job"; then

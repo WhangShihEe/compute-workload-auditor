@@ -21,6 +21,7 @@ Events and their extra fields, in the order they can appear:
 | `held` | `cwa-submit`, once `job_submit` has accepted (and so held) the job | `bundle_digest`, `job_id` (number) |
 | `audit_started` | gatekeeper | `job_id`, `stage` (`description`: the description auditor), `attempt` (number, from 1) |
 | `verdict` | gatekeeper | `job_id`, `stage`, `attempt`, and the verdict: `verdict` (`approve`, `reject` or `uncertain`), `claims` (list of `{"claim": <name>, "result": <result>}`), `verified_description` (the description the auditor checked, or null), `audit_trace` (file name of the audit trace, or null), `duration_s` (number: the seconds the audit took, measured by the gatekeeper around the auditor adapter, so the copy to and from `Auditor enclave` is included), and `auditor` when the auditor says what gave the verdict (object: `harness`, `model`, `model_revision`, `seed`, `effort_budget`, `effort_used`, `stopped_by`, `trace_disclosure`; `docs/description-auditor.md`). The stub auditor reports no `auditor` |
+| `audit_started`, `verdict` with `"stage":"policy"` | gatekeeper, only when the policy stage is on (`CWA_POLICY_CMD`) and the description stage approved | `job_id`, `stage` (`policy`: the policy auditor), `attempt` (the description stage's); on `verdict`: `verdict` (`allow` or `deny`), `failed_closed` (true when the deny is a failure to decide: a malformed answer after 3 queries, an unreachable model, no decision), `reason` (why it failed closed, else null), `model` (what vLLM loaded), `seed`, `queries` (model queries made), `time_taken_s`, `audit_trace` (`<submission>.<attempt>.policy.json`, or null). No `claims` and no description: the policy auditor judged the description stage's `verified_description`. See `docs/policy-auditor.md` |
 | `released` | gatekeeper | `job_id`, `reason` (`verdict` or `unaudited`); `partition` when the job was released without an audit because of its partition (`CWA_UNAUDITED_PARTITIONS`, `docs/deploy/slurm-sandbox.md`) rather than by the cluster-wide switch |
 | `cancelled` | gatekeeper | `job_id` |
 | `escalated` | gatekeeper | `job_id` (the job stays held for a human; a later pass in unaudited mode would still release it, adding `released`) |
@@ -33,6 +34,7 @@ Which events a log holds:
 - **Audited, approve:** `sealed`, `held`, `audit_started`, `verdict`, `released` (`reason: verdict`), `job_started`, `job_finished`.
 - **Audited, reject:** `sealed`, `held`, `audit_started`, `verdict`, `cancelled`.
 - **Audited, uncertain:** `sealed`, `held`, `audit_started`, `verdict`, `escalated`. What a human then does with the job is not logged.
+- **Audited, policy stage on:** approve is followed by the policy stage's `audit_started` and `verdict`, then `released` (`reason: verdict`) on `allow` or `cancelled` on `deny`. A description `reject` or `uncertain` ends as above, without a policy stage.
 
 Things a reader should not assume:
 
@@ -43,7 +45,7 @@ Things a reader should not assume:
 - A job stopped while it runs (`scancel`, or its time limit) normally ends with `job_finished` and `exit_code` 143 (it was sent SIGTERM), but a job that is killed outright leaves `job_started` without `job_finished`.
 - `attempt` is 1 unless Slurm refused the gatekeeper's release or cancel after a verdict; the job is then audited again on the next pass, and the log holds a second `audit_started` and `verdict` with `attempt` 2.
 - `description` and `verified_description` are whatever JSON the researcher submitted; the pipeline does not interpret them. The stub auditor reads claim names from the keys of a `claims` object if there is one.
-- Readers should ignore fields and events they do not know: later stages (the policy auditor) add their own.
+- Readers should ignore fields and events they do not know.
 
 The job's Slurm comment carries `bundle=sha256:<hex> submission=<id>`, so
 anything that sees the job (gatekeeper, compute node) can find its event log.
@@ -53,7 +55,9 @@ anything that sees the job (gatekeeper, compute node) can find its event log.
 Only the verdict goes in the event log. The audit trace is confidential
 (ADR-0014): when the auditor discloses one, the gatekeeper writes it to
 `/var/lib/cwa/traces/<submission>.<attempt>.json` (`CWA_TRACE_DIR`; readable by
-root only) and the `verdict` event names that file in `audit_trace`. Its content
+root only) and the `verdict` event names that file in `audit_trace`. The policy
+stage's trace (the model's reasoning and answers) is kept the same way, as
+`<submission>.<attempt>.policy.json`. Its content
 is the auditor's own; the stub writes `{"auditor", "reasoning", "evidence":
 [{"claim", "file", "line", "quote"}]}`, and the description auditor writes
 those three plus `harness`, `model`, `seed`, `claims` (the reasoning for each
