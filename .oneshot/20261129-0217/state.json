@@ -203,5 +203,6 @@
     "Next to start when slots free, in this order: #10, #12; then #16/#18 after #15 and their entries; #17 needs the Llama licence (403 -> ready-for-human at once); #13 after #8-#12; #14 after #13.",
     "Time boxes after the 10:05 restart: #8, #9 to ~11:10; #15 job running by ~11:40, report by 12:40; #11 to ~12:00."
   ],
-  "deadline_note": "Original deadline 10:17. All four subagents were killed by the account's usage limit at about 03:45 with no commits; nothing ran until the user typed 'continue' at 10:05. Orchestrator's reading: the 8h budget counts working time, so the unused 6h32m runs from 10:05. The user did not state this."
+  "deadline_note": "Original deadline 10:17. All four subagents were killed by the account's usage limit at about 03:45 with no commits; nothing ran until the user typed 'continue' at 10:05. Orchestrator's reading: the 8h budget counts working time, so the unused 6h32m runs from 10:05. The user did not state this.",
+  "subagent_model": "opus (user asked at about 10:35 UTC: launch every new subagent with model 'opus' to use less of the usage limit; #9, #10, #11, #15 were already running on the session model and were left running)"
 }

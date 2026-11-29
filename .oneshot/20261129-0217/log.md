@@ -13,3 +13,4 @@
 - 10:05 user typed "continue". State: no stop marker, both GPU machines Paused, spend US$4.04. Deadline moved from 10:17 to 16:37 (the 6h32m of the budget that was not used; orchestrator's reading of "continue", not stated by the user). Resuming the same four subagents in their worktrees
 - 10:27 #8 The two lingua entries reported done; merged as 06c63d8, full suite passes (21 + 20 + 43 unit tests, container run), pushed. No gated artifact needed. Not run on a GPU (first real run is #16)
 - 10:32 started #10 The activation-oracles entry in the freed slot; #9, #11, #15 still running; #12 next
+- 10:35 user asked for Opus subagents from now on (to use less of the usage limit); applies to every new launch. #9, #10, #11, #15 keep running on the session model
