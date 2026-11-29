@@ -94,6 +94,8 @@ export traces of private code.
 `event-logs/smoke-ngpt/` holds the event log of the `ngpt-arch` entry's run on
 a GPU compute node on 2026-11-29, in unaudited mode for the `smoke` partition
 (`docs/deploy/slurm-sandbox.md`): one recording, no audit trace.
+`event-logs/smoke-lingua/` is the same for the `lingua-pretrain` entry, run on
+a 1x L4 node the same day.
 
 To record a fresh set, run the integration check with a directory to fill and
 copy it back:
