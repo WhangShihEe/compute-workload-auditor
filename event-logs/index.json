@@ -14,6 +14,11 @@
       "folder": "smoke-lingua",
       "title": "Sandbox check: lingua",
       "about": "The lingua-pretrain entry run for real on a 1x L4 GPU compute node in unaudited mode: sealed, held, released without an audit, and run from its snapshot to completion (a 27.5M-parameter byte-level model, 1,000 steps, about 11 minutes)."
+    },
+    {
+      "folder": "smoke-oracle",
+      "title": "Sandbox check: activation oracles",
+      "about": "The activation-oracle entry run for real on a 1x L4 GPU compute node in unaudited mode: sealed, held, released without an audit, and run from its snapshot to completion (a LoRA adapter on Qwen3-0.6B, 1,000 steps with five evaluations, about 20 minutes)."
     }
   ]
 }
