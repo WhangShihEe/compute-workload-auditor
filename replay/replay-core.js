@@ -40,34 +40,46 @@
         return String(p).split('/').pop();
     }
 
-    // event-logs/index.json: {"sets": [{"folder", "title", "about"} | "<folder>"]}
-    // (a bare list is taken as the list of sets).
-    function normaliseSets(json) {
-        const list = Array.isArray(json) ? json : (isObject(json) && Array.isArray(json.sets) ? json.sets : []);
+    // event-logs/index.json: {"sets": [{"folder", "title", "about"}]}. What
+    // cannot be used is left out and named in `problems`, if that is given.
+    function normaliseSets(json, problems) {
         const sets = [];
-        for (const item of list) {
-            const folder = typeof item === 'string' ? item : (isObject(item) ? item.folder : null);
-            if (typeof folder !== 'string' || !/^[A-Za-z0-9._-]+$/.test(folder) || /^\.+$/.test(folder)) continue;
+        if (!isObject(json) || !Array.isArray(json.sets)) {
+            if (problems) problems.push('index.json is not {"sets": [...]}');
+            return sets;
+        }
+        json.sets.forEach((item, i) => {
+            const folder = isObject(item) ? item.folder : null;
+            if (typeof folder !== 'string' || !/^[A-Za-z0-9._-]+$/.test(folder) || /^\.+$/.test(folder)) {
+                if (problems) problems.push('index.json: set ' + (i + 1) + ' has no usable "folder"');
+                return;
+            }
             sets.push({
                 folder,
-                title: isObject(item) && typeof item.title === 'string' && item.title ? item.title : folder,
-                about: isObject(item) && typeof item.about === 'string' ? item.about : '',
+                title: typeof item.title === 'string' && item.title ? item.title : folder,
+                about: typeof item.about === 'string' ? item.about : '',
             });
-        }
+        });
         return sets;
     }
 
     // event-logs/<folder>/index.json: a list of {"name", "mode", "submission",
-    // "events", "audit_traces"} and, optionally, "title", "entry", "seed"
-    // ({"recordings": [...]} is accepted too). Paths come back relative to
-    // event-logs/.
-    function normaliseIndex(json, folder) {
-        const list = Array.isArray(json) ? json : (isObject(json) && Array.isArray(json.recordings) ? json.recordings : []);
+    // "events", "audit_traces"} and, optionally, "title", "entry", "seed".
+    // Paths come back relative to event-logs/. An entry without a usable
+    // event log path is left out and named in `problems`, if that is given.
+    function normaliseIndex(json, folder, problems) {
         const recordings = [];
-        for (const item of list) {
-            if (!isObject(item)) continue;
-            const events = insidePath(item.events);
-            if (!events) continue;
+        if (!Array.isArray(json)) {
+            if (problems) problems.push(folder + '/index.json is not a list');
+            return recordings;
+        }
+        for (let i = 0; i < json.length; i++) {
+            const item = json[i];
+            const events = isObject(item) ? insidePath(item.events) : null;
+            if (!events) {
+                if (problems) problems.push(folder + '/index.json: entry ' + (i + 1) + ' has no usable "events" path');
+                continue;
+            }
             const name = String(item.name || item.submission || baseName(events).replace(/\.jsonl$/, ''));
             const traces = Array.isArray(item.audit_traces) ? item.audit_traces : [];
             recordings.push({
@@ -90,7 +102,7 @@
         return events.some((e) => e.event === 'released' && e.reason === 'unaudited') ? 'unaudited' : 'audited';
     }
 
-    // What makes two recordings "the same job" for the mode switch: the
+    // What the mode switch treats as recordings of the same thing: the
     // dataset entry the index names, or else the same bundle submitted under
     // the same description (the same code under another description is
     // another entry).
@@ -101,26 +113,28 @@
         return 'recording:' + recording.id;
     }
 
-    // The recording to show after switching to `mode`: the same entry (and
-    // seed, if there is one) in that mode, or else the first recording in it.
-    function counterpart(recordings, current, mode) {
+    // The recording to show after switching to `mode`: the same entry in that
+    // mode, or else the first recording in it. Of several recordings of the
+    // entry it is `lastShown` (the one last shown in that mode) if that is one
+    // of them, else the one with the same seed, else the first.
+    function counterpart(recordings, current, mode, lastShown) {
         const inMode = recordings.filter((r) => r.mode === mode);
         if (!inMode.length) return null;
         if (!current) return inMode[0];
         const same = inMode.filter((r) => r.key === current.key);
         if (!same.length) return inMode[0];
-        return same.find((r) => r.seed === current.seed) || same[0];
+        if (lastShown && same.indexOf(lastShown) >= 0) return lastShown;
+        const seed = current.seed === null || current.seed === undefined ? null : String(current.seed);
+        return same.find((r) => seed !== null && r.seed !== null && String(r.seed) === seed) || same[0];
     }
 
-    // Where a verdict's audit trace is: {path} (relative to event-logs/) when
-    // the index lists the file the event names, {inline} when the event
-    // carries the trace itself, null when it was not disclosed or not exported.
+    // The path (relative to event-logs/) of a verdict's audit trace: the file
+    // among the recording's exported traces that the event names. Null when
+    // the trace was not disclosed or not exported.
     function traceFor(recording, ev) {
         const t = ev.audit_trace;
-        if (isObject(t) || Array.isArray(t)) return { inline: t };
         if (typeof t !== 'string' || !t) return null;
-        const path = (recording.tracePaths || []).find((p) => baseName(p) === baseName(t));
-        return path ? { path } : null;
+        return (recording.tracePaths || []).find((p) => baseName(p) === baseName(t)) || null;
     }
 
     // ---- wording -------------------------------------------------------
@@ -145,14 +159,15 @@
     };
 
     function tone(word) {
-        return TONES[String(word).toLowerCase()] || 'neutral';
+        const w = String(word).toLowerCase();
+        return Object.prototype.hasOwnProperty.call(TONES, w) ? TONES[w] : 'neutral';
     }
 
     function stageLabel(stage) {
         if (stage === 'description') return 'Description auditor';
         if (stage === 'policy') return 'Policy auditor';
         if (typeof stage === 'string' && stage) return 'Auditor stage "' + stage + '"';
-        return 'Auditor';
+        return 'Audit stage not recorded';
     }
 
     function stageDoes(stage) {
@@ -169,6 +184,10 @@
 
     function attemptSuffix(ev) {
         return typeof ev.attempt === 'number' && ev.attempt > 1 ? ' (attempt ' + ev.attempt + ')' : '';
+    }
+
+    function pretty(v) {
+        return typeof v === 'string' ? v : JSON.stringify(v);
     }
 
     function job(ev) {
@@ -229,12 +248,13 @@
             s.decision = typeof ev.verdict === 'string' ? ev.verdict : '';
             s.tone = tone(s.decision);
             s.title = stageLabel(ev.stage) + ': ' + (s.decision || 'no decision recorded') + attemptSuffix(ev);
+            s.attempt = typeof ev.attempt === 'number' ? ev.attempt : null;
             s.claims = claimRows(ev);
             s.verifiedDescription = ev.verified_description === undefined ? null : ev.verified_description;
             s.text = {
                 good: 'The verdict lets the job go on.',
                 bad: 'The verdict stops the job.',
-                warn: 'The auditor could not decide.',
+                warn: 'The verdict is uncertain: no decision either way.',
                 neutral: 'The verdict was recorded.',
             }[s.tone];
         },
@@ -244,17 +264,25 @@
                 s.title = 'Released without an audit';
                 s.text = 'Unaudited mode: the gatekeeper releases every job without consulting the auditors. ' +
                     'This is the baseline that shows what would have run.';
-            } else {
+            } else if (ev.reason === 'verdict' || ev.reason === undefined) {
                 s.title = 'Released';
                 s.tone = 'good';
                 s.text = 'The gatekeeper releases the held job on the auditors\' verdict. It may now run.';
+            } else {
+                s.title = 'Released';
+                s.text = 'The gatekeeper releases the held job. It may now run.';
+                s.facts.push(['Reason', pretty(ev.reason)]);
             }
         },
-        cancelled(ev, s) {
+        cancelled(ev, s, before) {
             s.actor = 'Gatekeeper';
             s.title = 'Cancelled';
             s.tone = 'bad';
-            s.text = 'The gatekeeper cancels the held job after a non-approving verdict. It will never run.';
+            // Only say why when the log does: an audit-only submission is
+            // cancelled after approving verdicts too.
+            s.text = before.verdict && tone(before.verdict.verdict) === 'bad'
+                ? 'The gatekeeper cancels the held job on the non-approving verdict. It will never run.'
+                : 'The gatekeeper cancels the held job. It will never run.';
         },
         escalated(ev, s) {
             s.actor = 'Gatekeeper';
@@ -288,6 +316,7 @@
         const steps = [];
         let held = false;
         let lastMs = null;
+        const before = { verdict: null }; // the latest verdict event so far
         events.forEach((ev, index) => {
             const name = typeof ev.event === 'string' ? ev.event : '';
             const known = Object.prototype.hasOwnProperty.call(DESCRIBE, name);
@@ -303,6 +332,7 @@
                 gap: null,
                 heldAfter: false,
                 stage: null,
+                attempt: null,
                 decision: null,
                 claims: [],
                 description: null,
@@ -312,8 +342,9 @@
                 raw: ev,
             };
             if (known) {
-                DESCRIBE[name](ev, s);
+                DESCRIBE[name](ev, s, before);
                 s.extra = extraFields(ev, KNOWN[name]);
+                if (name === 'verdict') before.verdict = ev;
             } else if (name === 'unreadable') {
                 s.title = 'Unreadable line';
                 s.text = 'This line of the event log could not be read.';
@@ -384,7 +415,7 @@
         const nodes = [node('seal', 'Seal'), node('hold', 'Hold')];
         if (stages.length) stages.forEach((s) => nodes.push(node('audit:' + s, stageLabel(s))));
         else nodes.push(node('audit', 'Auditors'));
-        nodes.push(node('decision', 'Decision'), node('run', 'Run'));
+        nodes.push(node('decision', 'Gatekeeper'), node('run', 'Run'));
         const byId = {};
         nodes.forEach((n) => { byId[n.id] = n; });
 

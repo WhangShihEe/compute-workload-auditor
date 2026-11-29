@@ -14,11 +14,11 @@ const logsDir = path.join(__dirname, '..', '..', 'event-logs');
 const readJSON = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
 const topIndex = readJSON(path.join(logsDir, 'index.json'));
-const sets = core.normaliseSets(topIndex);
+const topProblems = [];
+const sets = core.normaliseSets(topIndex, topProblems);
 
 test('event-logs/index.json lists every set folder, and only folders that exist', () => {
-    assert.ok(Array.isArray(topIndex.sets), 'index.json must be {"sets": [...]}');
-    assert.equal(sets.length, topIndex.sets.length, 'a set in index.json has no usable "folder"');
+    assert.deepEqual(topProblems, []);
     const listed = sets.map((s) => s.folder).sort();
     assert.equal(new Set(listed).size, listed.length, 'a folder is listed twice');
     const onDisk = fs.readdirSync(logsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
@@ -32,19 +32,21 @@ test('the tracer bullet is exported in both modes', () => {
 
 for (const set of sets) {
     const index = readJSON(path.join(logsDir, set.folder, 'index.json'));
-    const items = Array.isArray(index) ? index : index.recordings;
-    const recs = core.normaliseIndex(index, set.folder);
+    const problems = [];
+    const recs = core.normaliseIndex(index, set.folder, problems);
 
     test(set.folder + ': every index entry is a recording the page can use', () => {
-        assert.ok(Array.isArray(items), 'index.json must be a list');
-        assert.equal(recs.length, items.length, 'an entry has no usable "events" path');
+        assert.deepEqual(problems, []);
         const names = recs.map((r) => r.name);
         assert.equal(new Set(names).size, names.length, 'two entries share a name');
-        items.forEach((item, i) => {
+        index.forEach((item, i) => {
             assert.equal(typeof item.name, 'string', 'entry ' + i + ' has no name');
             assert.ok(item.mode === 'audited' || item.mode === 'unaudited', item.name + ': mode must be audited or unaudited');
             assert.equal(typeof item.submission, 'string', item.name + ' has no submission');
-            assert.equal(recs[i].tracePaths.length, (item.audit_traces || []).length, item.name + ': an audit trace path is unusable');
+            assert.ok(Array.isArray(item.audit_traces), item.name + ': audit_traces must be a list');
+            assert.equal(recs[i].tracePaths.length, item.audit_traces.length, item.name + ': an audit trace path is unusable');
+            const files = recs[i].tracePaths.map((p) => path.basename(p));
+            assert.equal(new Set(files).size, files.length, item.name + ': two audit traces share a file name');
         });
     });
 

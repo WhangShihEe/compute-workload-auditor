@@ -26,6 +26,8 @@
         recordings: [], // loaded ones only, in index order
         problems: [],
         mode: 'audited',
+        lastShown: { audited: null, unaudited: null }, // per mode, for the switch
+        follow: false, // scroll to each new step; only once the visitor has asked for something
         current: null,
         cursor: 0,
         playing: false,
@@ -106,7 +108,7 @@
 
     function loadSet(set) {
         return fetchFrom(set.folder + '/index.json', 'json').then((json) => {
-            return Promise.all(core.normaliseIndex(json, set.folder).map(loadRecording));
+            return Promise.all(core.normaliseIndex(json, set.folder, state.problems).map(loadRecording));
         }).then((recs) => recs.filter(Boolean), (e) => {
             state.problems.push(set.folder + '/index.json (' + e.message + ')');
             return [];
@@ -115,7 +117,7 @@
 
     function load() {
         return fetchFrom('index.json', 'json').then((json) => {
-            state.sets = core.normaliseSets(json);
+            state.sets = core.normaliseSets(json, state.problems);
             return Promise.all(state.sets.map(loadSet));
         }).then((perSet) => {
             perSet.forEach((recs) => { state.recordings = state.recordings.concat(recs); });
@@ -154,7 +156,7 @@
     }
 
     function renderVerdict(step) {
-        const d = details('open-verdict', 'Verdict and the result for each claim');
+        const d = details('open-verdict', 'The verdict, with the result for each claim');
         add(d, el('p', 'quiet', 'The verdict is the part of an audit that may be made public: the decision, the result for each claim, and the description that was checked.'));
         add(d, add(el('p', 'decision'), el('span', null, 'Decision: '), pill(step.decision || 'none recorded', step.tone)));
         if (step.claims.length) {
@@ -170,9 +172,21 @@
         } else {
             add(d, el('p', 'quiet', 'This verdict records no result per claim.'));
         }
-        const vd = step.verifiedDescription;
-        if (vd !== null && typeof vd === 'object' && typeof vd.summary === 'string') {
-            add(d, el('p', 'label', 'Summary of the description that was checked'), el('p', 'summary-text', vd.summary));
+        // The description that was checked: its claims are above, beside
+        // their results; the rest of it (and any claim without a result) here.
+        let vd = step.verifiedDescription;
+        if (vd !== null && typeof vd === 'object' && !Array.isArray(vd)) {
+            const shown = step.claims.map((c) => c.claim);
+            vd = Object.assign({}, vd);
+            if (vd.claims !== null && typeof vd.claims === 'object' && !Array.isArray(vd.claims)) {
+                const left = {};
+                Object.keys(vd.claims).forEach((k) => { if (shown.indexOf(k) < 0) left[k] = vd.claims[k]; });
+                if (Object.keys(left).length) vd.claims = left; else delete vd.claims;
+            }
+        }
+        if (vd !== null && (typeof vd !== 'object' || Object.keys(vd).length)) {
+            add(d, el('p', 'label', step.claims.length ? 'The rest of the description that was checked' : 'The description that was checked'),
+                renderDescription(vd));
         }
         if (Object.keys(step.extra).length) add(d, fieldList(step.extra));
         return d;
@@ -226,30 +240,30 @@
         const d = details('open-trace', 'Audit trace');
         const where = core.traceFor(rec, step.raw);
         add(d, el('p', 'quiet', 'The audit trace is the evidence and reasoning behind a verdict. It can quote the code, so it is confidential by default.' +
-            (where ? ' It is disclosed here because this code is public.' : '')));
+            (where ? ' Traces are exported for this page only where the code is public.' : '')));
         const box = el('div', 'trace');
         add(d, box);
         if (!where) {
             add(box, el('p', 'quiet', typeof step.raw.audit_trace === 'string'
                 ? 'The audit trace of this verdict was not exported with the event log.'
                 : 'No audit trace was disclosed for this verdict.'));
-        } else if (where.inline !== undefined) {
-            renderTraceContent(box, where.inline);
         } else {
-            // Fetched when first opened.
+            // Fetched when first opened; opening it again after a failure tries again.
             d.addEventListener('toggle', () => {
-                if (!d.open || box.getAttribute('data-state')) return;
+                const was = box.getAttribute('data-state');
+                if (!d.open || was === 'loading' || was === 'loaded') return;
                 box.setAttribute('data-state', 'loading');
+                clear(box);
                 add(box, el('p', 'quiet', 'Loading the audit trace…'));
-                if (!traceCache[where.path]) traceCache[where.path] = fetchFrom(where.path, 'json');
-                traceCache[where.path].then((trace) => {
+                if (!traceCache[where]) traceCache[where] = fetchFrom(where, 'json');
+                traceCache[where].then((trace) => {
                     renderTraceContent(box, trace);
                     box.setAttribute('data-state', 'loaded');
                 }, (e) => {
+                    delete traceCache[where];
                     clear(box);
-                    add(box, el('p', 'quiet', 'The audit trace could not be loaded (' + e.message + ').'));
+                    add(box, el('p', 'quiet', 'The audit trace could not be loaded (' + e.message + '). Close and open this to try again.'));
                     box.setAttribute('data-state', 'failed');
-                    delete traceCache[where.path];
                 });
             });
         }
@@ -263,13 +277,17 @@
 
         const meta = el('p', 'step-meta');
         if (step.time) add(meta, el('time', null, step.time));
-        if (step.gap !== null) add(meta, el('span', 'gap', '+' + step.gap + ' s'));
+        if (step.gap !== null) add(meta, el('span', 'gap', (step.gap < 0 ? '\u2212' : '+') + Math.abs(step.gap) + ' s'));
         add(meta, el('span', 'actor', step.actor));
         add(body, meta);
 
         const h = el('h3');
-        if (step.kind === 'verdict') add(h, el('span', null, 'Verdict '), pill(step.decision || 'none recorded', step.tone));
-        else h.textContent = step.title;
+        if (step.kind === 'verdict') {
+            add(h, el('span', null, 'Verdict '), pill(step.decision || 'none recorded', step.tone));
+            if (step.attempt !== null && step.attempt > 1) add(h, el('span', 'attempt', ' attempt ' + step.attempt));
+        } else {
+            h.textContent = step.title;
+        }
         li.setAttribute('aria-label', step.title);
         add(body, h, el('p', 'step-text', step.text));
 
@@ -306,6 +324,12 @@
         return rec.title || rec.name;
     }
 
+    // In the picker a recording under its entry's name needs only its seed.
+    function chipLabel(rec) {
+        if (rec.title) return rec.title;
+        return rec.entry !== null && rec.seed !== null ? 'seed ' + rec.seed : rec.name;
+    }
+
     function renderMode() {
         ['audited', 'unaudited'].forEach((mode) => {
             const b = $('mode-' + mode);
@@ -330,18 +354,25 @@
             if (!mine.length) return;
             const group = el('div', 'set');
             add(group, el('p', 'set-title', set.title));
-            const list = el('div', 'chips');
+            // Recordings of one dataset entry (its seeds) sit together under
+            // the entry's name; the others follow one another.
+            const rows = {};
             mine.forEach((rec) => {
+                const key = rec.entry === null ? '' : 'entry:' + rec.entry;
+                if (!rows[key]) {
+                    rows[key] = el('div', 'chips');
+                    if (rec.entry !== null) add(rows[key], el('span', 'entry-name', rec.entry));
+                    add(group, rows[key]);
+                }
                 const b = el('button', 'chip tone-' + rec.outcome.tone);
                 b.type = 'button';
                 b.setAttribute('data-recording', rec.id);
                 b.title = rec.outcome.label;
                 if (rec === state.current) b.setAttribute('aria-current', 'true');
-                add(b, el('span', 'dot'), el('span', null, recLabel(rec)));
-                b.addEventListener('click', () => show(rec, { play: true }));
-                add(list, b);
+                add(b, el('span', 'dot'), el('span', null, chipLabel(rec)));
+                b.addEventListener('click', () => show(rec, { play: true, follow: true }));
+                add(rows[key], b);
             });
-            add(group, list);
             add(picker, group);
         });
     }
@@ -401,8 +432,9 @@
         while (timeline.children.length > n) timeline.removeChild(timeline.lastChild);
         while (timeline.children.length < n) {
             const li = renderStep(rec, rec.steps[timeline.children.length]);
-            li.classList.add('enter');
             add(timeline, li);
+            if (state.follow) li.scrollIntoView({ block: 'nearest' });
+            li.classList.add('enter');
         }
         state.cursor = n;
         renderRail();
@@ -439,7 +471,7 @@
         if (next) {
             state.timer = setTimeout(() => {
                 state.timer = null;
-                show(next, { play: true, playAll: true });
+                show(next, { play: true, playAll: true, follow: state.follow });
             }, NEXT_MS);
             return;
         }
@@ -460,14 +492,17 @@
         stopTimer();
         state.playing = false;
         state.playAll = Boolean(opts.playAll);
+        state.follow = Boolean(opts.follow);
         state.current = rec;
         state.mode = rec.mode;
+        state.lastShown[rec.mode] = rec;
         $('stage').hidden = false;
         clear($('timeline'));
         renderMode();
         renderPicker();
         renderRec();
-        setCursor(opts.full ? rec.steps.length : 0);
+        setCursor(0);
+        if (state.follow) $('rec-title').scrollIntoView({ block: 'nearest' });
         try {
             history.replaceState(null, '', '#' + encodeURIComponent(rec.set) + '/' + encodeURIComponent(rec.name));
         } catch (e) { /* a sandboxed frame may refuse; the page works without it */ }
@@ -483,26 +518,27 @@
     function renderProblems() {
         const p = $('problems');
         p.hidden = state.problems.length === 0;
-        p.textContent = state.problems.length ? 'Could not load: ' + state.problems.join('; ') + '.' : '';
+        p.textContent = state.problems.length ? 'Left out, because it could not be read: ' + state.problems.join('; ') + '.' : '';
     }
 
     function wire() {
         ['audited', 'unaudited'].forEach((mode) => {
             $('mode-' + mode).addEventListener('click', () => {
                 if (state.mode === mode && state.current) return;
-                const rec = core.counterpart(state.recordings, state.current, mode);
-                if (rec) show(rec, { play: true });
+                const rec = core.counterpart(state.recordings, state.current, mode, state.lastShown[mode]);
+                if (rec) show(rec, { play: true, follow: true });
             });
         });
         $('play').addEventListener('click', () => {
+            state.follow = true;
             if (state.playing) pause(); else play();
         });
-        $('back').addEventListener('click', () => { pause(); setCursor(state.cursor - 1); });
-        $('step').addEventListener('click', () => { pause(); setCursor(state.cursor + 1); });
+        $('back').addEventListener('click', () => { state.follow = true; pause(); setCursor(state.cursor - 1); });
+        $('step').addEventListener('click', () => { state.follow = true; pause(); setCursor(state.cursor + 1); });
         $('play-all').addEventListener('click', () => {
             if (state.playAll) { pause(); return; }
             const first = inMode(state.mode)[0];
-            if (first) show(first, { play: true, playAll: true });
+            if (first) show(first, { play: true, playAll: true, follow: true });
         });
         window.addEventListener('hashchange', () => {
             const rec = fromHash();

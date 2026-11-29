@@ -23,10 +23,12 @@ playwright_version=1.49.1
 playwright_image=mcr.microsoft.com/playwright:v$playwright_version-noble@sha256:70e367e0cbf60340a5b5fd562f6247a34eb3196efab9f88a3dd56482d9fe09d2
 
 echo "== replay: logic and exported event logs"
+cd "$repo"
+tests=(replay/test/*.test.js)
 if command -v node >/dev/null; then
-    (cd "$repo" && node --test 'replay/test/*.test.js')
+    node --test "${tests[@]}"
 elif command -v docker >/dev/null; then
-    docker run --rm -v "$repo":/repo:ro -w /repo "$node_image" node --test 'replay/test/*.test.js'
+    docker run --rm -v "$repo":/repo:ro -w /repo "$node_image" node --test "${tests[@]}"
 else
     echo "skip - needs node or docker"
     exit 0

@@ -73,8 +73,13 @@ function withAddedSet() {
     ].join('\n') + '\n');
     fs.writeFileSync(path.join(set, 'traces', sub + '.1.json'),
         JSON.stringify({ auditor: 'own-loop', reasoning: 'train.py builds the model the description names.', steps: 14, evidence: [{ claim: 'method', file: 'train.py', line: 12, quote: 'model = NGPT(<b>cfg</b>)' }] }));
+    // A second seed of the same entry (the same log again will do), and an
+    // entry the page has to leave out.
+    fs.copyFileSync(path.join(set, 'events', sub + '.jsonl'), path.join(set, 'events', 'seed-2.jsonl'));
     fs.writeFileSync(path.join(set, 'index.json'), JSON.stringify([
         { name: 'ngpt-arch-seed-1', title: 'ngpt-arch, seed 1', entry: 'ngpt-arch', seed: 1, mode: 'audited', submission: sub, events: 'events/' + sub + '.jsonl', audit_traces: ['traces/' + sub + '.1.json'], harness: 'own-loop' },
+        { name: 'ngpt-arch-seed-2', entry: 'ngpt-arch', seed: 2, mode: 'audited', submission: sub, events: 'events/seed-2.jsonl', audit_traces: [] },
+        { name: 'outside', mode: 'audited', submission: sub, events: '../tracer-bullet/index.json', audit_traces: [] },
     ]));
     const top = JSON.parse(fs.readFileSync(path.join(dir, 'event-logs', 'index.json'), 'utf8'));
     top.sets.push({ folder: 'batch-1', title: 'Batch 1' });
@@ -160,7 +165,7 @@ async function main() {
         assert.deepEqual(bad, []);
     });
 
-    check('the audited/unaudited switch moves between the same job in both modes', async () => {
+    check('the audited/unaudited switch moves between the recordings of the same entry in both modes', async () => {
         const { page, bad } = await open('/demo/sub/replay/#tracer-bullet/audited-reject', { width: 1100, height: 900 });
         await ended(page);
         assert.equal(await page.locator('#rec-title').textContent(), 'audited-reject');
@@ -180,9 +185,11 @@ async function main() {
         assert.equal(await page.locator('.step[data-kind="verdict"]').count(), 0);
         await shot(page, 'desk-unaudited.png');
 
+        // Back in audited mode it is the recording that was left, not the first one.
         await page.locator('#mode-audited').click();
-        await page.locator('#rec-title', { hasText: 'audited-approve' }).waitFor();
+        await page.locator('#rec-title', { hasText: 'audited-reject' }).waitFor();
         assert.equal(await page.locator('.chip').count(), 3);
+        assert.equal(await page.locator('.chip[aria-current="true"]').textContent(), 'audited-reject');
         assert.deepEqual(bad, []);
     });
 
@@ -203,6 +210,20 @@ async function main() {
         const { page, bad } = await open('/demo/sub/replay/', { width: 360, height: 740 });
         await ended(page);
         assert.ok(await noSideways(page), 'the page scrolls sideways at 360px');
+        // Playing by itself on arrival it leaves the scroll position alone;
+        // once the visitor presses Play it keeps the newest event in view.
+        const last = () => page.evaluate(() => {
+            const r = document.querySelector('.step:last-child').getBoundingClientRect();
+            return { top: Math.round(r.top), bottom: Math.round(r.bottom), window: window.innerHeight, scrollY: Math.round(window.scrollY) };
+        });
+        const inView = (r) => r.top >= 0 && r.bottom <= r.window + 1;
+        assert.equal(await page.evaluate(() => window.scrollY), 0);
+        assert.equal(inView(await last()), false);
+        await page.locator('#play').click();
+        await page.locator('.step').nth(5).waitFor({ timeout: 30000 });
+        const followed = await last();
+        assert.ok(inView(followed), 'the newest event is out of view: ' + JSON.stringify(followed));
+        await ended(page);
         await shot(page, 'phone-approve.png');
         for (const s of await page.locator('.step summary').all()) await s.click();
         await page.locator('.trace[data-state="loaded"]').waitFor();
@@ -237,6 +258,11 @@ async function main() {
         assert.equal(await page.locator('#rec-title').textContent(), 'ngpt-arch, seed 1');
         assert.match(await page.locator('#rec-meta').textContent(), /Batch 1 · dataset entry ngpt-arch · seed 1 · audited mode/);
         assert.deepEqual(await page.locator('.set-title').allTextContents(), ['Tracer bullet', 'Batch 1']);
+        // The entry's recordings sit together under its name; the unusable index entry is named.
+        assert.deepEqual(await page.locator('.entry-name').allTextContents(), ['ngpt-arch']);
+        assert.deepEqual(await page.locator('.chip').allTextContents(),
+            ['audited-approve', 'audited-reject', 'audited-uncertain', 'ngpt-arch, seed 1', 'seed 2']);
+        assert.match(await page.locator('#problems').textContent(), /batch-1\/index\.json: entry 3 has no usable "events" path/);
         assert.deepEqual(await page.locator('.step h3').allTextContents(), ['Sealed', 'Held', 'Description auditor started',
             'Verdict approve', 'Policy auditor started', 'Verdict deny', 'Cancelled', 'Event "notified"']);
         assert.deepEqual(await page.locator('.node').evaluateAll((ns) => ns.map((n) => n.getAttribute('data-node'))),
@@ -253,6 +279,9 @@ async function main() {
         assert.match(await page.locator('.step[data-kind="unknown"]').textContent(), /who\s*researcher/);
         // A trace is text: markup in quoted code is shown, not run.
         const first = page.locator('.step[data-kind="verdict"]').first();
+        await first.locator('.open-verdict summary').click();
+        assert.match(await first.locator('.open-verdict').textContent(), /The rest of the description that was checked.*intent\s*Faster convergence\./s);
+        assert.equal(await first.locator('.open-verdict .claim-name').count(), 1);
         await first.locator('.open-trace summary').click();
         await first.locator('.trace[data-state="loaded"]').waitFor();
         assert.equal(await first.locator('.quote').textContent(), 'model = NGPT(<b>cfg</b>)');
@@ -269,9 +298,9 @@ async function main() {
         fs.rmSync(path.join(added, 'event-logs', 'tracer-bullet', 'events', '20261129T023911Z-da76b59bc683-8805.jsonl'));
         const { page, bad } = await open('/added/replay/', { width: 1100, height: 900, }, 'dark');
         await ended(page);
-        assert.match(await page.locator('#problems').textContent(), /Could not load: tracer-bullet\/events\/20261129T023911Z-da76b59bc683-8805\.jsonl/);
+        assert.match(await page.locator('#problems').textContent(), /tracer-bullet\/events\/20261129T023911Z-da76b59bc683-8805\.jsonl \(HTTP 404\)/);
         assert.equal(await page.locator('#mode-unaudited').isDisabled(), true);
-        assert.equal(await page.locator('.chip').count(), 4);
+        assert.equal(await page.locator('.chip').count(), 5);
         await shot(page, 'desk-dark.png');
         assert.equal(bad.filter((b) => !/8805\.jsonl|404/.test(b)).length, 0, bad.join('\n'));
     });

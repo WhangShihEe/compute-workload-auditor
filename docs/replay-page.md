@@ -35,7 +35,9 @@ fetch the logs.
 To export a set of recordings:
 
 1. Make a folder `event-logs/<set>/` (letters, digits, `.`, `_`, `-`), with the
-   event logs and audit traces copied in unchanged:
+   event logs and audit traces copied in unchanged. Every line of an event log
+   must be a JSON object with `ts`, `event` and the recording's `submission`;
+   an audit trace must be JSON:
 
    ```
    event-logs/<set>/
@@ -52,12 +54,13 @@ To export a set of recordings:
    | `mode` | yes | `audited` or `unaudited`. |
    | `submission` | yes | The submission id, as in the event log. |
    | `events` | yes | Path of the event log, relative to the set's folder. |
-   | `audit_traces` | yes | Paths of the exported audit traces, relative to the set's folder; `[]` if none. The file name must be the one the `verdict` event has in `audit_trace`. |
-   | `entry` | no | The dataset entry's name (`ngpt-arch`). Give it whenever there is one: the mode switch uses it to find the same entry in the other mode, across sets. |
-   | `seed` | no | The sampling seed, when a set holds several recordings of one entry. |
-   | `title` | no | What the page calls the recording; `name` if absent. |
+   | `audit_traces` | yes | Paths of the exported audit traces, relative to the set's folder; `[]` if none. A trace's file name must be the one its `verdict` event has in `audit_trace`, and no two traces of a recording may share a file name. |
+   | `entry` | no | The dataset entry's name (`ngpt-arch`). Give it whenever there is one: the picker puts an entry's recordings together under this name, and the mode switch uses it to find the same entry in the other mode, across sets. |
+   | `seed` | no | The sampling seed, when a set holds several recordings of one entry. Under its entry's name a recording is called `seed <seed>`. |
+   | `title` | no | What the page calls the recording, in place of `name` (or `seed <seed>`). |
 
-   Other fields are ignored. A recording appears in the order of the list.
+   Other fields are ignored. Recordings appear in the order of the list. All
+   paths stay inside the set's folder (no `..`, no absolute paths, no URLs).
 
 3. Add the set to `event-logs/index.json`:
 
@@ -68,10 +71,13 @@ To export a set of recordings:
    ]}
    ```
 
-   `title` and `about` are optional. Sets appear in this order.
+   `title` and `about` are optional. Sets appear in this order. Every folder
+   under `event-logs/` must be listed.
 
 4. Run `tests/replay/run.sh`. It checks every set against this contract and
-   fails on a log or an index the page could not show.
+   fails on a log or an index that breaks it. The page itself is more
+   forgiving (it shows what it can and names the rest at the bottom), so a
+   page that looks right is not the check: the test is.
 
 Export audit traces only for public code (ADR-0014). A verdict whose trace is
 not exported, or was not disclosed, replays fine: the page says so.
@@ -84,9 +90,12 @@ how to copy a submission's event log and audit trace off `Host-CPU`.
 The page is driven by the logs, so later stages need no change to it:
 
 - **A new audit stage** (`"stage": "policy"`, or any other) gets its own node
-  on the rail and its own steps, in the order the log has them. A decision is
-  coloured by its word: `approve`/`allow` as approving, `reject`/`deny` as not,
-  `uncertain` as undecided, anything else neutral.
+  on the rail and its own steps, in the order the log has them. A decision or
+  a claim's result is coloured by its word: `approve`, `allow`, `supported`
+  (and `approved`, `allowed`, `pass`, `passed`) as approving; `reject`, `deny`,
+  `contradicted` (and `rejected`, `denied`, `fail`, `failed`) as not;
+  `uncertain`, `unsupported`, `unknown` as undecided; any other word neutral.
+  The list is `TONES` in `replay-core.js`.
 - **A field it does not know**, on any event or on a claim's result (timing,
   a reason, a harness name), is shown as recorded, name and value.
 - **An event it does not know** gets a step with its name and its fields.
@@ -95,13 +104,19 @@ The page is driven by the logs, so later stages need no change to it:
   (a list of `{"claim", "file", "line", "quote"}`) are laid out, everything
   else is shown as recorded. Everything from a log or a trace is put on the
   page as text, never as HTML.
-- A set or an event log that fails to load is named at the bottom of the page;
-  the others still play.
+- A set, an index entry or an event log the page cannot use (a bad folder name
+  or path, a file that fails to load) is named at the bottom of the page; the
+  others still play.
+- A `released` whose `reason` is neither `verdict` nor `unaudited` is shown
+  with its reason and not put down to a verdict. A `cancelled` is put down to
+  a verdict only when the log's latest verdict is a non-approving one, so an
+  audit-only submission (cancelled after approval) reads correctly.
 
-The mode switch goes to the same job in the other mode: the recording with the
-same `entry` (and `seed`, if there is one), or, for recordings without an
-`entry`, the same bundle digest submitted under the same description. If there
-is none it goes to the first recording in that mode.
+The mode switch goes to the same dataset entry in the other mode: a recording
+with the same `entry`, or, for recordings without an `entry`, of the same
+bundle digest submitted under the same description. Among several it takes the
+one last shown in that mode, else the one with the same `seed`, else the first.
+If there is none it goes to the first recording in that mode.
 
 Each event also opens to the line as recorded.
 
@@ -120,6 +135,9 @@ uses is relative. If the logs live elsewhere, change `data-event-logs` on
 - It is one column at every width and follows the visitor's light or dark
   setting.
 - It makes no request outside its own folder and the logs.
+- It starts playing on arrival without moving the scroll position (so it does
+  not pull the host page around); once the visitor presses anything, it keeps
+  the newest event in view.
 - Do not give the iframe a `sandbox` attribute without `allow-scripts` and
   `allow-same-origin`: without the second, the browser treats the page's own
   log requests as cross-origin and blocks them.
@@ -135,3 +153,7 @@ The browser check serves the repo under a subpath and plays the tracer bullet,
 switches mode, opens the verdict and trace views, plays all, checks 360 px and
 320 px widths and an iframe, and adds a set with a policy stage and unknown
 fields to a copy of the logs. `REPLAY_SHOTS=<dir>` keeps its screenshots.
+
+The page is plain scripts with no build, so the logic is kept out of the DOM
+code: change what an event means or how indexes are read in `replay-core.js`
+with a test in `replay/test/core.test.js`; `replay.js` only draws.

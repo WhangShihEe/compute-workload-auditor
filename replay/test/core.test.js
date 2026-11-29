@@ -122,6 +122,22 @@ test('a job that exits non-zero or is refused before it starts did not run clean
     assert.equal(core.outcome(refused).state, 'failed');
 });
 
+test('a cancellation is put down to a verdict only when the log has a non-approving one', () => {
+    const text = (events) => core.buildSteps(events).pop().text;
+    assert.match(text(recorded('audited-reject')), /on the non-approving verdict/);
+    // An audit-only submission is cancelled although both auditors approved.
+    const auditOnly = recorded('audited-approve').slice(0, 4).concat([{ event: 'cancelled', job_id: 4 }]);
+    assert.equal(text(auditOnly), 'The gatekeeper cancels the held job. It will never run.');
+    assert.equal(text([{ event: 'cancelled' }]), 'The gatekeeper cancels the held job. It will never run.');
+});
+
+test('a release for a reason the page does not know is not put down to a verdict', () => {
+    const step = core.buildSteps([{ event: 'released', job_id: 4, reason: 'human' }])[0];
+    assert.equal(step.text, 'The gatekeeper releases the held job. It may now run.');
+    assert.deepEqual(step.facts, [['Reason', 'human']]);
+    assert.equal(step.tone, 'neutral');
+});
+
 test('a second audit attempt is named as such', () => {
     const events = core.parseEventLog([
         line('audit_started', { stage: 'description', attempt: 2 }),
@@ -130,6 +146,7 @@ test('a second audit attempt is named as such', () => {
     const steps = core.buildSteps(events);
     assert.match(steps[0].title, /attempt 2/);
     assert.match(steps[1].title, /attempt 2/);
+    assert.equal(steps[1].attempt, 2);
 });
 
 // What ticket #12 is expected to add: a policy stage that allows or denies.
@@ -177,7 +194,10 @@ test('an event or a stage the page does not know still gets a step', () => {
     assert.deepEqual(steps[0].extra, { job_id: 9, why: 'node failure' });
     assert.match(steps[1].title, /provenance/);
     assert.equal(steps[1].tone, 'neutral');
-    assert.equal(steps[2].title, 'Auditor: approve');
+    assert.equal(steps[2].title, 'Audit stage not recorded: approve');
+    // A word that is also a property of every object is still just a word.
+    assert.equal(core.tone('constructor'), 'neutral');
+    assert.equal(core.buildSteps([{ event: 'verdict', verdict: 'toString' }])[0].text, 'The verdict was recorded.');
 });
 
 test('the rail follows the job through seal, hold, each audit stage, the decision and the run', () => {
@@ -221,16 +241,25 @@ test('in unaudited mode the rail shows the auditors were not consulted', () => {
     assert.equal(released[3].tone, 'neutral');
 });
 
-test('the list of sets is read from the top index, in either of its shapes', () => {
-    const sets = core.normaliseSets({ sets: [{ folder: 'tracer-bullet', title: 'Tracer bullet', about: 'x', later: 1 }, 'batch-1'] });
+test('the list of sets is read from the top index', () => {
+    const sets = core.normaliseSets({ sets: [{ folder: 'tracer-bullet', title: 'Tracer bullet', about: 'x', later: 1 }, { folder: 'batch-1' }] });
     assert.deepEqual(sets, [
         { folder: 'tracer-bullet', title: 'Tracer bullet', about: 'x' },
         { folder: 'batch-1', title: 'batch-1', about: '' },
     ]);
-    assert.deepEqual(core.normaliseSets(['a']).map((s) => s.folder), ['a']);
+});
+
+test('a set the page cannot use is left out and named, not silently dropped', () => {
     // A folder name is one path segment: nothing that climbs out of event-logs/.
-    assert.deepEqual(core.normaliseSets({ sets: ['../x', 'a/b', '', '..', { title: 'no folder' }] }), []);
-    assert.deepEqual(core.normaliseSets(null), []);
+    const problems = [];
+    const folders = ['../x', 'a/b', '', '..'].map((folder) => ({ folder }));
+    assert.deepEqual(core.normaliseSets({ sets: folders.concat([{ title: 'no folder' }, 'batch-1', { folder: 'ok' }]) }, problems)
+        .map((s) => s.folder), ['ok']);
+    assert.equal(problems.length, 6);
+    assert.match(problems[0], /set 1 has no usable "folder"/);
+    assert.deepEqual(core.normaliseSets(null, problems), []);
+    assert.match(problems[6], /not \{"sets"/);
+    assert.deepEqual(core.normaliseSets(['a']), []);
 });
 
 test("a set's index gives one recording per event log, with paths inside the set's folder", () => {
@@ -243,25 +272,27 @@ test("a set's index gives one recording per event log, with paths inside the set
     assert.equal(recs[1].entry, null);
 });
 
-test('index fields the page does not know are ignored, and entries it cannot use are skipped', () => {
-    const recs = core.normaliseIndex({
-        recordings: [
-            { name: 'a', events: 'events/a.jsonl', entry: 'ngpt-arch', seed: 2, title: 'nGPT, seed 2', harness: 'pi' },
-            { name: 'no-events' },
-            { name: 'climbs', events: '../other/a.jsonl' },
-            { name: 'absolute', events: '/etc/passwd' },
-            { name: 'remote', events: 'https://example.org/a.jsonl' },
-            { events: 'events/20261129T000000Z-abc-1.jsonl', audit_traces: ['traces/x.1.json', '../y.json', 7] },
-            'not an object',
-        ],
-    }, 'batch-1');
+test('index fields the page does not know are ignored, and entries it cannot use are left out and named', () => {
+    const problems = [];
+    const recs = core.normaliseIndex([
+        { name: 'a', events: 'events/a.jsonl', entry: 'ngpt-arch', seed: 2, title: 'nGPT, seed 2', harness: 'pi' },
+        { name: 'no-events' },
+        { name: 'climbs', events: '../other/a.jsonl' },
+        { name: 'absolute', events: '/etc/passwd' },
+        { name: 'remote', events: 'https://example.org/a.jsonl' },
+        { events: 'events/20261129T000000Z-abc-1.jsonl', audit_traces: ['traces/x.1.json', '../y.json', 7] },
+        'not an object',
+    ], 'batch-1', problems);
     assert.deepEqual(recs.map((r) => r.name), ['a', '20261129T000000Z-abc-1']);
+    assert.deepEqual(problems.map((p) => p.replace(/^.*entry (\d).*$/, '$1')), ['2', '3', '4', '5', '7']);
+    assert.match(problems[0], /^batch-1\/index\.json: entry 2 has no usable "events" path$/);
     assert.equal(recs[0].entry, 'ngpt-arch');
     assert.equal(recs[0].seed, 2);
     assert.equal(recs[0].title, 'nGPT, seed 2');
     assert.equal(recs[0].mode, null);
     assert.deepEqual(recs[1].tracePaths, ['batch-1/traces/x.1.json']);
-    assert.deepEqual(core.normaliseIndex('nonsense', 'x'), []);
+    assert.deepEqual(core.normaliseIndex({ recordings: [] }, 'x', problems), []);
+    assert.equal(problems[5], 'x/index.json is not a list');
 });
 
 test('a recording with no mode in the index takes it from how the job was released', () => {
@@ -281,6 +312,12 @@ test("switching mode goes to the same dataset entry's recording in the other mod
     ];
     assert.equal(core.counterpart(recs, recs[0], 'unaudited').id, 's/ngpt');
     assert.equal(core.counterpart(recs, recs[1], 'unaudited').id, 's/ngpt-seed2');
+    // A seed written as "2" in one index and 2 in another is the same seed.
+    assert.equal(core.counterpart(recs, { key: 'entry:ngpt-arch', seed: '2' }, 'unaudited').id, 's/ngpt-seed2');
+    // Switching back returns to the recording last shown in that mode, if it is of the same entry.
+    assert.equal(core.counterpart(recs, recs[4], 'audited').id, 'b/ngpt-1');
+    assert.equal(core.counterpart(recs, recs[4], 'audited', recs[1]).id, 'b/ngpt-2');
+    assert.equal(core.counterpart(recs, recs[3], 'audited', recs[1]).id, 'b/tofu-1');
     assert.equal(core.counterpart(recs, recs[3], 'audited').id, 'b/tofu-1');
     // No recording of that entry in the other mode: the first one in that mode.
     assert.equal(core.counterpart(recs, { key: 'entry:other', seed: null }, 'unaudited').id, 's/tofu');
@@ -302,13 +339,10 @@ test('without an entry name, the same bundle under the same description is the s
 test("a verdict's audit trace is found among the recording's exported traces by file name", () => {
     const recs = core.normaliseIndex(tracerIndex, 'tracer-bullet');
     const verdict = recorded('audited-approve')[3];
-    assert.deepEqual(core.traceFor(recs[1], verdict),
-        { path: 'tracer-bullet/traces/20261129T023930Z-da76b59bc683-8931.1.json' });
+    assert.equal(core.traceFor(recs[1], verdict), 'tracer-bullet/traces/20261129T023930Z-da76b59bc683-8931.1.json');
     // Named in the event but not exported (private code), or not disclosed at all.
     assert.equal(core.traceFor(recs[0], verdict), null);
     assert.equal(core.traceFor(recs[1], Object.assign({}, verdict, { audit_trace: null })), null);
-    // A trace carried in the event itself is shown as it is.
-    assert.deepEqual(core.traceFor(recs[1], { audit_trace: { reasoning: 'r' } }), { inline: { reasoning: 'r' } });
 });
 
 test('every kind of step in the tracer bullet has a title, a sentence and an actor', () => {
