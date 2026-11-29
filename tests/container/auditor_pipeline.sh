@@ -65,7 +65,9 @@ docker run -d --rm --privileged --cgroupns=host --name "$name" --hostname jl-vm-
     -v /sys/fs/cgroup:/sys/fs/cgroup:rw -v /var/lib/docker -v /var/lib/containerd \
     --tmpfs /run --tmpfs /run/lock "$image" >/dev/null
 trap 'docker rm -f -v "$name" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
-in_vm() { docker exec "$name" "$@"; }
+# CWA_NFS_EXPORTS=0: the container cannot load the kernel's NFS server module,
+# so the roles run without the exports GPU compute nodes mount (as in tests/container/run.sh).
+in_vm() { docker exec -e CWA_NFS_EXPORTS=0 "$name" "$@"; }
 for _ in $(seq 30); do
     case "$(in_vm systemctl is-system-running 2>/dev/null || true)" in running | degraded) break ;; esac
     sleep 1
