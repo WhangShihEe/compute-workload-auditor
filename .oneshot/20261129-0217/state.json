@@ -87,14 +87,15 @@
     },
     "10": {
       "title": "The activation-oracles entry",
-      "status": "running",
+      "status": "done",
       "blocked_by": [
         7
       ],
       "attempts": 1,
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-10",
       "branch": "oneshot/20261129-0217-issue-10",
-      "started_utc": "2026-11-29T10:32:00Z"
+      "started_utc": "2026-11-29T10:32:00Z",
+      "merge_commit": "15e4956",
+      "finished_utc": "2026-11-29T11:10:00Z"
     },
     "11": {
       "title": "Description auditor with our own loop",
@@ -160,7 +161,7 @@
     },
     "16": {
       "title": "Smoke run: lingua",
-      "status": "running",
+      "status": "done",
       "blocked_by": [
         3,
         5,
@@ -168,30 +169,41 @@
       ],
       "attempts": 1,
       "model": "opus",
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-16",
       "branch": "oneshot/20261129-0217-issue-16",
       "started_utc": "2026-11-29T10:53:00Z",
-      "gpu": "creates its own 1x L4 VM named smoke-lingua; must destroy it"
+      "gpu": "creates its own 1x L4 VM named smoke-lingua; must destroy it",
+      "merge_commit": "68f4e5f",
+      "finished_utc": "2026-11-29T11:14:00Z"
     },
     "17": {
       "title": "Smoke run: open-unlearning",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         3,
         5,
         9
       ],
-      "attempts": 0
+      "attempts": 1,
+      "model": "opus",
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-17",
+      "branch": "oneshot/20261129-0217-issue-17",
+      "started_utc": "2026-11-29T11:18:00Z",
+      "gpu": "creates its own 1x L4 VM named smoke-unlearning; must destroy it"
     },
     "18": {
       "title": "Smoke run: activation-oracles",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         3,
         5,
         10
       ],
-      "attempts": 0
+      "attempts": 1,
+      "model": "opus",
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-18",
+      "branch": "oneshot/20261129-0217-issue-18",
+      "started_utc": "2026-11-29T11:18:00Z",
+      "gpu": "creates its own 1x L4 VM named smoke-oracle; must destroy it"
     },
     "19": {
       "title": "Replay page",
@@ -211,13 +223,14 @@
     "Auditor enclave: #11 may reconfigure it; #12 only calls vLLM. Neither pauses it at the end (told so in their briefs); THE ORCHESTRATOR pauses it when no enclave ticket (#11, #12, #13, #14) is running or about to start. Spend guard pauses it after 30 idle minutes as a backstop.",
     "#15 uses the existing 4x L4 Sandbox cluster and pauses it at the end; it writes the gpu-node role and a scoped unaudited switch (global unaudited mode on Host-CPU is forbidden while audited tickets run). #16-#18 wait for #15 to merge, then each creates its own 1x L4 VM and destroys it.",
     "Entry tickets cancel their jobs right after the released event so they never start on a smoke-run GPU node; #13 must do the same.",
-    "Next to start when slots free: #17 (licence appears accepted; creates VM smoke-unlearning), #18 after #10 merges (VM smoke-oracle); #13 after #10, #11, #12; #14 after #13.",
+    "Next: #13 Batch-1 evaluation as soon as #11 and #12 are both merged (all six entries are in). #14 after #13.",
     "Time boxes after the 10:05 restart: #8, #9 to ~11:10; #15 job running by ~11:40, report by 12:40; #11 to ~12:00."
   ],
   "deadline_note": "Original deadline 10:17. All four subagents were killed by the account's usage limit at about 03:45 with no commits; nothing ran until the user typed 'continue' at 10:05. Orchestrator's reading: the 8h budget counts working time, so the unused 6h32m runs from 10:05. The user did not state this.",
   "subagent_model": "opus (user asked at about 10:35 UTC: launch every new subagent with model 'opus' to use less of the usage limit; #9, #10, #11, #15 were already running on the session model and were left running)",
   "human_asks": [
-    "#9: confirm the unlearning-tofu starting model is upstream's TOFU-finetuned Llama-3.2-1B-Instruct checkpoint, not the base model"
+    "#9: confirm the unlearning-tofu starting model is upstream's TOFU-finetuned Llama-3.2-1B-Instruct checkpoint, not the base model",
+    "#10: the activation-oracle entry reduces the task mixture (drops the gated lmsys past-lens task and Hub-hosted datasets), not only the model; uses 1 GPU / 1.5 h instead of 2 GPUs / 2 h. Review."
   ],
   "facts": [
     "Llama-3.2-1B-Instruct access with the .env token returned HTTP 200 at ~10:40 (licence appears accepted); .env names the token HF_TOKEN, not HF_API_KEY"

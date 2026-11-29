@@ -18,3 +18,6 @@
 - 10:47 started #12 Policy auditor (Opus) in the freed slot; #10, #11, #15 still running
 - 10:47 #15 Smoke run nGPT reported done; merged as 0b576ae, full suite passes, pushed. Sandbox cluster joined as a smoke-partition node, ngpt-arch ran to completion in 22.5 min in unaudited mode (per-partition switch), log exported to event-logs/smoke-ngpt. Sandbox cluster Paused (confirmed 10:44). gpu-node role, join/remove scripts and NFS exports now exist
 - 10:53 started #16 Smoke run lingua (Opus), creating its own 1x L4 VM; #10, #11, #12 still running; #17 next
+- 11:09 #10 The activation-oracles entry reported done; merged as 15e4956, full suite passes (21 + 20 + 63 unit tests, container run), pushed. All six batch-1 entries are now authored. Not run on a GPU
+- 11:11 #16 Smoke run lingua reported done; merged as 68f4e5f, full suite passes, pushed. lingua-pretrain ran all 1,000 steps on a fresh 1x L4 in 11.4 min; VM smoke-lingua destroyed (jl list: no GPU machine running). gpu-node role needed no change
+- 11:18 started #17 Smoke run open-unlearning and #18 Smoke run activation-oracles (both Opus, each with its own 1x L4 VM); #11, #12 still running
