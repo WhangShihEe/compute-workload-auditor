@@ -211,6 +211,7 @@ class Verdicts(PiCase):
         self.assertEqual(len(pi.prompts()), 1 + pi_harness.MAX_REASKS)
         self.assertEqual(verdict["verdict"], "uncertain")
         self.assertIn("did not hold up", verdict["audit_trace"]["reasoning"])
+        self.assertEqual(verdict["auditor"]["stopped_by"], "model-error")
 
     def test_an_answer_with_no_verdict_is_sent_back(self):
         pi = FakePi({"text": "I think it is fine."}, answer())

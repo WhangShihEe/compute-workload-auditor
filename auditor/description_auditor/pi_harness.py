@@ -225,7 +225,7 @@ def run(audit, model, clock=time.monotonic, spawn=PiProcess, agent_dir=None):
                          events, steps, usage, wanted)
 
     pi.send({"type": "prompt", "message": own_loop._task(audit, tools, steps_budget) + (
-        " Pi's tools are read, grep, find and ls; end with the verdict JSON as your final answer.")})
+        "\nYour tools are read, grep, find and ls. End with the verdict JSON as your final answer.")})
     checked_tools = False
     try:
         while True:
@@ -311,6 +311,8 @@ def run(audit, model, clock=time.monotonic, spawn=PiProcess, agent_dir=None):
                     finished = submitted
                     break
                 if reasks >= MAX_REASKS or step >= steps_budget:
+                    # The model answered, but never with a verdict that holds up.
+                    stopped_by = "model-error"
                     note = f"the verdict did not hold up after {reasks} re-ask(s): " + "; ".join(problems)
                     break
                 reasks += 1
