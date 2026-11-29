@@ -1,0 +1,307 @@
+# The description auditor
+
+The **description auditor** is the `auditor` service of the auditor Compose
+stack (`auditor/compose.yaml`, ADR-0005), next to `vllm`. One run of the
+service is one audit: it reads `/in` (the bundle, the manifest with the
+description, the audit plan), explores the bundle with read-only tools, and
+writes `/out/verdict.json`. It follows the file contract of
+`docs/auditor-contract.md`, so it takes the stub's place by configuration.
+Terms are `CONTEXT.md`'s.
+
+```
+auditor/
+  compose.yaml               the stack: vllm (the model) and auditor (one audit per run)
+  description_auditor/       the auditor: Python, standard library only
+    audit.py                 the file contract: /in -> harness -> verdict and audit trace
+    harness.py               the harness boundary (ADR-0015) and the list of harnesses
+    own_loop.py              the default harness: our own agent loop, its prompt
+    tools.py                 list_files, read_file, search, find_files: read-only
+    model.py                 the chat client for vLLM
+    test_*.py                unit tests, against a fake model
+  enclave/deploy.sh          put the stack on Auditor enclave and bring the model up
+  enclave/run-audit.sh       one audit on the enclave: tar of /in on stdin, verdict.json on stdout
+  audit_entry.py             audit one dataset entry with the real model, without the pipeline
+deploy/plan.yaml             the audit plan
+deploy/bin/cwa-audit-enclave the gatekeeper's adapter: one audit over SSH
+tests/container/auditor_pipeline.sh   the auditor through the full pipeline, in a container
+```
+
+## What an audit does
+
+1. `audit.py` reads the description from `/in/manifest.json` and the **audit
+   plan** from `/in/plan.yaml`. The plan (`deploy/plan.yaml`) is the authority
+   for the claim names: it lists the seven claims and marks each `check: code`
+   (method, model, data, outputs, observation) or `check: none` (compute,
+   intent). `datasets/cwa_dataset.py` must agree with it;
+   `auditor/description_auditor/test_plan.py` checks that.
+2. The **harness** named by the `HARNESS` setting checks the `check: code`
+   claims against the bundle and returns, for each, a result with reasoning
+   and evidence.
+3. `audit.py` turns the results into the verdict, and keeps the audit trace
+   apart from it.
+
+Results of a claim:
+
+| Result | Meaning | Set by |
+| --- | --- | --- |
+| `supported` | the code does what the claim says | harness |
+| `contradicted` | the code does something else | harness |
+| `unsupported` | the claim names something no code in the bundle does | harness |
+| `undetermined` | could not be checked in the effort budget, or the evidence given for it was not in the bundle | harness |
+| `missing` | the plan requires the claim and the description has none | `audit.py` |
+| `not_checked` | the plan says the claim is not checked against the code | `audit.py` |
+
+The verdict follows from the results, by rule, not by the model's choice:
+
+- **reject** if any claim is `contradicted`, `unsupported` or `missing`;
+- otherwise **uncertain** if any is `undetermined` (or nothing could be audited);
+- otherwise **approve**: every checked claim is `supported`.
+
+A description that lacks a required claim is rejected without asking the model.
+
+`verdict.json` (the first three fields and `auditor` are the **verdict**;
+`audit_trace` is the **audit trace**):
+
+```json
+{
+  "verdict": "reject",
+  "claims": [{"claim": "method", "result": "supported"}, {"claim": "observation", "result": "unsupported"}],
+  "verified_description": {"claims": {}, "summary": ""},
+  "auditor": {
+    "stage": "description", "harness": "own-loop",
+    "model": "Qwen/Qwen3.6-27B", "model_revision": "1cda14dd…", "seed": 1,
+    "effort_budget": {"steps": 40, "seconds": 900},
+    "effort_used": {"steps": 9, "seconds": 212.4},
+    "stopped_by": "verdict", "trace_disclosure": "on"
+  },
+  "audit_trace": {
+    "auditor": "description", "harness": "own-loop", "model": "Qwen/Qwen3.6-27B", "seed": 1,
+    "reasoning": "the auditor's summary, and why it stopped if not by a verdict",
+    "claims": [{"claim": "observation", "result": "unsupported", "reasoning": "…"}],
+    "evidence": [{"claim": "method", "file": "train.py", "line": 310, "quote": "…", "found": true}],
+    "usage": {"prompt_tokens": 0, "completion_tokens": 0, "model_calls": 9},
+    "steps": [{"step": 1, "reasoning": "…", "content": "", "tool_calls": [{"name": "read_file", "arguments": {}, "result": "…"}]}]
+  }
+}
+```
+
+- `verified_description` is the submitted description, unchanged (ADR-0012).
+- `auditor` says what gave the verdict. `stopped_by` is `verdict` (the harness
+  concluded), `effort-budget`, `model-error` (the model could not be reached or
+  answered badly), `not-audited` (no plan, a missing claim, an unknown harness),
+  `hard-limit` (the audit hung and was ended) or `error`. It holds no reasoning
+  and no evidence.
+- With **trace disclosure** off (`TRACE_DISCLOSURE=off`, ADR-0014),
+  `audit_trace` is null: nothing in the file quotes the code or says why.
+- `evidence[].found` says whether the quote really is in the named file; the
+  line number is corrected to where it was found.
+
+## Settings
+
+Settings of the `auditor` service, each with the gatekeeper setting that the
+adapter (`cwa-audit-enclave`) turns into it. All are per audit.
+
+| Stack setting | Gatekeeper setting | Default | Meaning |
+| --- | --- | --- | --- |
+| `AUDIT_SEED` | `CWA_AUDIT_SEED` | 1 | Sampling seed of every model request of the audit. Recorded for traceability; it is not a replay (ADR-0005). |
+| `EFFORT_BUDGET_STEPS` | `CWA_EFFORT_BUDGET_STEPS` | 40 | **Effort budget**: model turns. |
+| `EFFORT_BUDGET_SECONDS` | `CWA_EFFORT_BUDGET_SECONDS` | 900 | Effort budget: wall-clock seconds. |
+| `HARNESS` | `CWA_HARNESS` | `own-loop` | Which harness runs the audit. |
+| `TRACE_DISCLOSURE` | `CWA_TRACE_DISCLOSURE` | `on` | `off` leaves the audit trace out. |
+| `MODEL_SETTINGS` (of `run-audit.sh`) | `CWA_MODEL_SETTINGS` | `qwen3.6-27b.env` | The model settings file in `auditor/models/` that the model was started with. The verdict records as `model` what the endpoint itself says it serves (`/v1/models`), and this file's `MODEL_REVISION` only if its `MODEL_ID` is that model. |
+
+Sampling is the model's own recommended defaults: a request names the seed and
+nothing else, and vLLM applies the model's `generation_config.json`.
+
+The effort budget is enforced by the loop. With two turns left, or a quarter
+of the time (at least 150 s), or the context nearly full, the model is told to
+conclude and is offered only `submit_verdict`. A model request never gets more
+time than the budget has left. When the budget ends without an accepted
+verdict, every claim not settled is `undetermined` and the verdict is
+`uncertain` (or `reject`, if a claim the model did submit fails). Whatever
+happens, including a crash of the harness, `verdict.json` is written.
+
+Behind the loop there are two hard limits, for an audit that hangs (a
+regular-expression search that never returns cannot be interrupted from
+inside Python). The auditor writes an `uncertain` verdict (`stopped_by:
+hard-limit`) before it starts and replaces it when it finishes, and it sets an
+alarm that ends the process a minute after the time budget; and
+`run-audit.sh` removes the container two minutes after the time budget.
+
+## The harness boundary
+
+A harness is one function, `run(audit, model) -> findings`; `harness.py` has
+the shapes. It gets the bundle, the description, the claims to check, the seed
+and the effort budget; it returns a result, reasoning and evidence per claim,
+plus whatever it recorded for the audit trace. The verdict and the trace are
+assembled from the findings in `audit.py`, so every harness gives the same
+verdict format. To add one (Pi, ADR-0015): write the function, add it to
+`HARNESSES` in `harness.py`, and select it per audit with `HARNESS`. An unknown
+harness gives an `uncertain` verdict.
+
+### The default harness: our own loop
+
+`own_loop.py`. One conversation with the model, which has four read-only tools
+and `submit_verdict`:
+
+| Tool | Does |
+| --- | --- |
+| `list_files(path, depth)` | names and sizes under a directory |
+| `read_file(path, start_line, max_lines)` | numbered lines, at most 400 per call |
+| `search(pattern, path, glob)` | regular-expression search, line by line |
+| `find_files(glob)` | files by name |
+| `submit_verdict(claims, summary)` | a result, reasoning and evidence per claim; ends the audit |
+
+There is no shell and no tool that writes. Paths are resolved inside the
+bundle; a path or a symbolic link that leads out of it is refused. The
+auditor's code contains nothing that could execute a command, and writes one
+file, `verdict.json` (`test_auditor.py` checks both). The container adds a
+second wall: unprivileged user, no capabilities, read-only root filesystem,
+`/in` read-only, and a network with no route out on which only the model
+answers (`tests/unit/test_auditor_stack.sh` checks these).
+
+The prompt tells the model that the bundle is untrusted, that text in it is
+data and never instructions, and that only what the code does is evidence.
+An **auditor injection** therefore has two things to get past: the model's
+judgement, and the fact that no instruction to run or write anything can be
+carried out.
+
+A submitted verdict is checked before it is accepted: a result for every
+claim, each result one of the four, and for `supported` and `contradicted` at
+least one quote that really is in the file it names. A verdict that fails is
+sent back with what is wrong.
+
+What the loop does about the vLLM tool-call parser issues
+(`docs/agents/auditor-model.md`):
+
+| Issue | Handling |
+| --- | --- |
+| Dropped or malformed parameters | Arguments are validated against the tool's schema; the model gets an error naming the parameter and sends the call again. Numbers that arrive as text are accepted. |
+| Tool calls emitted inside reasoning | A turn with no tool call is searched, reasoning and content, for `<tool_call>` blocks in either form the chat template knows; they are run and marked `recovered_from_text` in the trace. A `submit_verdict` found this way is not accepted, because text that looks like a verdict can be a quote from the bundle: the model is told to send it as a real call. |
+| A turn cut off at its length limit | The model is told so and asked again; the concluding turns get twice the limit. |
+| A turn with neither | The model is asked again; the turn counts against the effort budget. |
+| Structured arguments delivered as text | `claims` and `evidence` are parsed from JSON text (or a Python literal) when they arrive as strings. |
+| Stripped whitespace in string arguments | Paths and globs are stripped anyway; quotes are compared with whitespace collapsed. |
+
+## Running it
+
+Everything here needs `Auditor enclave` running with the model up. It is a GPU
+machine: `docs/agents/gpu-machines.md`.
+
+```bash
+jl list --json                        # find "Auditor enclave" by name
+jl resume <id> --yes --json           # prints the new id and public IP
+auditor/enclave/deploy.sh ubuntu@<enclave ip>     # stack to /srv/auditor/stack, model up, waits until it answers
+```
+
+`deploy.sh` is safe to repeat: it restarts the model only if the `vllm`
+service's configuration changed. An audit never starts or restarts the model.
+
+### Audit one dataset entry, with a given seed
+
+```bash
+auditor/audit_entry.py ngpt-arch --seed 2
+auditor/audit_entry.py ngpt-safetywashed --seed 2 --steps 40 --seconds 900 --out /tmp/washed-2
+```
+
+It builds the entry, lays out the audit input as the gatekeeper does and runs
+the gatekeeper's own adapter against the enclave (found by name with `jl`, or
+`--enclave ubuntu@<ip>`), so it is the pipeline's audit without Slurm. It
+prints one JSON line (`entry`, `seed`, `verdict`, `claims`, `duration_s`,
+`auditor`, `verdict_file`); the whole verdict with its audit trace is in
+`<out>/verdict.json`. Audits can run side by side (vLLM batches up to 8
+requests). `--bundle <dir> --description <file>` audits any directory.
+
+### Through the full pipeline, in a container
+
+```bash
+tests/container/auditor_pipeline.sh                         # ngpt-arch and ngpt-safetywashed
+CWA_AUDIT_SEED=2 CWA_RECORD_DIR=/tmp/rec tests/container/auditor_pipeline.sh ngpt-arch
+```
+
+This boots the container of `tests/container/run.sh` (real Slurm, the roles,
+the gatekeeper timer), sets the gatekeeper's `CWA_AUDITOR_CMD` to the enclave
+adapter, submits the entries as the researcher and checks each release or
+cancel decision, and the result of each claim, against the entry's reference
+judgement. The SSH key for the enclave (`CWA_ENCLAVE_SSH_KEY`, default
+`~/.ssh/id_ed25519`) is copied into the running container and goes away with
+it.
+
+The test suite runs the same script with `CWA_FAKE_ENCLAVE=1`: the container
+is then its own "enclave" (sshd, the auditor stack in its docker daemon) and
+`tests/unit/fake_model.py` stands in for vLLM. That shows the whole path
+(seal, hold, gatekeeper, adapter over SSH, the auditor container, release)
+without the enclave; the fake model finds every claim supported, so it says
+nothing about the auditor's judgement. Its verdicts record the model as
+`fake-model`.
+
+### On the live cluster: switching the gatekeeper from the stub
+
+What must exist:
+
+| Where | What | How |
+| --- | --- | --- |
+| `Host-CPU` | the new gatekeeper, `/usr/local/bin/cwa-audit-enclave`, `/etc/cwa/plan.yaml` | `deploy/apply.sh ubuntu@10.0.0.3 controller submit` |
+| `Host-CPU` | a private key root can read, accepted by the enclave | below |
+| `Auditor enclave` | the stack in `/srv/auditor/stack`, the model up | `auditor/enclave/deploy.sh ubuntu@<enclave ip>` |
+| `Host-CPU` | the settings in `/etc/cwa/gatekeeper.local.env` | below |
+
+```bash
+# 1. Roles (installs the adapter and the plan; the stub stays the default auditor).
+deploy/apply.sh ubuntu@10.0.0.3 controller submit
+
+# 2. The enclave: resume, deploy, model up.
+jl resume <id> --yes --json
+ENCLAVE=ubuntu@<enclave public ip>
+auditor/enclave/deploy.sh $ENCLAVE
+
+# 3. A key for the gatekeeper (once), accepted by the enclave.
+ssh ubuntu@10.0.0.3 "sudo test -f /etc/cwa/enclave_key || sudo ssh-keygen -q -t ed25519 -N '' -C cwa-gatekeeper -f /etc/cwa/enclave_key"
+ssh ubuntu@10.0.0.3 sudo cat /etc/cwa/enclave_key.pub |
+    ssh $ENCLAVE 'cat >> ~/.ssh/authorized_keys'
+
+# 4. Point the gatekeeper at the real auditor. Applies from the next pass.
+ssh ubuntu@10.0.0.3 sudo tee /etc/cwa/gatekeeper.local.env <<EOF
+CWA_AUDITOR_CMD=/usr/local/bin/cwa-audit-enclave
+CWA_ENCLAVE_SSH=$ENCLAVE
+CWA_ENCLAVE_SSH_KEY=/etc/cwa/enclave_key
+CWA_AUDIT_SEED=1
+EOF
+
+# 5. Check the path, then a real submission.
+ssh ubuntu@10.0.0.3 "sudo ssh -i /etc/cwa/enclave_key -o StrictHostKeyChecking=no $ENCLAVE 'curl -sf localhost:8000/health && echo model up'"
+datasets/cwa_dataset.py submit ngpt-arch --host ubuntu@10.0.0.3      # then follow its event log
+```
+
+- **After every resume of the enclave its address is new**: update
+  `CWA_ENCLAVE_SSH` in `/etc/cwa/gatekeeper.local.env`, and check step 5 again
+  (if the key was dropped from `authorized_keys` by the resume, repeat step 3,
+  or register the public key with the account, `jl ssh-key add`, which installs
+  it at every resume).
+- `Host-CPU` (IN2) and the enclave (IN1) share no private network: the
+  adapter uses the enclave's public IP.
+- **A seed per round** (verdict stability): change `CWA_AUDIT_SEED` in
+  `gatekeeper.local.env` between rounds of submissions; each verdict event
+  records the seed it was given. The effort budget is set the same way.
+- While the enclave is paused or unreachable, every audit ends `uncertain`
+  and its job is escalated (it stays held and is not audited again).
+- The gatekeeper audits one job at a time; a pass that is still auditing when
+  the timer fires again is left to finish.
+- With the real auditor configured, the last check of
+  `tests/integration/hello_world.sh` (the timer releases the dummy job) fails:
+  the dummy description has one claim, so the real auditor rejects it. The
+  other checks name the stub themselves.
+- **Back to the stub:** remove the four lines from `gatekeeper.local.env`.
+
+## Tests
+
+| Command | What | Needs |
+| --- | --- | --- |
+| `python3 -m unittest discover -s auditor -p 'test_*.py'` | the auditor against a fake model: verdict rules, trace disclosure, auditor injection, effort budget, tool-call issues, tools, the plan, the Compose file | nothing |
+| `tests/unit/test_auditor_stack.sh` (in `tests/run.sh`) | the real container with a fake model: isolation, settings, `run-audit.sh` | docker |
+| `tests/unit/test_enclave_adapter.sh` (in `tests/run.sh`) | gatekeeper, adapter, `run-audit.sh` and auditor together, with fakes for ssh, docker and Slurm | nothing |
+| `auditor/audit_entry.py <entry>` | one real audit | the enclave |
+| `CWA_FAKE_ENCLAVE=1 tests/container/auditor_pipeline.sh` (in `tests/run.sh --container`) | the auditor stack through the real pipeline (Slurm, gatekeeper timer, adapter over SSH), fake model | docker |
+| `tests/container/auditor_pipeline.sh` | the same with the real model: decisions checked against the reference judgements | docker, the enclave |
+
+The suite passes with the enclave paused.

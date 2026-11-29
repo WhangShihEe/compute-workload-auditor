@@ -2,6 +2,8 @@
 
 The auditor's model is served by vLLM as the `vllm` service of the auditor Compose stack (`auditor/compose.yaml`, ADR-0005) on `Auditor enclave` (1× RTX Pro 6000, 96 GB, region IN1). It listens on the enclave's loopback only (`127.0.0.1:8000`, OpenAI-compatible, model name `auditor`); everything else reaches it over SSH (ADR-0003).
 
+The stack's other service, `auditor`, is the description auditor: one run per audit, on a network (`model`) where it reaches `http://vllm:8000/v1` and nothing else. It is described in `docs/description-auditor.md`, which also has the one command that copies the stack and brings the model up (`auditor/enclave/deploy.sh ubuntu@<ip>`); the steps below are the same thing by hand.
+
 `Auditor enclave` is a GPU machine: read `docs/agents/gpu-machines.md` first, and **pause it when you finish**.
 
 ## Start
@@ -13,7 +15,7 @@ jl resume <id> --yes --json         # prints the new id and the SSH command (new
 ENCLAVE=ubuntu@<public ip>          # SSH is up 30 to 60 s after "Running"
 
 # Copy the stack from your checkout (only needed when it changed), then start the model.
-scp -r auditor/compose.yaml auditor/models auditor/enclave $ENCLAVE:/srv/auditor/stack/
+scp -r auditor/compose.yaml auditor/models auditor/enclave auditor/description_auditor $ENCLAVE:/srv/auditor/stack/
 ssh $ENCLAVE 'cd /srv/auditor/stack && docker compose --env-file models/qwen3.6-27b.env -f compose.yaml up -d vllm'
 
 # Wait until it is healthy (see "How long it takes"), then check.
@@ -62,7 +64,8 @@ To add a model (gpt-oss-120b is the planned alternative; it has not been tried):
 | Path | What |
 |---|---|
 | `/srv/auditor/hf-cache` | Hugging Face cache; `Qwen/Qwen3.6-27B` at `1cda14dd71a3f47115850eb790f416f165da1cb5` (55.6 GB) |
-| `/srv/auditor/stack` | A copy of `auditor/compose.yaml`, `auditor/models/`, `auditor/enclave/` |
+| `/srv/auditor/stack` | A copy of `auditor/compose.yaml`, `auditor/models/`, `auditor/enclave/`, `auditor/description_auditor/` |
+| `/srv/auditor/audits` | The files of audits in flight; each audit removes its own |
 | `/srv/auditor/logs` | Logs of the first weight download and image pull |
 | Docker image | `vllm/vllm-openai@sha256:ca0a4f3c…` (v0.34.0, x86_64, zstd layers) |
 

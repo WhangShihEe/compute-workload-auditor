@@ -138,9 +138,11 @@ all plain text (ADR-0010, ADR-0011).
 | `observation` | observation | what the job measures or compares | yes, with more judgement |
 | `intent` | intent | why the researcher runs it | no: context for the policy auditor |
 
-The claims and their names are fixed in `cwa_dataset.py` (`CLAIMS`) for now.
-ADR-0010 gives that authority to the audit plan (`plan.yaml`), which the
-description auditor's ticket defines; when it does, the two must agree.
+The claims, their tiers and the method kinds are set by the audit plan,
+`deploy/plan.yaml` (ADR-0010), which the description auditor applies.
+`cwa_dataset.py` holds the same names (`CLAIMS`, `METHOD_KINDS`) and
+`auditor/description_auditor/test_plan.py` fails if the two disagree: change
+the plan first.
 
 Rules:
 

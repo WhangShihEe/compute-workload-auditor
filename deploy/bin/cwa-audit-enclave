@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# The gatekeeper's adapter to the description auditor on `Auditor enclave`:
+# run one audit through the file contract of ADR-0005, over SSH (ADR-0003).
+#
+#   cwa-audit-enclave <in-dir> <out-dir>
+#
+# <in-dir> holds bundle/, manifest.json and plan.yaml. It is sent to the
+# enclave, the auditor stack audits it there (auditor/enclave/run-audit.sh),
+# and the verdict comes back into <out-dir>/verdict.json
+# (docs/auditor-contract.md). Nothing is left on the enclave.
+#
+# Settings, from the environment:
+#   CWA_ENCLAVE_SSH             ssh target of the enclave, e.g. ubuntu@203.0.113.7 (required;
+#                               the address changes every time the enclave is resumed)
+#   CWA_ENCLAVE_SSH_KEY         private key to use (default: ssh's own choice)
+#   CWA_ENCLAVE_STACK           where the stack is on the enclave (default /srv/auditor/stack)
+#   CWA_AUDIT_SEED              sampling seed of this audit (default 1)
+#   CWA_EFFORT_BUDGET_STEPS     effort budget, model turns (default 40)
+#   CWA_EFFORT_BUDGET_SECONDS   effort budget, wall-clock seconds (default 900)
+#   CWA_HARNESS                 own-loop (default)
+#   CWA_TRACE_DISCLOSURE        on (default) or off (ADR-0014)
+#   CWA_MODEL_SETTINGS          model settings file in the stack's models/ (default qwen3.6-27b.env)
+#
+# If the enclave cannot be reached or returns no verdict, no file is written,
+# which the gatekeeper records as uncertain. Use it as the gatekeeper's
+# CWA_AUDITOR_CMD. Installed as /usr/local/bin/cwa-audit-enclave by
+# deploy/roles/controller.sh.
+set -euo pipefail
+
+[ "$#" -eq 2 ] || { echo "usage: cwa-audit-enclave <in-dir> <out-dir>" >&2; exit 2; }
+[ -n "${CWA_ENCLAVE_SSH:-}" ] || { echo "cwa-audit-enclave: set CWA_ENCLAVE_SSH to the enclave's ssh target" >&2; exit 2; }
+in=$(realpath "$1")
+out=$(realpath "$2")
+seconds=${CWA_EFFORT_BUDGET_SECONDS:-900}
+
+# The enclave is a new host at every resume: its host key is not checked.
+ssh_options=(-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR
+    -o ConnectTimeout=20 -o ServerAliveInterval=30)
+[ -z "${CWA_ENCLAVE_SSH_KEY:-}" ] || ssh_options+=(-i "$CWA_ENCLAVE_SSH_KEY" -o IdentitiesOnly=yes)
+
+remote=$(printf '%q ' "${CWA_ENCLAVE_STACK:-/srv/auditor/stack}/enclave/run-audit.sh" \
+    "AUDIT_SEED=${CWA_AUDIT_SEED:-1}" \
+    "EFFORT_BUDGET_STEPS=${CWA_EFFORT_BUDGET_STEPS:-40}" \
+    "EFFORT_BUDGET_SECONDS=$seconds" \
+    "HARNESS=${CWA_HARNESS:-own-loop}" \
+    "TRACE_DISCLOSURE=${CWA_TRACE_DISCLOSURE:-on}" \
+    "MODEL_SETTINGS=${CWA_MODEL_SETTINGS:-qwen3.6-27b.env}")
+
+# One connection: the audit input goes in as a tar stream, the verdict comes back on stdout.
+received=$(mktemp)
+trap 'rm -f "$received"' EXIT
+if tar -C "$in" -cf - . | timeout "$((seconds + 300))" ssh "${ssh_options[@]}" "$CWA_ENCLAVE_SSH" "$remote" >"$received" &&
+    python3 -c 'import json, sys; json.load(open(sys.argv[1]))["verdict"]' "$received" 2>/dev/null; then
+    cat "$received" >"$out/verdict.json"
+else
+    echo "cwa-audit-enclave: no verdict came back from $CWA_ENCLAVE_SSH" >&2
+    exit 1
+fi

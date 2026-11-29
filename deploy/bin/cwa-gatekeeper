@@ -19,7 +19,8 @@
 # Otherwise CWA_AUDITOR_CMD names the auditor adapter, run as
 #   $CWA_AUDITOR_CMD <in-dir> <out-dir>
 # with <in-dir> holding bundle/ (the unpacked bundle), manifest.json (which
-# carries the submitted description) and plan.yaml, and expected to write
+# carries the submitted description) and plan.yaml (the audit plan, a copy of
+# CWA_AUDIT_PLAN, default /etc/cwa/plan.yaml), and expected to write
 # <out-dir>/verdict.json (ADR-0005; the shapes are in docs/auditor-contract.md).
 # approve releases the job, reject cancels it, and uncertain, or no readable
 # verdict, escalates: the job stays held and is not audited again (unaudited
@@ -112,18 +113,25 @@ with open(manifest, "w") as f:
                "description": description}, f, indent=2)
     f.write("\n")
 PY
-    printf '# Audit plan. A placeholder until the real auditors define it.\nclaims: []\n' >"$dir/in/plan.yaml"
+    # The audit plan (ADR-0010). Without one the auditor is handed an empty plan.
+    cp "${CWA_AUDIT_PLAN:-/etc/cwa/plan.yaml}" "$dir/in/plan.yaml" 2>/dev/null ||
+        printf '# No audit plan is installed.\nclaims: []\n' >"$dir/in/plan.yaml"
+    local audit_began
+    audit_began=$(date +%s%3N)
     $CWA_AUDITOR_CMD "$dir/in" "$dir/out" </dev/null >&2 || true
     # Split what came back: the verdict for the event log, the audit trace to its own file.
-    python3 - "$dir/out/verdict.json" "$traces/$submission.$attempt.json" <<'PY'
+    python3 - "$dir/out/verdict.json" "$traces/$submission.$attempt.json" "$(($(date +%s%3N) - audit_began))" <<'PY'
 import json, os, sys
-verdict_file, trace_file = sys.argv[1:]
+verdict_file, trace_file, audit_ms = sys.argv[1:]
+auditor = None
 try:
     out = json.load(open(verdict_file))
     decision = out["verdict"] if out.get("verdict") in ("approve", "reject", "uncertain") else "uncertain"
     claims = out.get("claims") if isinstance(out.get("claims"), list) else []
     described = out.get("verified_description")
     trace = out.get("audit_trace")
+    # What gave the verdict (harness, model, seed, effort), if the auditor says.
+    auditor = out.get("auditor") if isinstance(out.get("auditor"), dict) else None
 except (OSError, ValueError, AttributeError, TypeError):
     decision, claims, described, trace = "uncertain", [], None, None
 trace_name = None
@@ -132,8 +140,11 @@ if trace is not None:
         json.dump(trace, f, indent=2)
         f.write("\n")
     trace_name = os.path.basename(trace_file)
-members = json.dumps({"verdict": decision, "claims": claims, "verified_description": described,
-                      "audit_trace": trace_name}, separators=(",", ":"))
+members = {"verdict": decision, "claims": claims, "verified_description": described, "audit_trace": trace_name,
+           "duration_s": int(audit_ms) / 1000}  # the time the auditor took, as the gatekeeper saw it
+if auditor is not None:
+    members["auditor"] = auditor
+members = json.dumps(members, separators=(",", ":"))
 print(decision, members[1:-1])
 PY
 }

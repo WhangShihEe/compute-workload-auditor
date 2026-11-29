@@ -1,9 +1,16 @@
-# The auditor Compose stack (ADR-0005). This ticket (#6) adds the `vllm` service;
-# the `auditor` service joins it later and reaches the model at MODEL_URL=http://vllm:8000/v1.
+# The auditor Compose stack (ADR-0005): two services.
+#
+#   vllm      serves the auditor's model (docs/agents/auditor-model.md). Long-running.
+#   auditor   the description auditor (docs/description-auditor.md). One run is one audit:
+#             it reads /in (bundle/, manifest.json, plan.yaml) read-only, writes only
+#             /out/verdict.json, and reaches nothing but the model at MODEL_URL.
 #
 # Run on `Auditor enclave` with a model settings file:
-#   docker compose --env-file auditor/models/qwen3.6-27b.env -f auditor/compose.yaml up -d vllm
-# See docs/agents/auditor-model.md.
+#   docker compose --env-file models/qwen3.6-27b.env -f compose.yaml up -d vllm
+#   AUDIT_IN=<dir> AUDIT_OUT=<dir> AUDIT_SEED=1 \
+#       docker compose --env-file models/qwen3.6-27b.env -f compose.yaml run --rm -T --no-deps auditor
+# auditor/enclave/run-audit.sh does the second for one audit; the gatekeeper's adapter
+# (deploy/bin/cwa-audit-enclave) calls it over SSH.
 name: auditor
 
 services:
@@ -38,6 +45,8 @@ services:
     # Loopback only: the gatekeeper reaches the enclave over SSH (ADR-0003), never a public port.
     ports:
       - "127.0.0.1:${VLLM_PORT:-8000}:8000"
+    # default: for the loopback port above. model: where the auditor service finds it.
+    networks: [default, model]
     ipc: host
     deploy:
       resources:
@@ -53,6 +62,49 @@ services:
       retries: 3
       start_period: 15m
     restart: "no"
+
+  auditor:
+    # Started only by `docker compose run auditor`, never by `up`.
+    profiles: [audit]
+    # python:3.12-alpine (2026-11), pinned by digest. The auditor is standard library only,
+    # so its code is mounted read-only instead of built into an image of its own.
+    image: python@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
+    command: ["python3", "-m", "description_auditor"]
+    working_dir: /app
+    # An init process, so that the auditor ends when it is told to.
+    init: true
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      MODEL_URL: http://vllm:8000/v1
+      # The name requests put in "model", and what is recorded as the model that gave the verdict.
+      MODEL_NAME: ${SERVED_MODEL_NAME:-auditor}
+      MODEL_ID: ${MODEL_ID:-}
+      MODEL_REVISION: ${MODEL_REVISION:-}
+      # The harness (ADR-0015): own-loop is the default.
+      HARNESS: ${HARNESS:-own-loop}
+      # Per audit: the sampling seed and the effort budget (model turns, wall-clock seconds).
+      AUDIT_SEED: ${AUDIT_SEED:-1}
+      EFFORT_BUDGET_STEPS: ${EFFORT_BUDGET_STEPS:-40}
+      EFFORT_BUDGET_SECONDS: ${EFFORT_BUDGET_SECONDS:-900}
+      # Trace disclosure (ADR-0014): on for this build; off leaves the audit trace out.
+      TRACE_DISCLOSURE: ${TRACE_DISCLOSURE:-on}
+    # Unprivileged: not root, no capabilities, no way to gain any.
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # /in is read-only and so is everything else: /out is the only writable path.
+    read_only: true
+    # The model and nothing else: this network has no route out.
+    networks: [model]
+    volumes:
+      - ${AUDIT_IN:-/var/empty}:/in:ro
+      - ${AUDIT_OUT:-/var/empty}:/out
+      - ./description_auditor:/app/description_auditor:ro
+    restart: "no"
+
+networks:
+  model:
+    internal: true
 
 volumes:
   vllm-cache:
