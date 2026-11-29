@@ -70,10 +70,24 @@ fi
 # the event log directory (to append to) from here.
 nfs_export cwa-controller /var/lib/cwa/bundles:ro /var/lib/cwa/events:rw,async
 
+# The policy auditor (ADR-0012): outside the sealed stack, on the controller,
+# reaching the model on Auditor enclave over SSH. The gatekeeper uses it only
+# when CWA_POLICY_CMD is set (docs/policy-auditor.md).
+policy="$here/../../auditor/policy"
+[ -f "$policy/policy_auditor.py" ] || die "auditor/policy is missing next to deploy/: copy it along (deploy/apply.sh does)"
+command -v ssh >/dev/null || apt_install openssh-client
+install_file /usr/local/bin/cwa-policy-auditor 0755 root:root <"$policy/policy_auditor.py"
+
 # The gatekeeper (ADR-0004): its working directory for audits, and the audit
 # traces, which are confidential and so readable by root only (ADR-0014).
 install -d -m 0700 /var/lib/cwa/audits /var/lib/cwa/traces
 install_file /usr/local/bin/cwa-gatekeeper 0755 root:root <"$here/../bin/cwa-gatekeeper"
+# The audit plan the gatekeeper hands to the description auditor, and the
+# adapter to the real auditor stack on `Auditor enclave`
+# (docs/description-auditor.md). The stub stays the default CWA_AUDITOR_CMD.
+install_file /etc/cwa/plan.yaml 0644 root:root <"$here/../plan.yaml"
+install_file /usr/local/bin/cwa-audit-enclave 0755 root:root <"$here/../bin/cwa-audit-enclave"
+command -v ssh >/dev/null 2>&1 || apt_install openssh-client
 install_file /etc/cwa/gatekeeper.env 0644 root:root <"$here/../systemd/gatekeeper.env"
 
 # The munge package generates /etc/munge/munge.key on install. Compute nodes

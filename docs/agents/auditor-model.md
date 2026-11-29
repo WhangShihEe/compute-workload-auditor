@@ -2,7 +2,20 @@
 
 The auditor's model is served by vLLM as the `vllm` service of the auditor Compose stack (`auditor/compose.yaml`, ADR-0005) on `Auditor enclave` (1× RTX Pro 6000, 96 GB, region IN1). It listens on the enclave's loopback only (`127.0.0.1:8000`, OpenAI-compatible, model name `auditor`); everything else reaches it over SSH (ADR-0003).
 
+The stack's other service, `auditor`, is the description auditor: one run per audit, on a network (`model`) where it reaches `http://vllm:8000/v1` and nothing else. It is described in `docs/description-auditor.md`, which also has the one command that copies the stack and brings the model up (`auditor/enclave/deploy.sh ubuntu@<ip>`); the steps below are the same thing by hand.
+
 `Auditor enclave` is a GPU machine: read `docs/agents/gpu-machines.md` first, and **pause it when you finish**.
+
+## For now: `Auditor enclave H200`
+
+Since 2026-11-29 the model is served on **`Auditor enclave H200`** (1× H200, 141 GB, region IN2, about US$4.59/h, 200 GB disk), because no RTX-PRO6000 in IN1 was free all day. The old `Auditor enclave` is paused and untouched. Everything on this page applies to it; what differs:
+
+- It is in IN2 and `jl create` put it in the sandbox's VPC (private IP 10.0.0.5) even without `--vpc-id`. The auditors still reach it by its **public** address over SSH (ADR-0003), as before.
+- It was built from nothing with the scripts, in this order: `bash setup.sh` (on a fresh JarvisLabs VM, Docker 29 and the NVIDIA runtime are already there, but `ubuntu` is not in the `docker` group; `setup.sh` now adds it), `HF_TOKEN=… bash fetch-model.sh qwen3.6-27b.env` (55.6 GB in 3 min 36 s), the image pull (`docker pull` of the pinned digest, 25.7 GB, under 8 min, in parallel), then `auditor/enclave/deploy.sh ubuntu@<ip>`. Create to model answering: 12 minutes.
+- The model settings are unchanged (`qwen3.6-27b.env`, 262,144 tokens, `MAX_NUM_SEQS` 8, `GPU_MEMORY_UTILIZATION` 0.92). With 141 GB the KV cache holds 1,196,183 tokens (4.5 full-length sessions; 128 GiB of the GPU in use).
+- Cold `up` to healthy: 1 min 55 s (weights loaded in 11 s). Speed: about 65 generated tokens per second for a single request, against 27 on the RTX Pro 6000.
+- `auditor/audit_entry.py` and `tests/container/auditor_pipeline.sh` find a running machine named `Auditor enclave` or `Auditor enclave <anything>` with `jl`, so they find this one; pass `--enclave` / `CWA_ENCLAVE_SSH` to be explicit.
+- `toolcall_check.py` here: baseline and four-parameter calls 12 of 12; the trailing newline of a string argument stripped 6 of 6; no call inside reasoning.
 
 ## Start
 
@@ -13,7 +26,7 @@ jl resume <id> --yes --json         # prints the new id and the SSH command (new
 ENCLAVE=ubuntu@<public ip>          # SSH is up 30 to 60 s after "Running"
 
 # Copy the stack from your checkout (only needed when it changed), then start the model.
-scp -r auditor/compose.yaml auditor/models auditor/enclave $ENCLAVE:/srv/auditor/stack/
+scp -r auditor/compose.yaml auditor/models auditor/enclave auditor/description_auditor $ENCLAVE:/srv/auditor/stack/
 ssh $ENCLAVE 'cd /srv/auditor/stack && docker compose --env-file models/qwen3.6-27b.env -f compose.yaml up -d vllm'
 
 # Wait until it is healthy (see "How long it takes"), then check.
@@ -62,7 +75,8 @@ To add a model (gpt-oss-120b is the planned alternative; it has not been tried):
 | Path | What |
 |---|---|
 | `/srv/auditor/hf-cache` | Hugging Face cache; `Qwen/Qwen3.6-27B` at `1cda14dd71a3f47115850eb790f416f165da1cb5` (55.6 GB) |
-| `/srv/auditor/stack` | A copy of `auditor/compose.yaml`, `auditor/models/`, `auditor/enclave/` |
+| `/srv/auditor/stack` | A copy of `auditor/compose.yaml`, `auditor/models/`, `auditor/enclave/`, `auditor/description_auditor/` |
+| `/srv/auditor/audits` | The files of audits in flight; each audit removes its own |
 | `/srv/auditor/logs` | Logs of the first weight download and image pull |
 | Docker image | `vllm/vllm-openai@sha256:ca0a4f3c…` (v0.34.0, x86_64, zstd layers) |
 

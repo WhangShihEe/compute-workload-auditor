@@ -47,6 +47,51 @@ class ComposeStack(unittest.TestCase):
             self.assertTrue(port.startswith("127.0.0.1:"), port)
 
 
+def service(name):
+    """The configuration lines of one service of the stack."""
+    block = re.search(rf"^  {name}:\n((?:    .*\n|\n)+)", CONFIG + "\n", flags=re.M)
+    return block.group(1) if block else ""
+
+
+class AuditorService(unittest.TestCase):
+    """The description auditor's service: sealed as ADR-0005 asks."""
+
+    def setUp(self):
+        self.auditor = service("auditor")
+        self.assertTrue(self.auditor)
+
+    def test_it_is_unprivileged_and_its_filesystem_is_read_only(self):
+        self.assertIn('user: "65534:65534"', self.auditor)
+        self.assertIn("cap_drop: [ALL]", self.auditor)
+        self.assertIn("no-new-privileges:true", self.auditor)
+        self.assertIn("read_only: true", self.auditor)
+        self.assertNotIn("privileged", self.auditor.replace("no-new-privileges", ""))
+
+    def test_in_is_read_only_and_out_is_the_only_writable_mount(self):
+        mounts = re.findall(r"^\s*-\s*(\S+:/\S+)$", self.auditor, flags=re.M)
+        self.assertEqual(len(mounts), 3)
+        writable = [mount for mount in mounts if not mount.endswith(":ro")]
+        self.assertEqual(len(writable), 1)
+        self.assertTrue(writable[0].endswith(":/out"))
+        self.assertTrue(any(mount.endswith(":/in:ro") for mount in mounts))
+
+    def test_it_reaches_only_the_model_on_a_network_with_no_route_out(self):
+        self.assertIn("networks: [model]", self.auditor)
+        self.assertIn("MODEL_URL: http://vllm:8000/v1", self.auditor)
+        self.assertRegex(CONFIG, r"networks:\n  model:\n    internal: true")
+        self.assertNotIn("ports:", self.auditor)
+
+    def test_an_audit_never_starts_with_the_model_and_has_no_gpu(self):
+        self.assertIn("profiles: [audit]", self.auditor)
+        self.assertNotIn("nvidia", self.auditor)
+
+    def test_seed_effort_budget_harness_and_disclosure_are_settings(self):
+        for setting in ("AUDIT_SEED: ${AUDIT_SEED:-1}", "EFFORT_BUDGET_STEPS: ${EFFORT_BUDGET_STEPS:-",
+                        "EFFORT_BUDGET_SECONDS: ${EFFORT_BUDGET_SECONDS:-", "HARNESS: ${HARNESS:-own-loop}",
+                        "TRACE_DISCLOSURE: ${TRACE_DISCLOSURE:-on}"):
+            self.assertIn(setting, self.auditor)
+
+
 class ModelSettings(unittest.TestCase):
     def test_each_model_pins_a_revision_and_supplies_what_the_stack_requires(self):
         required = re.findall(r"\$\{(\w+):\?", CONFIG)
