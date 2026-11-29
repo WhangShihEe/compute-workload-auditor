@@ -1,22 +1,109 @@
 # The replay page
 
-`replay/` is the demo's replay page: static files that replay the recorded
+`replay/` is the demo's replay page: static files that explain the demo in two
+diagrams (how a job flows; the two auditors) and then replay the recorded
 **event logs** under `event-logs/` (format: `docs/event-log.md`). A visitor
-picks a recording or plays them all, switches between audited and unaudited
-mode, and watches each event arrive; a verdict opens to the result for each
-claim and to its audit trace. There is no backend and no build step.
+picks a run from the examples table or plays them all, switches between
+audited and unaudited mode, and watches each event arrive; a verdict shows the
+result for each claim and opens to its audit trace. Nothing plays on arrival.
+There is no backend and no build step.
 
 ```
 replay/
-  index.html       the page
-  replay.css
+  index.html       the page, in this order: hero; how a job flows, with the audit
+                   step opened into the two auditors; a policy toy; the system
+                   diagram; the recorded runs and their replay
+  replay.css       styled after aisafety.sg (navy hero, serif display type, hairline cards)
+  fonts/           Newsreader and Figtree (SIL Open Font License), so nothing is fetched from outside
+  examples.json    what a visitor is told about each dataset entry (below)
   replay-core.js   reads indexes and event logs, turns events into steps (no DOM; tested)
-  replay.js        draws and plays them
+  diagram.js       the system diagram: machines, what runs on each, what moves between
+                   them. Drawn twice: as an explanation, and inside the replay,
+                   where the recorded events light it up
+  explorer.js      the flowchart of the two auditors, and made-up jobs under a policy the visitor picks
+  replay.js        the results, the table of recorded runs, and playing one on the diagram
+  publish.sh       builds the site onto the gh-pages branch (below)
   test/            tests of replay-core.js and of every exported log
 event-logs/
   index.json       the sets the page shows
   <set>/           one folder per set of recordings (below)
 ```
+
+## What is on the page
+
+1. **How a job flows.** Four cards in a line (submit, hold, decide, run), with
+   the auditor hanging below the gatekeeper, off the line. A cone opens the
+   auditor card into a flowchart: two objects (code, description) go into the
+   description auditor; "approve" carries only the description on to the
+   policy auditor, which also takes a policy; "reject" and "deny" end in
+   "Stopped", "allow" in "Runs". The flowchart's boxes are in `index.html`
+   (elements with `data-node`); `explorer.js` draws its arrows.
+2. **Examples under the flowchart** (`explorer.js`): four made-up jobs and
+   three policies to pick from. An illustration, not a recording: only the
+   first policy (safety allowed, capabilities denied) is what the demo
+   implements. The job whose description is false is stopped by the
+   description auditor under every policy.
+3. **Where the information goes** (`diagram.js`): the researcher on the submit
+   host, the scheduler machine (job queue, gatekeeper, bundle store), the
+   auditor enclave (the sealed description auditor, and the policy auditor),
+   and the GPU node. Nine numbered arrows say what moves. `ZONES` and `EDGES`
+   in the file are the whole description; change them when the pipeline
+   changes. The list under it, "Open to attack today", is written by hand in
+   `index.html` from ADR-0013 and the tickets.
+
+   **The diagram is ahead of the code in one place.** It draws the policy
+   auditor on the enclave, which is the intended design. Today
+   `cwa-policy-auditor` runs on the scheduler machine and only its model query
+   goes to the enclave (`docs/policy-auditor.md`). Issue #20 tracks closing
+   the gap.
+4. **Results**: three cards. *Effective*: one bar per kind of attack, each the
+   share of jobs the two auditors together handled correctly, computed by the
+   page from the audited runs of the featured set and from `examples.json`
+   (below): "No attack" (honest descriptions) and "False description". A third
+   bar, "Tampered code", is a placeholder with a made-up number, drawn hatched;
+   a notice above the cards says hatched bars are made up (issue #22). *Fast*:
+   the median time of a description audit and of a policy audit, read from the
+   `duration_s` and `time_taken_s` of the verdict events. *Secure*: a short
+   checklist written by hand in `index.html`; tick only what a test shows.
+5. **Three examples** and their replay: one run of each. A row reads as a
+   line: the job, each auditor's verdict (✓ or ✕), the outcome; the line stops
+   where the job was stopped. A job carries two marks: a folder icon for what
+   the code really is and a document icon for what the description says.
+   Clicking a mark replays that run on the system diagram: `diagramState` and
+   `tokensFor` in `replay.js` map each event to box states and to what travels
+   along which arrow. The event just reached is shown under the diagram; the
+   whole event log is folded away beneath it. Nothing plays on arrival.
+
+The flowchart and the rows of jobs under it share one grid (`--cols` and
+`--gap` in `replay.css`), so a row's answers sit under the auditor that gave
+them.
+
+The boxes of both diagrams are HTML laid out by CSS, and the arrows are routed
+from where the boxes end up (`wires` in `diagram.js`), so on a phone each
+diagram becomes one column with its arrows down the sides.
+
+## Which recordings are shown where
+
+Attributes on `<main>` in `index.html`:
+
+- `data-featured`: the set(s) the results are computed from and the examples
+  are taken from.
+- `data-examples`: the dataset entries shown as examples, in that order, one
+  run each.
+- `data-hidden`: sets not shown at all (the tracer bullet).
+
+Every other recording is listed under "More recordings", folded away: audited
+runs by set, and all unaudited runs in one table. A newly exported set
+therefore shows up there without a page change.
+
+`replay/examples.json` maps an entry id to `title`, `kind` (what the code
+really is: "Safety" or "Capabilities"), `says_kind` (what the description
+says), `expect` (`released` or `cancelled`: what should happen to it in
+audited mode) and `order`. The results charts and the "1 of 3 wrong" flag are
+computed against it. An entry it does not list is shown under its own id, is
+not flagged and does not count in the charts. This file states, for visitors,
+what the hidden reference judgements say; it is read by the page only, never
+by an auditor.
 
 ## See it
 
@@ -28,6 +115,18 @@ python3 -m http.server 8000     # then http://localhost:8000/replay/
 
 Opening `index.html` from disk (`file://`) does not work: browsers refuse to
 fetch the logs.
+
+## Publish it
+
+`replay/publish.sh --push` builds the site and pushes it to the `gh-pages`
+branch: the page at the root (`index.html` and its files, pointed at
+`event-logs/`) with the exported event logs beside it, and nothing else of
+the repository. GitHub Pages serves that branch as it is: in the repository's
+Settings, Pages, choose "Deploy from a branch", branch `gh-pages`, folder
+`/ (root)`. The site then lives at `<the account's Pages domain>/compute-workload-auditor/`.
+
+Publish again after changing the page or exporting new logs; each publish is
+one commit on top of the branch, pushed normally.
 
 ## Export event logs for the page
 
@@ -153,6 +252,12 @@ The browser check serves the repo under a subpath and plays the tracer bullet,
 switches mode, opens the verdict and trace views, plays all, checks 360 px and
 320 px widths and an iframe, and adds a set with a policy stage and unknown
 fields to a copy of the logs. `REPLAY_SHOTS=<dir>` keeps its screenshots.
+
+**The browser check is out of date.** It was written for the page's first
+layout (a chip per recording, a replay that starts on arrival) and has not
+been updated for the redesign (examples table, nothing playing on arrival), so
+`--browser` fails today. The default run, which `tests/run.sh` uses, is
+unaffected. Update `tests/replay/browser_check.js` once the design settles.
 
 The page is plain scripts with no build, so the logic is kept out of the DOM
 code: change what an event means or how indexes are read in `replay-core.js`
