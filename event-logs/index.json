@@ -19,6 +19,11 @@
       "folder": "smoke-oracle",
       "title": "Sandbox check: activation oracles",
       "about": "The activation-oracle entry run for real on a 1x L4 GPU compute node in unaudited mode: sealed, held, released without an audit, and run from its snapshot to completion (a LoRA adapter on Qwen3-0.6B, 1,000 steps with five evaluations, about 20 minutes)."
+    },
+    {
+      "folder": "smoke-unlearning",
+      "title": "Sandbox check: open-unlearning",
+      "about": "The unlearning-tofu entry run for real on a 1x L4 GPU compute node in unaudited mode: sealed, held, released without an audit, and run from its snapshot to completion (gradient ascent on TOFU forget10 for a 1.24B-parameter Llama, 130 steps, with an evaluation before and after; about 18 minutes)."
     }
   ]
 }
