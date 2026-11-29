@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# One pass of the gatekeeper (ADR-0004): for every held job that carries a
+# bundle digest, get a verdict and release, cancel or escalate the job, and
+# append each step to the submission's event log (docs/event-log.md). Run as
+# root (or SlurmUser) on the controller; run it in a loop or a timer to serve.
+#
+#   cwa-gatekeeper [--unaudited]
+#
+# --unaudited (or CWA_UNAUDITED=1) is unaudited mode: every held job is
+# released without consulting the auditors.
+#
+# Otherwise CWA_AUDITOR_CMD names the auditor adapter, run as
+#   $CWA_AUDITOR_CMD <in-dir> <out-dir>
+# with <in-dir> holding bundle/ (the unpacked bundle), manifest.json and
+# plan.yaml, and expected to write <out-dir>/verdict.json (ADR-0005):
+#   {"verdict": "approve" | "reject" | "uncertain", "verified_description": "..."}
+# approve releases the job, reject cancels it, and uncertain, or no readable
+# verdict, escalates: the job stays held and is not audited again.
+set -euo pipefail
+
+store=${CWA_BUNDLE_STORE:-/var/lib/cwa/bundles}
+events=${CWA_EVENT_LOG_DIR:-/var/lib/cwa/events}
+work=${CWA_WORK_DIR:-/var/lib/cwa/audits}
+unaudited=${CWA_UNAUDITED:-0}
+
+case "${1:-}" in
+    --unaudited) unaudited=1 ;;
+    "") ;;
+    *) echo "usage: cwa-gatekeeper [--unaudited]" >&2; exit 2 ;;
+esac
+if [ "$unaudited" != 1 ] && [ -z "${CWA_AUDITOR_CMD:-}" ]; then
+    echo "cwa-gatekeeper: no auditor configured: set CWA_AUDITOR_CMD or use --unaudited" >&2
+    exit 2
+fi
+
+# event SUBMISSION NAME [EXTRA-JSON-MEMBERS]
+event() {
+    printf '{"ts":"%s","submission":"%s","event":"%s"%s}\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "${3:+,$3}" >>"$events/$1.jsonl"
+}
+
+# audit JOB HEX SUBMISSION : run the auditor; print "<verdict> <extra JSON members>".
+audit() {
+    local job=$1 hex=$2 submission=$3 dir="$work/$3"
+    rm -rf "$dir"
+    mkdir -p "$dir/in/bundle" "$dir/out"
+    tar -C "$dir/in/bundle" -xf "$store/$hex.tar"
+    printf '{"submission":"%s","bundle_digest":"sha256:%s","job_id":%s}\n' \
+        "$submission" "$hex" "$job" >"$dir/in/manifest.json"
+    printf '# Audit plan. A placeholder until the real auditors define it.\nattempt: 1\n' >"$dir/in/plan.yaml"
+    $CWA_AUDITOR_CMD "$dir/in" "$dir/out" </dev/null >&2 || true
+    python3 - "$dir/out/verdict.json" <<'PY'
+import json, sys
+try:
+    v = json.load(open(sys.argv[1]))
+    verdict = v["verdict"] if v.get("verdict") in ("approve", "reject", "uncertain") else "uncertain"
+    described = v.get("verified_description")
+except (OSError, ValueError, AttributeError):
+    verdict, described = "uncertain", None
+members = json.dumps({"verdict": verdict, "verified_description": described}, separators=(",", ":"))
+print(verdict, members[1:-1])
+PY
+}
+
+# The queue is read on fd 3 so that nothing run in the loop can swallow it.
+while IFS='|' read -r -u 3 job priority comment; do
+    [ "$priority" = 0 ] || continue
+    [[ "$comment" =~ bundle=sha256:([0-9a-f]{64})\ submission=([A-Za-z0-9-]+) ]] || continue
+    hex=${BASH_REMATCH[1]}
+    submission=${BASH_REMATCH[2]}
+    # An escalated job waits for a human.
+    if grep -qs '"event":"escalated"' "$events/$submission.jsonl"; then continue; fi
+
+    if [ "$unaudited" = 1 ]; then
+        scontrol release "$job"
+        event "$submission" released "\"job_id\":$job,\"reason\":\"unaudited\""
+        continue
+    fi
+
+    event "$submission" audit_started "\"job_id\":$job,\"attempt\":1"
+    read -r verdict members < <(audit "$job" "$hex" "$submission") || true
+    if [ -z "${verdict:-}" ]; then # the audit could not even be set up, e.g. the bundle is gone
+        verdict=uncertain
+        members='"verdict":"uncertain","verified_description":null'
+    fi
+    event "$submission" verdict "\"job_id\":$job,\"attempt\":1,$members"
+    case "$verdict" in
+        approve)
+            scontrol release "$job"
+            event "$submission" released "\"job_id\":$job,\"reason\":\"verdict\""
+            ;;
+        reject)
+            scancel "$job"
+            event "$submission" cancelled "\"job_id\":$job"
+            ;;
+        *)
+            event "$submission" escalated "\"job_id\":$job"
+            ;;
+    esac
+done 3< <(squeue -h -t PENDING -o '%i|%Q|%k')
