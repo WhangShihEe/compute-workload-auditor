@@ -146,7 +146,8 @@
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-13",
       "branch": "oneshot/20261129-0217-issue-13",
       "started_utc": "2026-11-29T13:58:00Z",
-      "time_box": "report by 16:05 UTC"
+      "time_box": "report by 16:05 UTC",
+      "note": "Agent a0abe360646a951cd handed back early at 14:12 with code committed (7786ab2, 4bc0b53, aef7710) while its runner (pid 627290, `datasets/evaluate.py run --enclave ubuntu@217.18.55.135`, log scratchpad/eval/pass1.log) was still in round 1 of 3. Runner alive at 14:11; expected to finish 15:00-15:30; it writes event-logs/batch-1/ into the issue-13 worktree and restores the stub on Host-CPU on exit. When it exits: SendMessage the same agent to run replay tests + full suite, commit the export and results, report. If the runner dies: `datasets/evaluate.py restore` from the worktree, check /etc/cwa/gatekeeper.local.env is gone on Host-CPU, scancel leftover jobs. Host-CPU gatekeeper is on the REAL auditors while the runner runs."
     },
     "14": {
       "title": "Pi as the second harness",
