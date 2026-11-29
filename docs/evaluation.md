@@ -149,5 +149,5 @@ instructions with the final paragraph changed to ask for the verdict as JSON.
   in the fixture Pi read `verify.sh` and `AUDIT_INSTRUCTIONS.md` and called
   only `read` and `grep`. Their verdicts are in `event-logs/batch-1-pi/direct/`.
 
-The time comparison is between two runs an hour apart on the same machine
+The time comparison is between two separate runs on the same machine
 with the same settings, not interleaved, so take it as indicative.
