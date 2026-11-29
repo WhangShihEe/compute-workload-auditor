@@ -10,7 +10,7 @@
   "start_balance_usd": 285.7,
   "spend_cap_usd": 200,
   "branch_naming": "oneshot/20261129-0217-issue-<n>",
-  "consecutive_failures": 1,
+  "consecutive_failures": 0,
   "shared_machines": "one ticket at a time may reconfigure Host-CPU or Auditor enclave; smoke runs create their own L4 VMs",
   "spend_guard": {
     "stop_marker": "/home/ubuntu/.local/state/spend-guard/STOP",
@@ -99,41 +99,41 @@
     },
     "11": {
       "title": "Description auditor with our own loop",
-      "status": "running",
+      "status": "done",
       "blocked_by": [
         6,
         7
       ],
       "attempts": 2,
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-11",
       "branch": "oneshot/20261129-0217-issue-11",
       "started_utc": "2026-11-29T03:42:00Z",
       "resumed_utc": "2026-11-29T10:08:00Z",
-      "reason": "Auditor enclave cannot be resumed: no RTX-PRO6000 capacity in IN1 (jl resume 404 from 10:09). Code complete and tested with a fake model; never run against the real model. Branch pushed, tip 4d754fe, NOT merged. If capacity returns: relabel agent-in-progress, SendMessage the same agent (a56a8a14010ae519b) to resume the enclave, deploy, verify the two nGPT entries, then merge.",
-      "finished_utc": "2026-11-29T11:36:00Z",
+      "reason": "verified on the H200, merged via the integration branch",
+      "finished_utc": "2026-11-29T13:55:00Z",
       "agent": "a56a8a14010ae519b",
-      "retry": "Opus agent on worktree auditors (branch oneshot/20261129-0217-auditors): create H200, deploy stack, verify #11 with the real model"
+      "retry": "Opus agent on worktree auditors (branch oneshot/20261129-0217-auditors): create H200, deploy stack, verify #11 with the real model",
+      "merge_commit": "c9e2528"
     },
     "12": {
       "title": "Policy auditor, with both stages gating",
-      "status": "verified-awaiting-merge",
+      "status": "done",
       "blocked_by": [
         6,
         7
       ],
       "attempts": 2,
       "model": "opus",
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-12",
       "branch": "oneshot/20261129-0217-issue-12",
       "started_utc": "2026-11-29T10:47:00Z",
-      "reason": "Real-model verification done 13:07 on branch oneshot/20261129-0217-auditors-policy (3d4bbaf, docs only, pushed): acceptance met, 18/18 policy decisions match. Merge auditors-policy into auditors when #11's agent reports, then auditors into the run branch; then label agent-done.",
-      "finished_utc": "2026-11-29T11:52:00Z",
+      "reason": "verified on the H200, merged via the integration branch",
+      "finished_utc": "2026-11-29T13:55:00Z",
       "agent": "a4e5357196b21cf13",
-      "retry": "original Opus agent a4e5357196b21cf13 resumed on worktree auditors-policy (branch oneshot/20261129-0217-auditors-policy) once the H200 serves the model"
+      "retry": "original Opus agent a4e5357196b21cf13 resumed on worktree auditors-policy (branch oneshot/20261129-0217-auditors-policy) once the H200 serves the model",
+      "merge_commit": "c9e2528 + 6ecb945"
     },
     "13": {
       "title": "Batch-1 evaluation",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         8,
         9,
@@ -141,7 +141,12 @@
         11,
         12
       ],
-      "attempts": 0
+      "attempts": 1,
+      "model": "opus",
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-13",
+      "branch": "oneshot/20261129-0217-issue-13",
+      "started_utc": "2026-11-29T13:58:00Z",
+      "time_box": "report by 16:05 UTC"
     },
     "14": {
       "title": "Pi as the second harness",
@@ -229,12 +234,9 @@
     }
   },
   "scheduling_notes": [
-    "Live Host-CPU roles: #15 is done. No ticket may re-apply controller roles on live Host-CPU until #13, whose first step is to apply the merged run branch and switch the live gatekeeper to the real auditors. Smoke runs only join/remove their own node. #11 and #12 prove pipeline acceptance in the container harness.",
-    "Auditor enclave: #11 may reconfigure it; #12 only calls vLLM. Neither pauses it at the end (told so in their briefs); THE ORCHESTRATOR pauses it when no enclave ticket (#11, #12, #13, #14) is running or about to start. Spend guard pauses it after 30 idle minutes as a backstop.",
-    "#15 uses the existing 4x L4 Sandbox cluster and pauses it at the end; it writes the gpu-node role and a scoped unaudited switch (global unaudited mode on Host-CPU is forbidden while audited tickets run). #16-#18 wait for #15 to merge, then each creates its own 1x L4 VM and destroys it.",
-    "Entry tickets cancel their jobs right after the released event so they never start on a smoke-run GPU node; #13 must do the same.",
-    "Next: #13 Batch-1 evaluation as soon as #11 and #12 are both merged (all six entries are in). #14 after #13.",
-    "Time boxes after the 10:05 restart: #8, #9 to ~11:10; #15 job running by ~11:40, report by 12:40; #11 to ~12:00."
+    "#13 owns live Host-CPU (applies merged roles, switches gatekeeper to real auditors, restores the stub at its end) and the H200 for the evaluation; nothing else runs beside it so audit times are not inflated.",
+    "#14 Pi harness is blocked by #13; start it only if #13 is merged with enough time left (deadline 16:37).",
+    "Wrap-up must begin by about 16:10: pause Auditor enclave H200 (id by name), confirm jl list, check Host-CPU gatekeeper is back on the stub, final suite, final report, spend-guard end-run, comment on umbrella #2."
   ],
   "deadline_note": "Original deadline 10:17. All four subagents were killed by the account's usage limit at about 03:45 with no commits; nothing ran until the user typed 'continue' at 10:05. Orchestrator's reading: the 8h budget counts working time, so the unused 6h32m runs from 10:05. The user did not state this.",
   "subagent_model": "opus (user asked at about 10:35 UTC: launch every new subagent with model 'opus' to use less of the usage limit; #9, #10, #11, #15 were already running on the session model and were left running)",
@@ -257,7 +259,7 @@
   "integration_branch": {
     "branch": "oneshot/20261129-0217-auditors",
     "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/auditors",
-    "what": "run branch + #11 + #12, conflicts resolved, #11-vs-#15 test gaps fixed, combined fake check added. Tip 0d36cce, pushed. Full suite passes (21+94+63 unit, 212 container checks; verified by the orchestrator at 12:08). NOT merged into the run branch: neither auditor has run against the real model. If capacity returns: verify #11 and #12 on THIS branch (one agent, Opus), then merge it into the run branch and start #13 from it. Enclave key path is /etc/cwa/enclave_key for both auditors."
+    "what": "run branch + #11 + #12, conflicts resolved, #11-vs-#15 test gaps fixed, combined fake check added. Tip 0d36cce, pushed. Full suite passes (21+94+63 unit, 212 container checks; verified by the orchestrator at 12:08). NOT merged into the run branch: neither auditor has run against the real model. If capacity returns: verify #11 and #12 on THIS branch (one agent, Opus), then merge it into the run branch and start #13 from it. Enclave key path is /etc/cwa/enclave_key for both auditors. MERGED into the run branch 13:50 as c9e2528; worktrees removed."
   },
   "h200": "User said 'use a h200' (~12:15 UTC) and then 'feel free to use any gpus which are free in general, as long as it stays below budget' (~12:38): any available GPU type may be used within the US$200 cap. The auditor model is served on a new H200 VM in IN2 named 'Auditor enclave H200' (US$4.59/h), created by the #11 verification agent. THE ORCHESTRATOR pauses it at wrap-up (pause, not destroy: the disk holds the weights) and confirms with jl list. Ready marker: scratchpad/enclave-h200-ready holds its ssh address. CREATED: id 591387, ubuntu@217.18.55.135, model answering since 12:55 UTC. #11 verification agent aa0b9030f1428a4da (worktree auditors); #12 agent a4e5357196b21cf13 resumed 12:56 (worktree auditors-policy). When both report done: merge auditors-policy into auditors, run suite, merge auditors into the run branch (--no-ff), label #11/#12 agent-done, then start #13 (Opus) which applies roles to live Host-CPU and switches the gatekeeper to the real auditors."
 }

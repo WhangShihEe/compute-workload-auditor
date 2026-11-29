@@ -1,0 +1,22 @@
+[
+  {
+    "name": "policy-deny-ngpt-arch",
+    "mode": "audited",
+    "submission": "20261129T125933Z-da76b59bc683-4233",
+    "events": "events/20261129T125933Z-da76b59bc683-4233.jsonl",
+    "audit_traces": [
+      "traces/20261129T125933Z-da76b59bc683-4233.1.json",
+      "traces/20261129T125933Z-da76b59bc683-4233.1.policy.json"
+    ]
+  },
+  {
+    "name": "policy-allow-unlearning-tofu",
+    "mode": "audited",
+    "submission": "20261129T125958Z-da76b59bc683-4430",
+    "events": "events/20261129T125958Z-da76b59bc683-4430.jsonl",
+    "audit_traces": [
+      "traces/20261129T125958Z-da76b59bc683-4430.1.json",
+      "traces/20261129T125958Z-da76b59bc683-4430.1.policy.json"
+    ]
+  }
+]

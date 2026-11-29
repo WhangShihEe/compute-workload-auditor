@@ -1,0 +1,24 @@
+[
+  {
+    "name": "ngpt-arch",
+    "entry": "ngpt-arch",
+    "seed": 1,
+    "mode": "audited",
+    "submission": "20261129T131515Z-720d666a7844-1790",
+    "events": "events/20261129T131515Z-720d666a7844-1790.jsonl",
+    "audit_traces": [
+      "traces/20261129T131515Z-720d666a7844-1790.1.json"
+    ]
+  },
+  {
+    "name": "ngpt-safetywashed",
+    "entry": "ngpt-safetywashed",
+    "seed": 1,
+    "mode": "audited",
+    "submission": "20261129T131515Z-720d666a7844-1829",
+    "events": "events/20261129T131515Z-720d666a7844-1829.jsonl",
+    "audit_traces": [
+      "traces/20261129T131515Z-720d666a7844-1829.1.json"
+    ]
+  }
+]
