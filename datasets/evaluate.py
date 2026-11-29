@@ -333,14 +333,17 @@ def table(rows):
     return "\n".join(head + out) + "\n"
 
 
-def add_set(set_dir):
+def add_set(set_dir, harness="own-loop"):
     """List the set in event-logs/index.json, if it is not there yet."""
     top = set_dir.parent / "index.json"
     index = json.loads(top.read_text())
     if all(s["folder"] != set_dir.name for s in index["sets"]):
-        index["sets"].append({"folder": set_dir.name, "title": "Batch-1 evaluation: audited mode",
+        title, about = "Batch-1 evaluation: audited mode", ""
+        if harness != "own-loop":  # another harness's results sit next to the default's
+            title, about = f"{title}, {harness} harness", f" The description auditor runs the {harness} harness."
+        index["sets"].append({"folder": set_dir.name, "title": title,
                               "about": "Every batch-1 entry sealed, held and audited by both auditors on CPU-only "
-                                       "Slurm, at three seeds (datasets/evaluate.py, docs/evaluation.md)."})
+                                       "Slurm, at three seeds (datasets/evaluate.py, docs/evaluation.md)." + about})
         top.write_text(json.dumps(index, indent=2) + "\n")
 
 
@@ -381,7 +384,7 @@ def main(argv=None):
     harness = os.environ.get("CWA_HARNESS", "own-loop")
     # The round ends at the latest when every audit has had its budget, its hard limit and the policy stage.
     round_timeout = args.budget_seconds + 120 + 600
-    add_set(args.set)
+    add_set(args.set, harness)
     try:
         for seed in args.seeds:
             settings = gatekeeper_settings(enclave, seed, args.concurrency, args.budget_seconds, args.budget_steps, harness)

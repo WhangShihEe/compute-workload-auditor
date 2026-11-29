@@ -124,5 +124,18 @@ class Export(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in (set_dir / "traces").iterdir()), [])
 
 
+class Sets(unittest.TestCase):
+    def test_a_set_of_another_harness_is_listed_apart_and_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            top = Path(tmp, "index.json")
+            top.write_text(json.dumps({"sets": [{"folder": "batch-1", "title": "Batch-1 evaluation: audited mode"}]}))
+            for _ in range(2):
+                evaluate.add_set(Path(tmp, "batch-1-pi"), "pi")
+            evaluate.add_set(Path(tmp, "batch-1"))
+            sets = json.loads(top.read_text())["sets"]
+            self.assertEqual([s["folder"] for s in sets], ["batch-1", "batch-1-pi"])
+            self.assertEqual(sets[1]["title"], "Batch-1 evaluation: audited mode, pi harness")
+
+
 if __name__ == "__main__":
     unittest.main()
