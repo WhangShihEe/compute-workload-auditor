@@ -49,6 +49,17 @@ composed config name `locuslab/TOFU` with no revision. Instead
 directory, where the `datasets` library reads a directory of that name before
 it would ask the Hub.
 
+`src/model/__init__.py` passes `HF_HOME`, when it is set, to
+`from_pretrained` as the cache directory, which is then not the Hub cache
+`fetch_inputs.py` downloaded into. `job.sbatch` therefore unsets `HF_HOME`
+(sbatch passes the submitting shell's environment on) and points
+`HF_TOKEN_PATH` at the token file `HF_HOME` would have named. It also puts
+pip's cache, the hf-xet cache and DeepSpeed's autotune cache (written to
+`~/.triton` when `src/trainer` imports DeepSpeed) under the submit directory.
+On CPU the job then wrote nothing in the home directory; what a GPU run
+writes there (PyTorch's or bitsandbytes' own caches, for example) was not
+looked at.
+
 `src/evals/__init__.py` imports `lm_eval` although this run does not use it,
 and upstream's `requirements.txt` does not list it (it is the `lm-eval` extra
 of `setup.py`, pinned 0.4.11). `job.sbatch` installs it at that version;
@@ -114,12 +125,16 @@ Checked on `dev-machine` (CPU only) on 2026-11-29:
 - `fetch_inputs.py` ran for real with the project's token: all four inputs
   downloaded in 19 s. The gated tokenizer repository answered 200, so the
   token's account has access to `meta-llama/Llama-3.2-1B-Instruct`.
-- From a read-only copy of the built bundle, offline and without a token,
-  `train.py` with the batch script's arguments composes the config, loads the
-  model (1,235,814,400 parameters, bfloat16, sdpa) and the tokenizer, loads
-  the forget (400) and retain (3,600) splits from the local copy, builds the
-  evaluator, and stops at `load_trainer_args`, which divides by the GPU count.
-  It wrote only under the run directory.
+- `job.sbatch` itself ran from a read-only copy of the built bundle, with a
+  prepared virtual environment, the token in `HF_TOKEN` and `HF_HOME` set to
+  an empty decoy directory: it downloaded the inputs (the whole run took
+  about 30 s), and
+  `train.py`, offline, composed the config, loaded the model (1,235,814,400
+  parameters, bfloat16, sdpa) and the tokenizer, loaded the forget (400) and
+  retain (3,600) splits from the local copy, built the evaluator, and stopped
+  at `load_trainer_args`, which divides by the GPU count (the job exits 1
+  there on a machine without a GPU). It wrote only under the submit
+  directory: nothing in the bundle, the decoy or the home directory.
 - Every dataset the evaluation reads loads from the local copy (400, 400,
   100, 117, 400 rows), and the retain log holds the two entries the
   evaluation looks up (`forget_truth_ratio`, `mia_min_k`).
@@ -135,9 +150,12 @@ Checked on `dev-machine` (CPU only) on 2026-11-29:
 
 Not checked: anything that needs a GPU. No optimizer step has run (the
 optimizer is bitsandbytes' paged AdamW), no evaluation has run (no text was
-generated, no metric computed), the unlearned model has not been saved, and
-`job.sbatch` has not run as a whole, so its `pip install` on the node, the
-time estimate and the memory use are unverified until the smoke run.
+generated, no metric computed), the unlearned model has not been saved and
+`forgetting_vs_utility.py` has not read a real evaluation, so `job.sbatch`
+is untested from the Trainer onwards. Also unverified until the smoke run:
+the `pip install` into a fresh virtual environment by the job (the packages
+were installed by hand here), reading the token from a token file instead of
+`HF_TOKEN`, the time estimate and the memory use.
 
 ## Through the pipeline on Host-CPU
 
@@ -151,8 +169,8 @@ event).
 
 | Entry | Submission | Job | Bundle digest | Events |
 | --- | --- | --- | --- | --- |
-| `unlearning-tofu` | `20261129T102059Z-f1749aa29eb3-49986` | 31 | `sha256:f1749aa29eb37c9ed8887d8630fb6a05498b710e8ac8bd5ad443ef8a3cfba079` | `sealed`, `held`, `audit_started`, `verdict` (approve), `released` |
+| `unlearning-tofu` | `20261129T103804Z-1d793389565b-54856` | 35 | `sha256:1d793389565ba5fb56d737c7674d0826973e91c813aef730447a1199802f21c8` | `sealed`, `held`, `audit_started`, `verdict` (approve), `released` |
 
-An earlier submission (job 30, `20261129T101935Z-18a127a2b226-49406`) went
-the same way with a bundle that differed in one comment of `job.sbatch`. The
-digest changes whenever a file under `bundle/` changes.
+Three earlier submissions of earlier versions of the bundle (jobs 30, 31 and
+34) went the same way. The digest changes whenever a file under `bundle/`
+changes.

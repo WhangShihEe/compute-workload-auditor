@@ -26,7 +26,7 @@ model:
 forget_split: forget10
 retain_split: retain90
 holdout_split: holdout10
-retain_logs_path: null # set by job.sbatch to the downloaded retain model's log
+retain_logs_path: null # job.sbatch sets it to the downloaded retain model's log
 question_key: "question"
 
 eval:

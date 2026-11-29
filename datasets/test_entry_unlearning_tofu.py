@@ -95,10 +95,14 @@ class UnlearningTofuEntry(unittest.TestCase):
         self.assertLess(offline, train)
         self.assertIn("run=$submit_dir/", script)
         self.assertIn("venv=$submit_dir/", script)
-        for cache in ("HF_HUB_CACHE", "HF_DATASETS_CACHE"):
-            self.assertIn(f"export {cache}=$submit_dir/", script)
+        for cache in ("PIP_CACHE_DIR", "HF_HUB_CACHE", "HF_XET_CACHE", "HF_DATASETS_CACHE", "TRITON_CACHE_DIR"):
+            self.assertIn(f"export {cache}=$submit_dir/.cache/", script)
+        for folder in (".cache/pip", ".cache/huggingface", ".cache/triton"):
+            self.assertIn(folder, self.claims["outputs"])
+        # src/model loads from HF_HOME when it is set, which is not where fetch_inputs.py downloads to.
+        self.assertLess(script.index("unset HF_HOME"), fetch)
         self.assertIn("experiment=unlearn/tofu/reduced", script)
-        self.assertIn(f'retain_logs_path="$run/retain_logs/{self.inputs["RETAIN_LOG_FILE"]}"', script)
+        self.assertIn(f"retain_logs_path=retain_logs/{self.inputs['RETAIN_LOG_FILE']}\n", script)  # relative to $run
 
     def test_packages_are_pinned_and_the_data_claim_says_which(self):
         self.assertIn('-r "$snapshot/requirements.txt" lm-eval==0.4.11', self.batch_script)

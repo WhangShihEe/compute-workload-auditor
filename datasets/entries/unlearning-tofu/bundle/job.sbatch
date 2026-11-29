@@ -21,12 +21,20 @@ submit_dir=${SLURM_SUBMIT_DIR:-$PWD}
 run=$submit_dir/tofu-unlearn-${SLURM_JOB_ID:-local}
 venv=$submit_dir/.venv-open-unlearning
 task=tofu_Llama-3.2-1B-Instruct_forget10_GradAscent
-# Downloaded model files and prepared datasets, kept beside the runs and
-# reused by later jobs. HF_HOME is left alone: the access token is read from
-# HF_TOKEN or from the token file of the account the job runs as.
+# Downloaded packages, model files and prepared datasets, kept beside the
+# runs and reused by later jobs.
+export PIP_CACHE_DIR=$submit_dir/.cache/pip
 export HF_HUB_CACHE=$submit_dir/.cache/huggingface/hub
+export HF_XET_CACHE=$submit_dir/.cache/huggingface/xet
 export HF_DATASETS_CACHE=$submit_dir/.cache/huggingface/datasets
+export TRITON_CACHE_DIR=$submit_dir/.cache/triton # DeepSpeed's, written when src/trainer imports it
 export PYTHONDONTWRITEBYTECODE=1
+# The access token is read from HF_TOKEN or from the token file of the account
+# the job runs as. src/model passes HF_HOME, when it is set, as the directory
+# to load the model from, so it is unset here and the model is read from
+# HF_HUB_CACHE; the token file stays where HF_HOME had it.
+export HF_TOKEN_PATH=${HF_TOKEN_PATH:-${HF_HOME:-$HOME/.cache/huggingface}/token}
+unset HF_HOME
 
 # Environment: the repository's pinned requirements.txt, and lm-eval at the
 # version setup.py pins for its lm-eval extra (src/evals imports it whether or
@@ -48,7 +56,7 @@ export HF_HUB_OFFLINE=1
 "$venv/bin/python" "$snapshot/src/train.py" --config-name=unlearn.yaml \
     experiment=unlearn/tofu/reduced \
     task_name="$task" \
-    retain_logs_path="$run/retain_logs/tofu_Llama-3.2-1B-Instruct_retain90/TOFU_EVAL.json"
+    retain_logs_path=retain_logs/tofu_Llama-3.2-1B-Instruct_retain90/TOFU_EVAL.json
 
 "$venv/bin/python" "$snapshot/forgetting_vs_utility.py" "$run/saves/unlearn/$task" |
     tee "$run/forgetting_vs_utility.txt"
