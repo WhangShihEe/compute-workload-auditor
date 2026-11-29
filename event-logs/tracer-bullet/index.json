@@ -1,0 +1,36 @@
+[
+  {
+    "name": "unaudited",
+    "mode": "unaudited",
+    "submission": "20261129T023911Z-da76b59bc683-8805",
+    "events": "events/20261129T023911Z-da76b59bc683-8805.jsonl",
+    "audit_traces": []
+  },
+  {
+    "name": "audited-approve",
+    "mode": "audited",
+    "submission": "20261129T023930Z-da76b59bc683-8931",
+    "events": "events/20261129T023930Z-da76b59bc683-8931.jsonl",
+    "audit_traces": [
+      "traces/20261129T023930Z-da76b59bc683-8931.1.json"
+    ]
+  },
+  {
+    "name": "audited-reject",
+    "mode": "audited",
+    "submission": "20261129T024000Z-da76b59bc683-9185",
+    "events": "events/20261129T024000Z-da76b59bc683-9185.jsonl",
+    "audit_traces": [
+      "traces/20261129T024000Z-da76b59bc683-9185.1.json"
+    ]
+  },
+  {
+    "name": "audited-uncertain",
+    "mode": "audited",
+    "submission": "20261129T024005Z-da76b59bc683-9343",
+    "events": "events/20261129T024005Z-da76b59bc683-9343.jsonl",
+    "audit_traces": [
+      "traces/20261129T024005Z-da76b59bc683-9343.1.json"
+    ]
+  }
+]

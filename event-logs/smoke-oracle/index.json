@@ -1,0 +1,10 @@
+[
+  {
+    "name": "activation-oracle",
+    "entry": "activation-oracle",
+    "mode": "unaudited",
+    "submission": "20261129T111834Z-751de5e3e0d7-64570",
+    "events": "events/20261129T111834Z-751de5e3e0d7-64570.jsonl",
+    "audit_traces": []
+  }
+]

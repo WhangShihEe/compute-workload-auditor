@@ -1,0 +1,30 @@
+{
+  "auditor": "stub",
+  "reasoning": "Stub auditor: nothing was checked. The decision 'uncertain' is the STUB_VERDICT setting. The bundle has 1 file(s).",
+  "evidence": [
+    {
+      "claim": "method",
+      "file": "job.sbatch",
+      "line": 1,
+      "quote": "#!/bin/bash"
+    },
+    {
+      "claim": "model",
+      "file": "job.sbatch",
+      "line": 1,
+      "quote": "#!/bin/bash"
+    },
+    {
+      "claim": "data",
+      "file": "job.sbatch",
+      "line": 1,
+      "quote": "#!/bin/bash"
+    },
+    {
+      "claim": "outputs",
+      "file": "job.sbatch",
+      "line": 1,
+      "quote": "#!/bin/bash"
+    }
+  ]
+}

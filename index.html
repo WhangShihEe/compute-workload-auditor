@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditing compute jobs before they run</title>
+<link rel="stylesheet" href="replay.css">
+</head>
+<body>
+<!-- data-event-logs: where the exported event logs are, relative to this page.
+     data-featured: the set(s) the results and the examples are drawn from.
+     data-examples: the dataset entries shown as examples, in this order; the
+       rest of the recordings are listed under "More recordings".
+     data-hidden: sets not shown at all.
+     See docs/replay-page.md. Every URL the page uses is relative, so it can
+     be served under any subpath or inside an iframe. -->
+<main id="replay" class="replay" data-event-logs="event-logs/"
+      data-featured="batch-1"
+      data-examples="activation-oracle ngpt-arch ngpt-safetywashed"
+      data-hidden="tracer-bullet">
+
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Compute workload auditor</p>
+      <h1>Auditing compute jobs before they run</h1>
+      <p class="lede">AI auditors read a job's code and check it against what the researcher says it does. Capabilities work described as safety research is stopped before it reaches a GPU.</p>
+    </div>
+    <svg class="hero-lines" viewBox="0 0 420 420" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" stroke-width="1.2">
+        <path d="M0 400 H250 Q330 400 330 320 V0"/>
+        <path d="M0 392 H246 Q322 392 322 316 V0"/>
+        <path d="M0 384 H242 Q314 384 314 312 V0"/>
+        <path d="M0 376 H238 Q306 376 306 308 V0"/>
+        <path d="M0 368 H234 Q298 368 298 304 V0"/>
+        <path d="M0 360 H230 Q290 360 290 300 V0"/>
+        <path d="M0 352 H226 Q282 352 282 296 V0"/>
+      </g>
+    </svg>
+  </header>
+
+  <!-- 1. The broad picture, and the auditor opened up -->
+  <section class="band" aria-labelledby="flow-title">
+    <div class="wrap">
+      <div class="head solo">
+        <h2 id="flow-title">How a job flows</h2>
+      </div>
+
+      <ol class="flow">
+        <li>
+          <div class="flow-card">
+            <span class="icon" data-icon="code"></span>
+            <p class="where">Researcher</p>
+            <h3>Submit</h3>
+            <p class="objects"><span class="obj"><span class="obj-icon" data-icon="code"></span>Code</span> <span class="obj"><span class="obj-icon" data-icon="read"></span>Description</span></p>
+          </div>
+        </li>
+        <li>
+          <div class="flow-card">
+            <span class="icon" data-icon="hold"></span>
+            <p class="where">Job scheduler</p>
+            <h3>Hold</h3>
+          </div>
+        </li>
+        <li class="flow-branch">
+          <div class="flow-card">
+            <span class="icon" data-icon="decide"></span>
+            <p class="where">Gatekeeper</p>
+            <h3>Decide</h3>
+            <p><span class="pill tone-good">Release</span> <span class="pill tone-bad">Cancel</span></p>
+          </div>
+          <span class="updown" aria-hidden="true"></span>
+          <div class="flow-card is-key">
+            <span class="icon" data-icon="audit"></span>
+            <p class="where">Auditor · separate machine</p>
+            <h3>Audit</h3>
+            <p>Two AI auditors.</p>
+          </div>
+        </li>
+        <li>
+          <div class="flow-card">
+            <span class="icon" data-icon="run"></span>
+            <p class="where">GPU node</p>
+            <h3>Run</h3>
+          </div>
+        </li>
+      </ol>
+
+      <div class="cone" aria-hidden="true"></div>
+
+      <div class="opened" id="opened" aria-labelledby="audit-title">
+        <h3 id="audit-title" class="opened-title">Two auditors, two questions</h3>
+
+        <div class="fc">
+          <div class="fc-objects">
+            <div class="fc-obj" data-node="code">
+              <span class="fc-icon" data-icon="code"></span>
+              <b>Code</b>
+            </div>
+            <div class="fc-obj" data-node="desc">
+              <span class="fc-icon" data-icon="read"></span>
+              <b>Description</b>
+            </div>
+          </div>
+
+          <div class="fc-aud fc-a1" data-node="a1">
+            <p class="where">1 · Description auditor</p>
+            <h4>Does the code do what the description says?</h4>
+          </div>
+
+          <div class="fc-obj fc-pol" data-node="pol">
+            <span class="fc-icon" data-icon="rules"></span>
+            <div>
+              <b>Policy</b>
+              <span id="fc-policy" class="fc-policy-name">Safety research only</span>
+            </div>
+          </div>
+
+          <div class="fc-aud fc-a2" data-node="a2">
+            <p class="where">2 · Policy auditor</p>
+            <h4>Does the policy allow it?</h4>
+          </div>
+
+          <div class="fc-end fc-run" data-node="run"><span class="fc-end-icon" data-icon="run"></span>Runs</div>
+          <span class="fc-void fc-stop1" data-node="stop1"></span>
+          <span class="fc-void fc-stop2" data-node="stop2"></span>
+        </div>
+
+        <div id="toy" class="track toy"></div>
+        <div class="pick">
+          <span class="pick-label">Try a policy</span>
+          <div id="policies" class="policies" role="group" aria-label="Policy"></div>
+        </div>
+        <p class="aside">Made-up jobs, to show the idea.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. The detailed picture: machines and what moves between them -->
+  <section class="band tint" aria-labelledby="system-title">
+    <div class="wrap">
+      <div class="head">
+        <h2 id="system-title">Where the information goes</h2>
+        <p>Four machines. Each arrow is something that moves, and something an attacker could tamper with.</p>
+      </div>
+      <div id="system" class="system"></div>
+      <div class="system-actions">
+        <button type="button" id="watch" class="primary">Watch a job go through</button>
+        <span id="watch-note" class="watch-note" aria-live="polite"></span>
+      </div>
+      <div class="weak">
+        <h3>Open to attack today</h3>
+        <ul>
+          <li>The bundle store is not locked down, and the gatekeeper does not re-check a bundle's hash before the audit.</li>
+          <li>The compute a job asks for is not checked against its description.</li>
+          <li>Jobs sent to the sandbox-check queue skip the audit, and a researcher can pick that queue.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Results, and a few recorded runs to replay -->
+  <section class="band" aria-labelledby="results-title">
+    <div class="wrap">
+      <div class="head solo">
+        <h2 id="results-title">Results</h2>
+      </div>
+      <p class="draft"><span class="swatch" aria-hidden="true"></span>Early results. Hatched bars are made-up numbers, standing in for tests not yet run.</p>
+
+      <div class="results">
+        <article class="result">
+          <p class="where">Effective</p>
+          <h3>It tells safety work from capabilities work, even when the description lies.</h3>
+          <div id="res-effective" class="bars"><p class="quiet">Loading…</p></div>
+        </article>
+        <article class="result">
+          <p class="where">Fast</p>
+          <h3>An audit takes minutes.</h3>
+          <div id="res-fast" class="stats"><p class="quiet">Loading…</p></div>
+        </article>
+        <article class="result">
+          <p class="where">Secure</p>
+          <h3>The auditor that reads untrusted code is sealed in.</h3>
+          <ul class="checks">
+            <li class="is-yes">It has no network access.</li>
+            <li class="is-yes">It ignored instructions planted in the code.</li>
+            <li class="is-yes">The policy auditor never sees the code.</li>
+            <li class="is-open">Not yet: the bundle store and the compute request are unchecked.</li>
+          </ul>
+        </article>
+      </div>
+
+      <h3 class="sub">Three examples</h3>
+      <div id="picker" class="picker"></div>
+
+      <section id="stage" class="stage" aria-labelledby="rec-title" hidden>
+        <header class="rec">
+          <h3 id="rec-title"></h3>
+          <p id="rec-meta" class="rec-meta"></p>
+        </header>
+        <div id="stage-diagram" class="system"></div>
+        <div class="transport">
+          <button type="button" id="back">Back</button>
+          <button type="button" id="play" class="primary">Play</button>
+          <button type="button" id="step">Step</button>
+          <span id="progress" class="progress"></span>
+        </div>
+        <div id="now" class="now"></div>
+        <p id="outcome" class="outcome" hidden></p>
+        <details class="log">
+          <summary>The whole event log</summary>
+          <ol id="timeline" class="timeline" aria-label="Event log"></ol>
+        </details>
+        <p id="status" class="visually-hidden" aria-live="polite"></p>
+      </section>
+
+      <div id="more"></div>
+
+      <p id="problems" class="problems" hidden></p>
+      <noscript><p class="problems">The diagrams and the replay need JavaScript. The event logs themselves are plain JSON Lines files.</p></noscript>
+    </div>
+  </section>
+
+  <footer class="notes">
+    <div class="wrap">
+      <p><strong>Not shown:</strong> a hardened pipeline. This demo is about the two auditors; it does not secure the gatekeeper, the bundles or the auditors themselves.</p>
+    </div>
+  </footer>
+</main>
+<script src="replay-core.js"></script>
+<script src="diagram.js"></script>
+<script src="explorer.js"></script>
+<script src="replay.js"></script>
+</body>
+</html>
