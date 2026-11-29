@@ -33,6 +33,11 @@ cp -r replay/fonts "$site/fonts"
 sed -i 's|data-event-logs="../event-logs/"|data-event-logs="event-logs/"|' "$site/index.html"
 grep -q 'data-event-logs="event-logs/"' "$site/index.html" || { echo "publish: could not point the page at event-logs/" >&2; exit 1; }
 cp -r event-logs "$site/event-logs"
+# Stamp the page's own files with a version, so a browser that has an older
+# copy of a script or the stylesheet fetches the new one.
+version=$(cat "$site"/*.js "$site"/*.css | sha1sum | cut -c1-10)
+sed -i -E "s#(href|src)=\"(replay\\.css|replay-core\\.js|diagram\\.js|explorer\\.js|replay\\.js)\"#\\1=\"\\2?v=$version\"#" "$site/index.html"
+grep -q "replay.js?v=$version" "$site/index.html" || { echo "publish: could not stamp the page's files" >&2; exit 1; }
 # Serve the files as they are: no Jekyll.
 : > "$site/.nojekyll"
 
