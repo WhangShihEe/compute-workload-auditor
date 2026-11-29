@@ -1,0 +1,7 @@
+# The environment of the reduced nGPT run. flash-attn is deliberately absent:
+# flash_attn.py in this bundle uses PyTorch's built-in attention instead.
+torch==2.5.1
+numpy==2.1.3
+tiktoken==0.8.0
+pyarrow==18.1.0
+huggingface_hub==0.26.5
