@@ -39,7 +39,7 @@ From the enclave itself: `http://localhost:8000/v1`. From anywhere else, over SS
 ssh -N -L 8000:localhost:8000 $ENCLAVE &      # then http://localhost:8000/v1 locally
 ```
 
-From `Host-CPU`, which holds no key for the enclave, forward your agent through it: `ssh -A ubuntu@<Host-CPU> "ssh ubuntu@<enclave ip> 'curl -s localhost:8000/v1/models'"`.
+From `Host-CPU`, which holds no key for the enclave, forward your SSH agent through it (start one first: `eval $(ssh-agent -s); ssh-add`): `ssh -A ubuntu@<Host-CPU> "ssh ubuntu@<enclave ip> 'curl -s localhost:8000/v1/models'"`.
 
 Request settings:
 
@@ -51,7 +51,7 @@ Request settings:
 
 ## The model is a setting
 
-A model is one file in `auditor/models/`, passed as `--env-file`. `qwen3.6-27b.env` is the default (Qwen3.6-27B, BF16, revision pinned, context 262,144 tokens). The file sets `MODEL_ID`, `MODEL_REVISION`, `MAX_MODEL_LEN`, `TOOL_CALL_PARSER`, `REASONING_PARSER`, and optionally `SERVED_MODEL_NAME`, `GPU_MEMORY_UTILIZATION`, `VLLM_EXTRA_ARGS`.
+A model is one file in `auditor/models/`, passed as `--env-file`. `qwen3.6-27b.env` is the default (Qwen3.6-27B, BF16, revision pinned, context 262,144 tokens). The file sets `MODEL_ID`, `MODEL_REVISION`, `MAX_MODEL_LEN`, `TOOL_CALL_PARSER`, `REASONING_PARSER`, and optionally `SERVED_MODEL_NAME`, `GPU_MEMORY_UTILIZATION`, `MAX_NUM_SEQS`, `VLLM_BATCH_INVARIANT`, `VLLM_EXTRA_ARGS`.
 
 To add a model (gpt-oss-120b is the planned alternative; it has not been tried): write its settings file with the exact repo id, a pinned commit, and the parsers its model card names; fetch it on the enclave with `bash /srv/auditor/stack/enclave/fetch-model.sh /srv/auditor/stack/models/<file>.env`; start as above with that file. **The disk is 100 GB and holds one model at a time** (see below).
 
@@ -68,12 +68,36 @@ To add a model (gpt-oss-120b is the planned alternative; it has not been tried):
 
 Rebuilding the machine from nothing: `bash auditor/enclave/setup.sh` on the enclave (directories, Docker's classic image store, `uv`), then `fetch-model.sh`, then start. The image is pulled by the first `up`.
 
-Disk: 96 GB usable, of which the OS takes 14 GB, the weights 52 GiB and the image about 22 GB. `setup.sh` switches Docker to the classic `overlay2` image store because the default containerd store also keeps the compressed layers (about 8 GB more), which would not fit. A second model does not fit next to Qwen3.6-27B: delete the old one from `/srv/auditor/hf-cache/hub` first, or grow the disk at the next resume (`jl resume <id> --storage <GB>`; it can only grow).
+Disk: 96 GB usable, of which the OS takes 14 GB, the weights 52 GiB and the image 26 GB, leaving about 6 GB free. `setup.sh` switches Docker to the classic `overlay2` image store because the default containerd store also keeps the compressed layers (about 8 GB more), which would not fit. A second model does not fit next to Qwen3.6-27B: delete the old one from `/srv/auditor/hf-cache/hub` first, or grow the disk at the next resume (`jl resume <id> --storage <GB>`; it can only grow).
 
 ## How long it takes
 
-Not measured yet.
+Measured on 2026-11-29 with vLLM v0.34.0 and Qwen3.6-27B:
+
+- Resume to SSH: under a minute.
+- `up` to healthy: about 2 minutes 10 seconds with the weights still in the page cache (load 51 GiB onto the GPU in 7 s, then about 40 s of profiling and about 1 minute of warm-up). Expect a few minutes more on the first start after a resume, when 52 GiB is read from disk. The idle watchdog only sees GPU utilisation, so touch `~/.spend-guard-keepalive` while you wait.
+- Context: `max_model_len` 262,144 tokens. GPU memory in use 88 GiB of 96; KV cache 34 GiB, enough for about two full-length sessions at once. `--max-num-seqs` is 8 (`MAX_NUM_SEQS`): vLLM's default of 1024 does not start, because each running sequence needs its own cache block for the model's linear-attention layers and only about 620 fit.
+- Speed: about 27 generated tokens per second for a single request (BF16, no speculative decoding).
+- First fetch, for the record: weights 55.6 GB in 3.5 minutes; image (7.9 GB compressed, 25.7 GB unpacked) in 6.5 minutes.
+
+Two things that are not as ADR-0005 assumes, both for a human to decide:
+
+- **Batch invariance cannot be used with this model.** With `VLLM_BATCH_INVARIANT=1` vLLM v0.34.0 refuses to start Qwen3.6-27B: `VLLM batch_invariant mode is not supported for GDN_ATTN`. The stack defaults it on; `qwen3.6-27b.env` turns it off.
+- **A fixed seed is not a replay.** Of the repeated request-and-seed pairs in the check below, most gave identical output, but one gave reasoning of a different length (130 against 143 characters, same tool call) when another request was running at the same time. That is what batch invariance being off would produce.
 
 ## Known vLLM tool-call parser issues: what reproduces here
 
-Not checked yet.
+Checked on 2026-11-29 with `auditor/enclave/toolcall_check.py` (vLLM v0.34.0, `--tool-call-parser qwen3_coder`, `--reasoning-parser qwen3`, thinking on, default sampling, seeds 1 to 3, each non-streaming and streaming; 18 runs). The output is on the enclave at `/srv/auditor/logs/toolcall-check.log`.
+
+| Issue | Here | Evidence |
+|---|---|---|
+| Well-formed tool call (baseline) | works | 6 of 6 from the enclave, and 2 of 2 from `Host-CPU` over a forwarded SSH tunnel: `read_file {"path": "src/train.py"}` |
+| Stripped whitespace in string arguments | **reproduces** | Asked for the text `"    return loss\n"`: 4 of 6 runs delivered `"    return loss"`. The four leading spaces survive; the trailing newline is lost. In the other 2 runs the model itself wrote a literal backslash and `n`. No run delivered the string intact. |
+| Dropped final parameter | does not reproduce | 6 of 6 runs of a four-parameter call kept all four, streaming included, also when the model changed their order |
+| Tool calls emitted inside reasoning | does not reproduce | 0 of 18 runs; every run had its reasoning in `reasoning` and exactly one call in `tool_calls` |
+
+For the description auditor:
+
+- Do not rely on a string argument's leading or trailing newlines reaching a tool. The read-only tools (read, grep, find, ls) take paths and patterns, where this rarely matters; a grep pattern that must end in a newline will not.
+- Whether the parser or the model drops the trailing newline was not separated: with `tool_choice: "none"` the response content was only `"\n\n"`, even with `skip_special_tokens: false`, so the raw call text was not visible. The reasoning shows the model intended the newline.
+- These are small samples of short, single-turn calls. The dropped-parameter and call-inside-reasoning issues are reported upstream for long or truncated outputs; a harness should still treat an assistant turn with no `tool_calls` and no content as a retry, and validate arguments against the tool's schema.
