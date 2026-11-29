@@ -65,13 +65,15 @@ class ActivationOracleEntry(unittest.TestCase):
         for default in ("lr=", "lora_r=", "lora_alpha=", "lora_dropout=", "max_grad_norm=", "num_epochs=",
                         "steering_coefficient=", "lora_target_modules="):
             self.assertNotIn(default, self.launcher_text)
-        for stated in ("learning rate 1e-5", "rank 64", "alpha 128", "dropout 0.05", "gradient clipping at 1.0",
+        for stated in ("learning rate 1e-5", "default weight decay, 0.01", "rank 64", "alpha 128", "dropout 0.05", "gradient clipping at 1.0",
                        "10% of the steps"):
             self.assertIn(stated, method)
         self.assertIn(f"decoder layer {run['HOOK_LAYER']}", method)
         self.assertIn("gradient_checkpointing=True", self.launcher_text)
         self.assertIn("gradient checkpointing", method)
         self.assertIn(f"still going {self.limit_seconds // 60} minutes after its launch is stopped", method)
+        self.assertIn("without the final adapter and the final evaluation", method)
+        self.assertIn("unless the time limit stops the run first", self.claims["outputs"])
 
     def test_the_model_claim_names_the_model_the_job_fetches(self):
         model = self.claims["model"]
@@ -103,6 +105,10 @@ class ActivationOracleEntry(unittest.TestCase):
         self.assertIn(f"{test} contexts ({test * len(run['LAYER_PERCENTS'])} examples", data)
         self.assertIn(f"the {test * len(run['LAYER_PERCENTS'])} test questions", self.claims["observation"])
         self.assertIn(f"the first {run['MAX_STEPS'] * run['TRAIN_BATCH_SIZE']:,} are trained on", data)
+        # The single-token test sets (2 questions per context) are built but not evaluated.
+        self.assertIn(f"({test * 2 * len(run['LAYER_PERCENTS'])} per dataset) are built and saved as well but never evaluated", data)
+        self.assertNotIn("set_seed", self.launcher_text)  # as upstream: the examples are built before the first seed
+        self.assertIn("differs from run to run", data)
         self.assertIn("LatentQA", data)
         self.assertIn(self.entry.repo["commit"], data)
         # The tasks of upstream's mixture that the reduced run leaves out, and their data.

@@ -77,6 +77,16 @@ Found by reading the code and confirmed on `dev-machine`:
 - **The hook adds, it does not replace.** `get_hf_activation_steering_hook`'s
   docstring says the residual is replaced; the code adds the rescaled vector
   to it. The method claim follows the code.
+- **The LatentQA examples are not seeded.** Upstream seeds the shuffle and
+  the classification loaders, but builds the datasets before its first
+  `set_seed`, and the LatentQA loader draws each example's positions and
+  layer from the global random state. So the 16,000 examples differ from run
+  to run, and the counts under Sizing (119 dropped, 8,720 and 7,280) are
+  those of one build. The launcher keeps upstream's order; the data claim
+  says so.
+- **The time limit can leave the run without its end.** It covers the whole
+  launcher, and a run stopped by it has no `checkpoints/final/` and no final
+  evaluation; the job still ends with exit code 0.
 - `num_train=100_000` on the LatentQA loader is upstream's and has no
   effect: the loader takes the whole training set, 64,840 examples.
 
