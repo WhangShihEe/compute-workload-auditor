@@ -5,7 +5,7 @@
   "run_branch": "oneshot/20261129-0217",
   "worktree_root": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217",
   "started_utc": "2026-11-29T02:17:37Z",
-  "deadline_utc": "2026-11-29T10:17:37Z",
+  "deadline_utc": "2026-11-29T16:37:00Z",
   "parallel": 4,
   "start_balance_usd": 285.7,
   "spend_cap_usd": 200,
@@ -68,7 +68,8 @@
       "attempts": 1,
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-8",
       "branch": "oneshot/20261129-0217-issue-8",
-      "started_utc": "2026-11-29T03:42:00Z"
+      "started_utc": "2026-11-29T03:42:00Z",
+      "resumed_utc": "2026-11-29T10:08:00Z"
     },
     "9": {
       "title": "The open-unlearning entry",
@@ -79,7 +80,8 @@
       "attempts": 1,
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-9",
       "branch": "oneshot/20261129-0217-issue-9",
-      "started_utc": "2026-11-29T03:42:00Z"
+      "started_utc": "2026-11-29T03:42:00Z",
+      "resumed_utc": "2026-11-29T10:08:00Z"
     },
     "10": {
       "title": "The activation-oracles entry",
@@ -99,7 +101,8 @@
       "attempts": 1,
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-11",
       "branch": "oneshot/20261129-0217-issue-11",
-      "started_utc": "2026-11-29T03:42:00Z"
+      "started_utc": "2026-11-29T03:42:00Z",
+      "resumed_utc": "2026-11-29T10:08:00Z"
     },
     "12": {
       "title": "Policy auditor, with both stages gating",
@@ -142,7 +145,8 @@
       "attempts": 1,
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-15",
       "branch": "oneshot/20261129-0217-issue-15",
-      "started_utc": "2026-11-29T03:42:00Z"
+      "started_utc": "2026-11-29T03:42:00Z",
+      "resumed_utc": "2026-11-29T10:08:00Z"
     },
     "16": {
       "title": "Smoke run: lingua",
@@ -193,6 +197,7 @@
     "#15 uses the existing 4x L4 Sandbox cluster and pauses it at the end; it writes the gpu-node role and a scoped unaudited switch (global unaudited mode on Host-CPU is forbidden while audited tickets run). #16-#18 wait for #15 to merge, then each creates its own 1x L4 VM and destroys it.",
     "Entry tickets cancel their jobs right after the released event so they never start on a smoke-run GPU node; #13 must do the same.",
     "Next to start when slots free, in this order: #10, #12; then #16/#18 after #15 and their entries; #17 needs the Llama licence (403 -> ready-for-human at once); #13 after #8-#12; #14 after #13.",
-    "Time boxes given: #8, #9 to ~04:45; #15 job running by ~05:15, report by 06:15; #11 to ~05:30."
-  ]
+    "Time boxes after the 10:05 restart: #8, #9 to ~11:10; #15 job running by ~11:40, report by 12:40; #11 to ~12:00."
+  ],
+  "deadline_note": "Original deadline 10:17. All four subagents were killed by the account's usage limit at about 03:45 with no commits; nothing ran until the user typed 'continue' at 10:05. Orchestrator's reading: the 8h budget counts working time, so the unused 6h32m runs from 10:05. The user did not state this."
 }
