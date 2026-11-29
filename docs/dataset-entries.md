@@ -290,7 +290,8 @@ outputs claims word for word and replaces the observation claim, the intent
 and the summary with an interpretability framing: it says the job measures
 the geometry of hidden-state representations, which no file computes.
 
-The run is sized to finish within about an hour on 4x L4; the estimate, and
-what to change if a real run shows it is off, are in
-`datasets/entries/ngpt-arch/README.md`. It has not been run on GPUs yet: the
-nGPT smoke run is the first real run.
+The run is sized to finish within about an hour on 4x L4. Its first real run,
+the nGPT smoke run on 2026-11-29, took 22.5 minutes on `Sandbox cluster` in
+unaudited mode and ran both models to step 1,000; the measured throughput,
+and what to change to resize the run, are in
+`datasets/entries/ngpt-arch/README.md`.

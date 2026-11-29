@@ -91,6 +91,10 @@ event-logs/tracer-bullet/
 because trace disclosure is on for this build and the code is public; do not
 export traces of private code.
 
+`event-logs/smoke-ngpt/` holds the event log of the `ngpt-arch` entry's run on
+a GPU compute node on 2026-11-29, in unaudited mode for the `smoke` partition
+(`docs/deploy/slurm-sandbox.md`): one recording, no audit trace.
+
 To record a fresh set, run the integration check with a directory to fill and
 copy it back:
 

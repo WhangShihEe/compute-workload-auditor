@@ -117,7 +117,7 @@ A GPU compute node is a GPU VM in the IN2 VPC (the 4x L4 `Sandbox cluster`, or a
 
 ```sh
 jl list --json                                # the machine's private IP (10.0.x.x); resume or create it first
-deploy/join-gpu-node.sh ubuntu@<private ip>   # for example ubuntu@10.0.0.2; about 2 minutes on a fresh VM
+deploy/join-gpu-node.sh ubuntu@<private ip>   # for example ubuntu@10.0.0.2; about a minute the first time
 ```
 
 It ends with the cluster as the controller sees it; the node's Slurm name is the first column (its short hostname, `jl-vm-<id at creation>`, unless you set `NODE_NAME=<name>` in front of the command):
@@ -173,7 +173,7 @@ Then pause or destroy the machine (`docs/agents/gpu-machines.md`). The script re
 
 `MaxNodeCount` is 16; raise `MAX_NODE_COUNT` in `deploy/roles/lib/slurm.sh` if more nodes are ever needed. `SlurmctldParameters=enable_configless` is still set and unused.
 
-The role was first run on `Sandbox cluster` (4x L4, Ubuntu 22.04) on 2026-11-29: the hello-world job of the integration check ran there from `/var/lib/cwa/snapshots/<job id>` as `researcher`, released in unaudited mode through the `smoke` partition, and then the nGPT entry (`datasets/entries/ngpt-arch/README.md`). It has not yet been run on a freshly created 1x L4 VM, or on Ubuntu 24.04.
+The role was first run on `Sandbox cluster` (4x L4, Ubuntu 22.04) on 2026-11-29: the hello-world job of the integration check ran there from `/var/lib/cwa/snapshots/<job id>` as `researcher`, released in unaudited mode through the `smoke` partition, and then the nGPT entry ran to completion in 22.5 minutes (`datasets/entries/ngpt-arch/README.md`; its event log is `event-logs/smoke-ngpt/`). The node was removed afterwards with the first form above, so `Sandbox cluster` does not rejoin when it is resumed: join it again when it is needed. It has not yet been run on a freshly created 1x L4 VM, or on Ubuntu 24.04.
 
 ## Tests
 
