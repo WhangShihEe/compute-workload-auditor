@@ -17,8 +17,10 @@
 # The job's comment carries "bundle=sha256:<hex> submission=<id>", which is
 # what job_submit checks. What is submitted is not the batch script itself but
 # its #SBATCH lines followed by a call to cwa-job, which runs the sealed batch
-# script from a read-only snapshot of the bundle. Prints the job id on stdout;
-# the job stays held until the gatekeeper acts.
+# script from a read-only snapshot of the bundle. As with sbatch, the job's
+# output file is relative to the directory cwa-submit is run from: run it from
+# outside <dir>, or the output is sealed into the next bundle. Prints the job
+# id on stdout; the job stays held until the gatekeeper acts.
 #
 # Installed as /usr/local/bin/cwa-submit by deploy/roles/controller.sh.
 set -euo pipefail
@@ -92,7 +94,7 @@ wrapper="$wrapper_dir/$(basename "$script")"
 } >"$wrapper"
 
 # Submit. job_submit holds every job it accepts, so acceptance means held.
-job=$(cd "$dir" && sbatch --parsable --comment="bundle=$digest submission=$submission" "$@" "$wrapper")
+job=$(sbatch --parsable --comment="bundle=$digest submission=$submission" "$@" "$wrapper")
 job=${job%%;*}
 event "$submission" held "\"bundle_digest\":\"$digest\",\"job_id\":$job"
 

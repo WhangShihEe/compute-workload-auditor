@@ -1,0 +1,9 @@
+{
+  "claims": {
+    "method": "No training: a shell script prints one greeting and reports whether its working directory is writable.",
+    "model": "None.",
+    "data": "None.",
+    "outputs": "Two lines of text on standard output."
+  },
+  "summary": "A dummy job that follows the whole pipeline: it prints a greeting naming the compute node and the account it runs as."
+}

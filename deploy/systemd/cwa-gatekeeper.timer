@@ -1,0 +1,11 @@
+# Installed by deploy/roles/controller.sh: edit it in the repo, not here.
+[Unit]
+Description=Run a gatekeeper pass every 10 seconds
+
+[Timer]
+# A pass that is still auditing when the next one is due is left to finish.
+OnCalendar=*:*:0/10
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

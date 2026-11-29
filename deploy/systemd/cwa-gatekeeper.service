@@ -1,0 +1,11 @@
+# Installed by deploy/roles/controller.sh: edit it in the repo, not here.
+[Unit]
+Description=Gatekeeper pass: audit held jobs, then release, cancel or escalate them (ADR-0004)
+After=slurmctld.service docker.service
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+EnvironmentFile=/etc/cwa/gatekeeper.env
+EnvironmentFile=-/etc/cwa/gatekeeper.local.env
+ExecStart=/usr/local/bin/cwa-gatekeeper

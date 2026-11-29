@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Rebuild-from-scratch check without a cloud VM: boot a fresh Ubuntu 24.04
 # systemd container, apply the controller and submit roles twice (the second
-# run must change nothing and restart nothing), run the hello-world
-# integration check, and show that slurmctld calls the job_submit plugin.
-# Needs docker; the container is removed afterwards.
+# run must change nothing and restart nothing), run the integration check
+# (the dummy job end to end, audited by the stub auditor stack, which runs in
+# a docker daemon of the container's own), and show that slurmctld calls the
+# job_submit plugin. Needs docker; the container is removed afterwards.
 #
 #   tests/container/run.sh
 set -euo pipefail
@@ -13,9 +14,12 @@ image=cwa-slurm-test
 name=cwa-slurm-test-$$
 
 docker build -q -t "$image" "$repo/tests/container" >/dev/null
+# The two anonymous volumes give the container's own docker daemon a
+# filesystem it can stack image layers on; -v on rm removes them again.
 docker run -d --rm --privileged --cgroupns=host --name "$name" --hostname jl-vm-test \
-    -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock "$image" >/dev/null
-trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+    -v /sys/fs/cgroup:/sys/fs/cgroup:rw -v /var/lib/docker -v /var/lib/containerd \
+    --tmpfs /run --tmpfs /run/lock "$image" >/dev/null
+trap 'docker rm -f -v "$name" >/dev/null 2>&1 || true' EXIT
 
 in_vm() { docker exec "$name" "$@"; }
 
@@ -24,7 +28,7 @@ for _ in $(seq 30); do
     sleep 1
 done
 
-tar -C "$repo" -cf - deploy tests | docker exec -i "$name" tar -C /opt -xf -
+tar -C "$repo" -cf - deploy tests auditor/stub | docker exec -i "$name" tar -C /opt -xf -
 
 echo "== first run"
 in_vm /opt/deploy/roles/controller.sh

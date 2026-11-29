@@ -43,9 +43,8 @@ def audit(in_dir, decision, disclose):
         # displays a trace has something to show. The quote is why a trace is
         # confidential: it repeats the bundle's code.
         evidence = [
-            {"claim": name, "file": files[0], "line": 1, "quote": first_line(in_dir / "bundle" / files[0])}
-            for name in names
-            if files
+            {"claim": name, "file": file, "line": 1, "quote": first_line(in_dir / "bundle" / file)}
+            for name, file in zip(names, files * len(names))
         ]
         trace = {
             "auditor": "stub",
