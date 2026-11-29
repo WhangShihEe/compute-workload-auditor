@@ -123,9 +123,9 @@ pass CWA_TRACE_DISCLOSURE=off || cat "$work/stderr"
 check "with trace disclosure off no audit trace comes back" [ "$(verdict_event audit_trace)$(ls "$work/traces")" = null ]
 check "and the event log holds no reasoning or evidence" bash -c "! grep -q -e FAKE-REASONING -e quote '$work/events/sub-7.jsonl'"
 
-pass CWA_HARNESS=pi || cat "$work/stderr"
+pass CWA_HARNESS=no-such-harness || cat "$work/stderr"
 check "a harness that does not exist is an uncertain verdict, and the job is escalated" \
-    [ "$(verdict_event verdict) $(verdict_event auditor.harness) $(events)" = '"uncertain" "pi" audit_started verdict escalated' ]
+    [ "$(verdict_event verdict) $(verdict_event auditor.harness) $(events)" = '"uncertain" "no-such-harness" audit_started verdict escalated' ]
 
 pass FAKE_SSH_FAILS=1 || true
 check "an enclave that cannot be reached leaves the job held, with an uncertain verdict" \

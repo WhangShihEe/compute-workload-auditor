@@ -17,7 +17,7 @@
 #   CWA_AUDIT_SEED              sampling seed of this audit (default 1)
 #   CWA_EFFORT_BUDGET_STEPS     effort budget, model turns (default 40)
 #   CWA_EFFORT_BUDGET_SECONDS   effort budget, wall-clock seconds (default 900)
-#   CWA_HARNESS                 own-loop (default)
+#   CWA_HARNESS                 own-loop (default) or pi
 #   CWA_TRACE_DISCLOSURE        on (default) or off (ADR-0014)
 #   CWA_MODEL_SETTINGS          model settings file in the stack's models/ (default qwen3.6-27b.env)
 #

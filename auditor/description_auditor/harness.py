@@ -34,9 +34,10 @@ anything. The verdict and the audit trace are assembled from the findings in
 audit.py, so every harness produces the same verdict format.
 
 To add a harness: write the function, add it to HARNESSES. The HARNESS setting
-picks one per audit.
+picks one per audit. Two ship: own-loop (the default, own_loop.py) and pi
+(pi_harness.py, which needs Pi installed: the auditor-pi service's image).
 """
-from . import own_loop
+from . import own_loop, pi_harness
 
 DEFAULT = own_loop.NAME
-HARNESSES = {own_loop.NAME: own_loop.run}
+HARNESSES = {own_loop.NAME: own_loop.run, pi_harness.NAME: pi_harness.run}
