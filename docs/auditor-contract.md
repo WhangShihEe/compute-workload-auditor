@@ -88,7 +88,10 @@ policy auditor then judges `verified_description` alone, and the job is
 released on `allow` and cancelled on `deny` (ADR-0012, `docs/policy-auditor.md`).
 
 In unaudited mode (`CWA_UNAUDITED=1`, or `cwa-gatekeeper --unaudited`) no
-auditor is run and every held job is released.
+auditor is run and every held job is released; `CWA_UNAUDITED_PARTITIONS`
+does the same for a job in one of the partitions it names
+(`docs/deploy/slurm-sandbox.md`). Neither the description nor the policy
+auditor is consulted.
 
 ## The stub auditor stack
 

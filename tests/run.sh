@@ -4,9 +4,10 @@
 #   tests/run.sh              syntax, lint (if shellcheck is installed), unit tests
 #                             (the stub auditor stack's needs docker, else it is skipped),
 #                             and the replay page's (tests/replay/run.sh; node or docker)
-#   tests/run.sh --container  the above, plus a from-scratch rebuild in docker, and the
-#                             description auditor's stack through the pipeline there
-#                             with a fake model (no enclave)
+#   tests/run.sh --container  the above, plus a from-scratch rebuild in docker (with the
+#                             policy stage against a fake model), and the description
+#                             auditor's stack through the pipeline there with a fake
+#                             model (no enclave), alone and then followed by the policy stage
 #
 # The real description auditor, with the real model on Auditor enclave, is separate
 # (docs/description-auditor.md): auditor/audit_entry.py and tests/container/auditor_pipeline.sh.

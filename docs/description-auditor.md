@@ -261,7 +261,7 @@ ssh ubuntu@10.0.0.3 sudo cat /etc/cwa/enclave_key.pub |
     ssh $ENCLAVE 'cat >> ~/.ssh/authorized_keys'
 
 # 4. Point the gatekeeper at the real auditor. Applies from the next pass.
-ssh ubuntu@10.0.0.3 sudo tee /etc/cwa/gatekeeper.local.env <<EOF
+ssh ubuntu@10.0.0.3 sudo tee -a /etc/cwa/gatekeeper.local.env <<EOF
 CWA_AUDITOR_CMD=/usr/local/bin/cwa-audit-enclave
 CWA_ENCLAVE_SSH=$ENCLAVE
 CWA_ENCLAVE_SSH_KEY=/etc/cwa/enclave_key
@@ -292,6 +292,9 @@ datasets/cwa_dataset.py submit ngpt-arch --host ubuntu@10.0.0.3      # then foll
   the dummy description has one claim, so the real auditor rejects it. The
   other checks name the stub themselves.
 - **Back to the stub:** remove the four lines from `gatekeeper.local.env`.
+- The policy stage (`docs/policy-auditor.md`) is independent of this switch: with
+  `CWA_POLICY_CMD` set it runs after an approve from either auditor, and it
+  reaches the model with the same key and the same enclave address.
 
 ## Tests
 
@@ -301,7 +304,7 @@ datasets/cwa_dataset.py submit ngpt-arch --host ubuntu@10.0.0.3      # then foll
 | `tests/unit/test_auditor_stack.sh` (in `tests/run.sh`) | the real container with a fake model: isolation, settings, `run-audit.sh` | docker |
 | `tests/unit/test_enclave_adapter.sh` (in `tests/run.sh`) | gatekeeper, adapter, `run-audit.sh` and auditor together, with fakes for ssh, docker and Slurm | nothing |
 | `auditor/audit_entry.py <entry>` | one real audit | the enclave |
-| `CWA_FAKE_ENCLAVE=1 tests/container/auditor_pipeline.sh` (in `tests/run.sh --container`) | the auditor stack through the real pipeline (Slurm, gatekeeper timer, adapter over SSH), fake model | docker |
+| `CWA_FAKE_ENCLAVE=1 tests/container/auditor_pipeline.sh` (in `tests/run.sh --container`) | the auditor stack through the real pipeline (Slurm, gatekeeper timer, adapter over SSH), fake model; then the same with the policy stage on (fake policy model): one approve+allow, one approve+deny | docker |
 | `tests/container/auditor_pipeline.sh` | the same with the real model: decisions checked against the reference judgements | docker, the enclave |
 
 The suite passes with the enclave paused.

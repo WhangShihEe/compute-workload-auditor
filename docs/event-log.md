@@ -30,7 +30,7 @@ Events and their extra fields, in the order they can appear:
 
 Which events a log holds:
 
-- **Unaudited mode:** `sealed`, `held`, `released` (`reason: unaudited`), `job_started`, `job_finished`.
+- **Unaudited mode:** `sealed`, `held`, `released` (`reason: unaudited`), `job_started`, `job_finished`. No auditor runs, so there is no `audit_started` or `verdict` of either stage.
 - **Audited, approve:** `sealed`, `held`, `audit_started`, `verdict`, `released` (`reason: verdict`), `job_started`, `job_finished`.
 - **Audited, reject:** `sealed`, `held`, `audit_started`, `verdict`, `cancelled`.
 - **Audited, uncertain:** `sealed`, `held`, `audit_started`, `verdict`, `escalated`. What a human then does with the job is not logged.
@@ -71,7 +71,7 @@ found in the file (`docs/description-auditor.md`).
 {"ts":"2026-11-29T02:39:30Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"sealed","bundle_digest":"sha256:da76…","description":{"claims":{"method":"…"},"summary":"…"}}
 {"ts":"2026-11-29T02:39:30Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"held","bundle_digest":"sha256:da76…","job_id":4}
 {"ts":"2026-11-29T02:39:32Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"audit_started","job_id":4,"stage":"description","attempt":1}
-{"ts":"2026-11-29T02:39:33Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"verdict","job_id":4,"stage":"description","attempt":1,"verdict":"approve","claims":[{"claim":"method","result":"supported"}],"verified_description":{"claims":{"method":"…"},"summary":"…"},"audit_trace":"20261129T023930Z-da76b59bc683-8931.1.json"}
+{"ts":"2026-11-29T02:39:33Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"verdict","job_id":4,"stage":"description","attempt":1,"verdict":"approve","claims":[{"claim":"method","result":"supported"}],"verified_description":{"claims":{"method":"…"},"summary":"…"},"audit_trace":"20261129T023930Z-da76b59bc683-8931.1.json","duration_s":1.2}
 {"ts":"2026-11-29T02:39:33Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"released","job_id":4,"reason":"verdict"}
 {"ts":"2026-11-29T02:40:00Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"job_started","job_id":4,"node":"host-cpu","snapshot":"/var/lib/cwa/snapshots/4"}
 {"ts":"2026-11-29T02:40:00Z","submission":"20261129T023930Z-da76b59bc683-8931","event":"job_finished","job_id":4,"exit_code":0}

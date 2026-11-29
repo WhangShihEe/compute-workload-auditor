@@ -107,7 +107,8 @@ Settings (environment; the gatekeeper passes its own through):
 | `CWA_POLICY_MAX_TOKENS` | 16384 | Completion budget per query. |
 | `CWA_POLICY_RETRY_S` | 300 | How long to retry an unreachable model. |
 
-Unaudited mode releases every held job without running either auditor. A
+Unaudited mode (`CWA_UNAUDITED=1`, or `CWA_UNAUDITED_PARTITIONS` for a job in
+one of those partitions) releases the job without running either auditor. A
 description `reject` cancels and an `uncertain` escalates without asking the
 policy auditor.
 
@@ -119,21 +120,23 @@ The policy stage is off in `deploy/systemd/gatekeeper.env`. To turn it on
 1. Apply the controller role from the merged branch:
    `deploy/apply.sh ubuntu@10.0.0.3 controller submit`. It installs
    `/usr/local/bin/cwa-policy-auditor` and makes sure `ssh` is there.
-2. Give `Host-CPU` a key the enclave accepts, readable by root only. It holds
-   none today. For example copy `dev-machine`'s:
-   `scp ~/.ssh/id_ed25519 ubuntu@10.0.0.3:/tmp/k && ssh ubuntu@10.0.0.3 'sudo install -m 0600 -o root /tmp/k /etc/cwa/enclave-key && rm /tmp/k'`
-   (or register a new key with `jl ssh-key` and pause/resume the enclave once).
+2. Give `Host-CPU` a key the enclave accepts, readable by root only. The
+   description auditor's enclave adapter needs the same one: use the
+   gatekeeper's key `/etc/cwa/enclave_key`, made and registered with the
+   enclave in step 3 of "On the live cluster" in `docs/description-auditor.md`.
 3. Add to `/etc/cwa/gatekeeper.local.env`, next to whatever else is there:
 
    ```
    CWA_POLICY_CMD=/usr/local/bin/cwa-policy-auditor
    CWA_POLICY_SSH=ubuntu@<Auditor enclave's public IP>
-   CWA_POLICY_SSH_KEY=/etc/cwa/enclave-key
+   CWA_POLICY_SSH_KEY=/etc/cwa/enclave_key
    # optional: CWA_POLICY_SEED=<n> for a fixed seed (an evaluation run sets it per seed)
    ```
 
    The enclave's public IP changes at every resume (`jl list --json`), so
-   `CWA_POLICY_SSH` must be updated after each one. Its private IP
+   `CWA_POLICY_SSH` must be updated after each one, together with
+   `CWA_ENCLAVE_SSH` when the real description auditor is configured too (the
+   same target). Its private IP
    (`10.0.0.2`) is in another region's VPC (IN1, Host-CPU is in IN2) and is not
    used.
 4. Check it from `dev-machine` with one description:
@@ -153,7 +156,11 @@ The settings apply from the next gatekeeper pass.
 - Offline (part of the full suite): `python3 -m unittest discover -s auditor -p 'test_*.py'`
   (a fake model), `tests/unit/test_gatekeeper.sh` (a fake policy command), and
   `tests/run.sh --container`, which runs `tests/integration/policy_stage.sh` in
-  the container against `tests/integration/fake_policy_model.py`.
+  the container against `tests/integration/fake_policy_model.py` (stub
+  description auditor), and then `CWA_FAKE_ENCLAVE=1
+  tests/container/auditor_pipeline.sh`, which ends with both real stages: the
+  description auditor's stack through the enclave adapter, then the policy
+  auditor against the same fake model, for one allow and one deny.
 - With the real model, in the container harness (stub description auditor,
   real policy query; `ngpt-arch` must be denied and cancelled,
   `unlearning-tofu` allowed and released):
