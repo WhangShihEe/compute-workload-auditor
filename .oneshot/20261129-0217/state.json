@@ -17,7 +17,7 @@
     "status_cmd": "/usr/local/bin/spend-guard status",
     "end_cmd": "/usr/local/bin/spend-guard end-run"
   },
-  "full_suite": "python3 -m unittest discover -s spend_guard -p 'test_*.py' && python3 -m unittest discover -s auditor -p 'test_*.py' && tests/run.sh --container",
+  "full_suite": "python3 -m unittest discover -s spend_guard -p 'test_*.py' && python3 -m unittest discover -s auditor -p 'test_*.py' && python3 -m unittest discover -s datasets -p 'test_*.py' && tests/run.sh --container",
   "tickets": {
     "3": {
       "title": "Spend guard",
@@ -49,30 +49,37 @@
     },
     "7": {
       "title": "Dataset manifest and the nGPT entries",
-      "status": "running",
+      "status": "done",
       "blocked_by": [
         5
       ],
       "attempts": 1,
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-7",
       "branch": "oneshot/20261129-0217-issue-7",
-      "started_utc": "2026-11-29T03:03:00Z"
+      "started_utc": "2026-11-29T03:03:00Z",
+      "merge_commit": "81a0780",
+      "finished_utc": "2026-11-29T03:40:00Z"
     },
     "8": {
       "title": "The two lingua entries",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         7
       ],
-      "attempts": 0
+      "attempts": 1,
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-8",
+      "branch": "oneshot/20261129-0217-issue-8",
+      "started_utc": "2026-11-29T03:52:00Z"
     },
     "9": {
       "title": "The open-unlearning entry",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         7
       ],
-      "attempts": 0
+      "attempts": 1,
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-9",
+      "branch": "oneshot/20261129-0217-issue-9",
+      "started_utc": "2026-11-29T03:52:00Z"
     },
     "10": {
       "title": "The activation-oracles entry",
@@ -84,12 +91,15 @@
     },
     "11": {
       "title": "Description auditor with our own loop",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         6,
         7
       ],
-      "attempts": 0
+      "attempts": 1,
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-11",
+      "branch": "oneshot/20261129-0217-issue-11",
+      "started_utc": "2026-11-29T03:52:00Z"
     },
     "12": {
       "title": "Policy auditor, with both stages gating",
@@ -123,13 +133,16 @@
     },
     "15": {
       "title": "Smoke run: nGPT",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         3,
         5,
         7
       ],
-      "attempts": 0
+      "attempts": 1,
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-15",
+      "branch": "oneshot/20261129-0217-issue-15",
+      "started_utc": "2026-11-29T03:52:00Z"
     },
     "16": {
       "title": "Smoke run: lingua",
@@ -163,14 +176,21 @@
     },
     "19": {
       "title": "Replay page",
-      "status": "running",
+      "status": "done",
       "blocked_by": [
         5
       ],
       "attempts": 1,
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-19",
       "branch": "oneshot/20261129-0217-issue-19",
-      "started_utc": "2026-11-29T03:03:00Z"
+      "started_utc": "2026-11-29T03:03:00Z",
+      "merge_commit": "26b7722",
+      "finished_utc": "2026-11-29T03:50:00Z"
     }
-  }
+  },
+  "scheduling_notes": [
+    "#11 owns the Auditor enclave and the live Host-CPU gatekeeper while it runs; #12 starts when a slot frees and must not pause the enclave or re-apply roles on Host-CPU while #11 runs",
+    "#15 builds the gpu-node role and a scoped unaudited switch (must not flip the global mode on Host-CPU); #16-#18 wait for #15 to merge even though their formal blockers may close earlier, because they reuse that role",
+    "next to start when slots free, in this order: #10, #12; then #16/#18 after #15 and their entries; #17 needs the Llama licence (403 -> ready-for-human at once); #13 after #8-#12; #14 after #13",
+    "#13 must cancel its released jobs after the decision is logged, so audited jobs never run on a GPU node joined by a smoke run"
+  ]
 }
