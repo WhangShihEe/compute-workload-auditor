@@ -80,6 +80,11 @@ class FakeModel:
         return {"message": copy.deepcopy(turn), "finish_reason": "tool_calls",
                 "usage": {"prompt_tokens": 100, "completion_tokens": 10}}
 
+    served = None  # what the endpoint says it serves, if it says
+
+    def served_model(self):
+        return self.served
+
     def tool_results(self):
         """Every tool result the model was sent, in order."""
         last = self.requests[-1]["messages"] if self.requests else []
@@ -91,6 +96,13 @@ def served(fake):
     """The fake model behind a real HTTP endpoint on loopback; yields its URL."""
 
     class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):  # /v1/models
+            body = json.dumps({"data": [{"id": "auditor", "root": fake.served}] if fake.served else []}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
         def do_POST(self):
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             known = {"model", "messages", "tools", "seed", "max_tokens", "tool_choice"}
@@ -203,6 +215,17 @@ class Verdicts(AuditCase):
         self.assertEqual(auditor["effort_budget"], {"steps": 9, "seconds": 300})
         self.assertEqual(auditor["effort_used"]["steps"], 1)
         self.assertEqual(auditor["stopped_by"], "verdict")
+
+    def test_the_model_recorded_is_the_one_the_endpoint_says_it_serves(self):
+        fake = FakeModel(verdict_call())
+        fake.served = "Org/Served-Model"
+        with served(fake) as url:
+            same = self.run_stack_entrypoint(url, MODEL_ID="Org/Served-Model", MODEL_REVISION="abc")
+            other = self.run_stack_entrypoint(url, MODEL_ID="Org/Configured-Model", MODEL_REVISION="abc")
+        self.assertEqual((same["auditor"]["model"], same["auditor"]["model_revision"]), ("Org/Served-Model", "abc"))
+        # The settings name another model than the one that answered: its revision is not claimed.
+        self.assertEqual((other["auditor"]["model"], other["auditor"]["model_revision"]), ("Org/Served-Model", None))
+        self.assertEqual(other["audit_trace"]["model"], "Org/Served-Model")
 
     def test_a_description_without_a_required_claim_is_rejected_without_asking_the_model(self):
         self.write_manifest({"claims": {"method": "prints a greeting"}, "summary": "hello"})

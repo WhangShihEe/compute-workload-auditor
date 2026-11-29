@@ -76,8 +76,8 @@ audit AUDIT_SEED=4 EFFORT_BUDGET_STEPS=6 || cat "$work/stderr"
 check "the stack approves when every claim is supported" [ "$(field verdict)" = '"approve"' ]
 check "the evidence was checked against the bundle" \
     [ "$(field audit_trace.evidence.0)" = '{"claim": "method", "file": "job.sbatch", "line": 1, "quote": "#!/bin/bash", "found": true}' ]
-check "the verdict records the harness, the served model and the audit's seed and effort budget" \
-    [ "$(field auditor.harness) $(field auditor.model) $(field auditor.seed) $(field auditor.effort_budget.steps)" = '"own-loop" "Qwen/Qwen3.6-27B" 4 6' ]
+check "the verdict records the harness, the model that answered and the audit's seed and effort budget" \
+    [ "$(field auditor.harness) $(field auditor.model) $(field auditor.seed) $(field auditor.effort_budget.steps)" = '"own-loop" "fake-model" 4 6' ]
 check "the audit leaves nothing behind" [ -z "$(ls "$work/audits")" ]
 audit TRACE_DISCLOSURE=off || true
 check "with trace disclosure off there is no audit trace" [ "$(field audit_trace)" = null ]

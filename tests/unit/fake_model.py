@@ -35,10 +35,12 @@ def turn(request):
 
 
 class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):  # /health
+    def do_GET(self):  # /health, and /v1/models: what it says it serves
+        body = json.dumps({"data": [{"id": "auditor", "root": "fake-model"}]}).encode()
         self.send_response(200)
-        self.send_header("Content-Length", "0")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))

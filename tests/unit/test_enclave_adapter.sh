@@ -108,7 +108,7 @@ check "the verdict event has a result for each claim of the plan" \
 check "the verdict event records the time the audit took" \
     python3 -c 'import sys; d = float(sys.argv[1]); sys.exit(0 if 0 < d < 60 else 1)' "$(verdict_event duration_s)"
 check "the verdict event records the harness and the model that gave the verdict" \
-    [ "$(verdict_event auditor.harness) $(verdict_event auditor.model)" = '"own-loop" "Qwen/Qwen3.6-27B"' ]
+    [ "$(verdict_event auditor.harness) $(verdict_event auditor.model)" = '"own-loop" "fake-model"' ]
 check "the seed and the effort budget set for the gatekeeper reach the auditor" \
     [ "$(verdict_event auditor.seed) $(verdict_event auditor.effort_budget)" = '5 {"steps": 7, "seconds": 60}' ]
 check "the audit trace is kept out of the event log, in its own file" \

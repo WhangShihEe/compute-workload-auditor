@@ -18,6 +18,16 @@ class ChatModel:
         self.url = url.rstrip("/")
         self.name = name
 
+    def served_model(self):
+        """What the endpoint says it serves (vLLM: the model's repository id), or None if it does not say."""
+        try:
+            with urllib.request.urlopen(self.url + "/models", timeout=10) as response:
+                listed = json.load(response)["data"]
+            entry = next((m for m in listed if m.get("id") == self.name), listed[0])
+            return str(entry.get("root") or entry["id"])
+        except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+            return None
+
     def complete(self, messages, tools, seed, timeout, max_tokens=None, tool_choice=None):
         """One chat completion. Returns {"message", "finish_reason", "usage"}; raises ModelError."""
         request = {"model": self.name, "messages": messages, "tools": tools, "seed": seed}

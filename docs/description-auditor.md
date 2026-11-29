@@ -107,7 +107,7 @@ adapter (`cwa-audit-enclave`) turns into it. All are per audit.
 | `EFFORT_BUDGET_SECONDS` | `CWA_EFFORT_BUDGET_SECONDS` | 900 | Effort budget: wall-clock seconds. |
 | `HARNESS` | `CWA_HARNESS` | `own-loop` | Which harness runs the audit. |
 | `TRACE_DISCLOSURE` | `CWA_TRACE_DISCLOSURE` | `on` | `off` leaves the audit trace out. |
-| `MODEL_SETTINGS` (of `run-audit.sh`) | `CWA_MODEL_SETTINGS` | `qwen3.6-27b.env` | The model settings file in `auditor/models/`; its `MODEL_ID` and `MODEL_REVISION` are what the verdict records as the model. |
+| `MODEL_SETTINGS` (of `run-audit.sh`) | `CWA_MODEL_SETTINGS` | `qwen3.6-27b.env` | The model settings file in `auditor/models/` that the model was started with. The verdict records as `model` what the endpoint itself says it serves (`/v1/models`), and this file's `MODEL_REVISION` only if its `MODEL_ID` is that model. |
 
 Sampling is the model's own recommended defaults: a request names the seed and
 nothing else, and vLLM applies the model's `generation_config.json`.
@@ -225,8 +225,8 @@ is then its own "enclave" (sshd, the auditor stack in its docker daemon) and
 `tests/unit/fake_model.py` stands in for vLLM. That shows the whole path
 (seal, hold, gatekeeper, adapter over SSH, the auditor container, release)
 without the enclave; the fake model finds every claim supported, so it says
-nothing about the auditor's judgement. The verdict still names the model of
-the settings file, which is what the stack is configured to serve.
+nothing about the auditor's judgement. Its verdicts record the model as
+`fake-model`.
 
 ### On the live cluster: switching the gatekeeper from the stub
 

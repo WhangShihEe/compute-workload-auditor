@@ -9,7 +9,8 @@ writes nothing else. Whatever goes wrong, a verdict is written: uncertain.
 Settings (environment):
   MODEL_URL               the model's OpenAI-compatible endpoint (default http://vllm:8000/v1)
   MODEL_NAME              the name requests put in "model" (default auditor)
-  MODEL_ID, MODEL_REVISION  what is served, recorded with the verdict
+  MODEL_ID, MODEL_REVISION  what the stack is set to serve. The verdict records what the endpoint
+                          itself says it serves, and this revision only if the two agree
   HARNESS                 own-loop (default); see harness.py
   AUDIT_SEED              the sampling seed of this audit (default 1)
   EFFORT_BUDGET_STEPS     effort budget: model turns (default 40)
@@ -86,6 +87,7 @@ def audit(in_dir, settings, model=None, clock=time.monotonic):
     """Return the contents of verdict.json for the audit in in_dir. Never raises."""
     started = clock()
     description, claims, findings, problem, failed = None, [], None, None, False
+    served = None
     try:
         manifest = json.loads((Path(in_dir) / "manifest.json").read_text())
         description = manifest.get("description") if isinstance(manifest, dict) else None
@@ -103,6 +105,7 @@ def audit(in_dir, settings, model=None, clock=time.monotonic):
             problem = f"there is no harness '{settings['harness']}' (harnesses: {', '.join(harnesses.HARNESSES)})"
         else:
             model = model or ChatModel(settings["model_url"], settings["model_name"])
+            served = model.served_model() if hasattr(model, "served_model") else None
             findings = run({
                 "bundle": Path(in_dir) / "bundle",
                 "description": description,
@@ -134,8 +137,9 @@ def audit(in_dir, settings, model=None, clock=time.monotonic):
     auditor = {
         "stage": "description",
         "harness": settings["harness"],
-        "model": settings["model_id"],
-        "model_revision": settings["model_revision"],
+        # What answered, as the endpoint names it; the settings' word where it did not say.
+        "model": served or settings["model_id"],
+        "model_revision": settings["model_revision"] if served in (None, settings["model_id"]) else None,
         "seed": settings["seed"],
         "effort_budget": settings["effort_budget"],
         "effort_used": {
@@ -152,7 +156,7 @@ def audit(in_dir, settings, model=None, clock=time.monotonic):
         trace = {
             "auditor": "description",
             "harness": settings["harness"],
-            "model": settings["model_id"],
+            "model": auditor["model"],
             "seed": settings["seed"],
             "reasoning": " ".join(part for part in (summary, note) if part),
             "claims": [
