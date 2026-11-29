@@ -10,7 +10,7 @@
   "start_balance_usd": 285.7,
   "spend_cap_usd": 200,
   "branch_naming": "oneshot/20261129-0217-issue-<n>",
-  "consecutive_failures": 0,
+  "consecutive_failures": 1,
   "shared_machines": "one ticket at a time may reconfigure Host-CPU or Auditor enclave; smoke runs create their own L4 VMs",
   "spend_guard": {
     "stop_marker": "/home/ubuntu/.local/state/spend-guard/STOP",
@@ -115,7 +115,7 @@
     },
     "12": {
       "title": "Policy auditor, with both stages gating",
-      "status": "running",
+      "status": "blocked-human",
       "blocked_by": [
         6,
         7
@@ -124,7 +124,10 @@
       "model": "opus",
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-12",
       "branch": "oneshot/20261129-0217-issue-12",
-      "started_utc": "2026-11-29T10:47:00Z"
+      "started_utc": "2026-11-29T10:47:00Z",
+      "reason": "Same as #11: Auditor enclave cannot be resumed (no RTX-PRO6000 capacity in IN1). Code complete, offline tests pass; never queried the real model. Branch pushed, tip 24ad78d, NOT merged. Agent a4e5357196b21cf13 can be resumed by SendMessage when capacity returns.",
+      "finished_utc": "2026-11-29T11:52:00Z",
+      "agent": "a4e5357196b21cf13"
     },
     "13": {
       "title": "Batch-1 evaluation",
