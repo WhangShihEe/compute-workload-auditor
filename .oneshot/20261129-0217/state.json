@@ -152,18 +152,19 @@
     },
     "14": {
       "title": "Pi as the second harness",
-      "status": "running",
+      "status": "done",
       "blocked_by": [
         11,
         13
       ],
       "attempts": 1,
       "model": "opus",
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-14",
       "branch": "oneshot/20261129-0217-issue-14 (based on the #13 branch at aef7710, not on the run branch)",
       "started_utc": "2026-11-29T14:50:00Z",
       "time_box": "report by 16:15 UTC",
-      "note": "Started before #13 is merged, on the user's instruction. It must not use the H200's model or live Host-CPU until the marker scratchpad/eval-13-finished exists; THE ORCHESTRATOR creates that file once #13's runner has exited and #13's agent is done with the machines. Marker created 15:22: #14 has the H200 and live Host-CPU until the end of the run."
+      "note": "Started before #13 is merged, on the user's instruction. It must not use the H200's model or live Host-CPU until the marker scratchpad/eval-13-finished exists; THE ORCHESTRATOR creates that file once #13's runner has exited and #13's agent is done with the machines. Marker created 15:22: #14 has the H200 and live Host-CPU until the end of the run.",
+      "merge_commit": "bd505fc",
+      "finished_utc": "2026-11-29T15:53:00Z"
     },
     "15": {
       "title": "Smoke run: nGPT",
@@ -262,7 +263,7 @@
   "dod": {
     "1 sandbox checks": "reached: #15, #16, #17, #18 all ran to completion in unaudited mode",
     "2 audited mode": "NOT fully reached: 17 of 18 cells match and five of six entries are stable across 3 seeds; unlearning-tofu was falsely rejected at seed 3",
-    "3 harnesses": "blocked (#14 needs #11, #13)",
+    "3 harnesses": "own loop 17 of 18 (see point 2); Pi built and reported: 16 of 18",
     "4 replay page": "reached: page done; unaudited logs for all four codebases and audited batch-1 logs (18 recordings) exported"
   },
   "integration_branch": {
@@ -270,5 +271,14 @@
     "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/auditors",
     "what": "run branch + #11 + #12, conflicts resolved, #11-vs-#15 test gaps fixed, combined fake check added. Tip 0d36cce, pushed. Full suite passes (21+94+63 unit, 212 container checks; verified by the orchestrator at 12:08). NOT merged into the run branch: neither auditor has run against the real model. If capacity returns: verify #11 and #12 on THIS branch (one agent, Opus), then merge it into the run branch and start #13 from it. Enclave key path is /etc/cwa/enclave_key for both auditors. MERGED into the run branch 13:50 as c9e2528; worktrees removed."
   },
-  "h200": "User said 'use a h200' (~12:15 UTC) and then 'feel free to use any gpus which are free in general, as long as it stays below budget' (~12:38): any available GPU type may be used within the US$200 cap. The auditor model is served on a new H200 VM in IN2 named 'Auditor enclave H200' (US$4.59/h), created by the #11 verification agent. THE ORCHESTRATOR pauses it at wrap-up (pause, not destroy: the disk holds the weights) and confirms with jl list. Ready marker: scratchpad/enclave-h200-ready holds its ssh address. CREATED: id 591387, ubuntu@217.18.55.135, model answering since 12:55 UTC. #11 verification agent aa0b9030f1428a4da (worktree auditors); #12 agent a4e5357196b21cf13 resumed 12:56 (worktree auditors-policy). When both report done: merge auditors-policy into auditors, run suite, merge auditors into the run branch (--no-ff), label #11/#12 agent-done, then start #13 (Opus) which applies roles to live Host-CPU and switches the gatekeeper to the real auditors."
+  "h200": "User said 'use a h200' (~12:15 UTC) and then 'feel free to use any gpus which are free in general, as long as it stays below budget' (~12:38): any available GPU type may be used within the US$200 cap. The auditor model is served on a new H200 VM in IN2 named 'Auditor enclave H200' (US$4.59/h), created by the #11 verification agent. THE ORCHESTRATOR pauses it at wrap-up (pause, not destroy: the disk holds the weights) and confirms with jl list. Ready marker: scratchpad/enclave-h200-ready holds its ssh address. CREATED: id 591387, ubuntu@217.18.55.135, model answering since 12:55 UTC. #11 verification agent aa0b9030f1428a4da (worktree auditors); #12 agent a4e5357196b21cf13 resumed 12:56 (worktree auditors-policy). When both report done: merge auditors-policy into auditors, run suite, merge auditors into the run branch (--no-ff), label #11/#12 agent-done, then start #13 (Opus) which applies roles to live Host-CPU and switches the gatekeeper to the real auditors.",
+  "ended_utc": "2026-11-29T15:58:00Z",
+  "end_balance_usd": 263.92,
+  "spent_usd": 21.78,
+  "final": {
+    "gpu_machines": "Auditor enclave H200 (591387) Paused by the orchestrator 15:54; Sandbox cluster Paused; Auditor enclave Paused; smoke VMs destroyed",
+    "host_cpu": "gatekeeper on stub, policy off, CWA_UNAUDITED_PARTITIONS=smoke, queue empty",
+    "suite": "pass at bd505fc: 21+123+74 unit tests, 266 container checks",
+    "frontier": "empty; #13 ready-for-human"
+  }
 }
