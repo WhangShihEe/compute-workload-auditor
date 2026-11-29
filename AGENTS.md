@@ -29,3 +29,7 @@ Every ticket that uses a GPU machine pauses it when it finishes; a spend guard o
 ### The auditor's model
 
 vLLM serves the auditor's model on `Auditor enclave` as the `vllm` service of `auditor/compose.yaml`. Starting, stopping, calling it, changing the model, and the tool-call parser issues that reproduce: see `docs/agents/auditor-model.md`.
+
+### Replay page
+
+`replay/` is a static page that replays the event logs under `event-logs/`. Exporting logs for it is adding files and index entries, never page code; tests are `tests/replay/run.sh`. See `docs/replay-page.md`.

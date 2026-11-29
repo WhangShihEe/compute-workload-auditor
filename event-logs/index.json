@@ -1,0 +1,9 @@
+{
+  "sets": [
+    {
+      "folder": "tracer-bullet",
+      "title": "Tracer bullet",
+      "about": "A dummy job that prints a greeting, taken through the whole pipeline. Its auditor is a stub that checks nothing: each verdict is a setting, not a judgement."
+    }
+  ]
+}
