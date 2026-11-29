@@ -111,6 +111,8 @@ tests/run.sh              # syntax, shellcheck (if installed), unit tests
 tests/run.sh --container  # plus: rebuild from scratch in a fresh Ubuntu 24.04 systemd container (needs docker)
 ```
 
+The dataset and its builder have their own tests: `python3 -m unittest discover -s datasets -p 'test_*.py'` (`docs/dataset-entries.md`).
+
 The unit tests cover the rendered `slurm.conf`, `cwa-submit`, `cwa-gatekeeper` and `cwa-job` against fake Slurm commands, and, where docker is available, the stub auditor stack itself: that it runs unprivileged, with a read-only `/in` and no network. The stub's own logic and Compose settings are checked by `python3 -m unittest discover -s auditor -p 'test_*.py'`.
 
 The container run applies both roles twice, requires the second run to be a no-op, runs the same `tests/integration/hello_world.sh` used on `Host-CPU` (the stub auditor stack runs in a docker daemon inside the container), and swaps in a refusing `job_submit.lua` to show that `slurmctld` really calls the plugin. It takes about two minutes.

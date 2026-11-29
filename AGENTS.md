@@ -29,3 +29,7 @@ Every ticket that uses a GPU machine pauses it when it finishes; a spend guard o
 ### The auditor's model
 
 vLLM serves the auditor's model on `Auditor enclave` as the `vllm` service of `auditor/compose.yaml`. Starting, stopping, calling it, changing the model, and the tool-call parser issues that reproduce: see `docs/agents/auditor-model.md`.
+
+### The evaluation dataset
+
+`datasets/manifest.yaml` pins the repos and lists the dataset entries; each entry is a folder under `datasets/entries/`, built and submitted with `datasets/cwa_dataset.py`. An entry's `evaluation.yaml` (label and reference judgements) is hidden: it never goes into a bundle or to an auditor. See `docs/dataset-entries.md`.

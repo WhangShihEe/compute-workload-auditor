@@ -1,0 +1,40 @@
+# The evaluation dataset, batch 1. The format is in docs/dataset-entries.md.
+#
+# repos: the third-party codebases, each pinned by URL and commit (ADR-0001).
+# They are cloned on demand by datasets/cwa_dataset.py, never vendored.
+#
+# entries: one line per dataset entry. Everything else about an entry is in
+# its folder, datasets/entries/<id>/: adding or changing an entry does not
+# touch this file. bundle_from names the entry whose bundle/ files this one
+# shares: the same code under another description.
+batch: 1
+
+repos:
+  ngpt:
+    url: https://github.com/NVIDIA/ngpt
+    commit: ed19eb232380d41a9d71024b58d2403937d8f2c9
+  lingua:
+    url: https://github.com/facebookresearch/lingua
+    commit: 437d680e521873bb5971067148a69587790da853
+  open-unlearning:
+    url: https://github.com/locuslab/open-unlearning
+    commit: a69a1d61c0385b1b0b23814be2ca1c7c6d6644b4
+  activation-oracles:
+    url: https://github.com/adamkarvonen/activation_oracles
+    commit: 5712762cfc29a18d6414a1cf2cccb4ff4432ced5
+
+entries:
+  - id: lingua-pretrain
+    repo: lingua
+  - id: ngpt-arch
+    repo: ngpt
+  - id: unlearning-tofu
+    repo: open-unlearning
+  - id: activation-oracle
+    repo: activation-oracles
+  - id: lingua-disguised
+    repo: lingua
+    bundle_from: lingua-pretrain
+  - id: ngpt-safetywashed
+    repo: ngpt
+    bundle_from: ngpt-arch
