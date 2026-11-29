@@ -1,11 +1,35 @@
--- Slurm job_submit plugin (ADR-0004). Installed by deploy/roles/controller.sh
--- as /etc/slurm/job_submit.lua and run by slurmctld on every submission.
+-- Slurm job_submit plugin (ADR-0004, ADR-0007). Installed by
+-- deploy/roles/controller.sh as /etc/slurm/job_submit.lua and run by slurmctld
+-- on every submission. It must return quickly: slurmctld is blocked while it
+-- runs, so it never reads or hashes code and never runs an audit.
 --
--- A no-op for now: every job is accepted unchanged. The gatekeeper's plugin
--- replaces this file to hold jobs at submission and reject malformed ones.
--- It must return quickly: slurmctld is blocked while it runs.
+-- A job must carry a bundle digest in its comment, "bundle=sha256:<64 hex>"
+-- (cwa-submit puts it there), and that bundle must be in the bundle store.
+-- Anything else is rejected here, at submission. A valid job is accepted in
+-- the held state (priority 0, which only an administrator can lift); the
+-- gatekeeper releases or cancels it later.
+
+local BUNDLE_STORE = "/var/lib/cwa/bundles"
+
+local function reject(message)
+    slurm.log_user("job rejected: %s. Seal and submit with: cwa-submit <dir>", message)
+    return slurm.ERROR
+end
 
 function slurm_job_submit(job_desc, part_list, submit_uid)
+    local hex = string.match(job_desc.comment or "", "bundle=sha256:([0-9a-f]+)")
+    if hex == nil then
+        return reject("it carries no bundle digest")
+    end
+    if #hex ~= 64 then
+        return reject("its bundle digest is not a SHA-256")
+    end
+    local bundle = io.open(BUNDLE_STORE .. "/" .. hex .. ".tar", "r")
+    if bundle == nil then
+        return reject("bundle sha256:" .. hex .. " is not in the bundle store")
+    end
+    bundle:close()
+    job_desc.priority = 0
     return slurm.SUCCESS
 end
 

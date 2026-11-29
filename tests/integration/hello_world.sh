@@ -47,20 +47,45 @@ gpu_nodes_can_join() {
 
 slurm_config=$(scontrol show config)
 
+# The researcher seals and submits with one command. The job must be held; no
+# gatekeeper exists yet, so root releases it here in the gatekeeper's place.
 hello_world_runs() {
-    local home job out
+    local home job out state
     home=$(getent passwd "$RESEARCHER_USER" | cut -d: -f6)
-    install -o "$RESEARCHER_USER" -m 0644 "$here/hello-world.sbatch" "$home/hello-world.sbatch"
-    job=$(sudo -u "$RESEARCHER_USER" -H bash -c 'cd ~ && sbatch --parsable --wait hello-world.sbatch') || return 1
-    out="$home/hello-world-$job.out"
+    install -d -o "$RESEARCHER_USER" "$home/hello-world"
+    install -o "$RESEARCHER_USER" -m 0644 "$here/hello-world.sbatch" "$home/hello-world/job.sbatch"
+    job=$(sudo -u "$RESEARCHER_USER" -H cwa-submit "$home/hello-world") || return 1
+    sleep 3
+    state=$(squeue -h -j "$job" -o '%T %Q')
+    [ "$state" = "PENDING 0" ] || { echo "     job $job is '$state', expected held (PENDING 0)"; return 1; }
+    scontrol release "$job"
+    for _ in $(seq 60); do
+        [ -n "$(squeue -h -j "$job" 2>/dev/null)" ] || break
+        sleep 1
+    done
+    out="$home/hello-world/hello-world-$job.out"
     echo "     job $job output: $(sudo -u "$RESEARCHER_USER" cat "$out")"
     sudo -u "$RESEARCHER_USER" grep -q "^hello world from .* as $RESEARCHER_USER\$" "$out"
+}
+
+# job_submit turns away a job that was not sealed, and says why.
+unsealed_job_is_rejected() {
+    local out
+    if out=$(sudo -u "$RESEARCHER_USER" -H sbatch --chdir=/tmp --wrap true 2>&1); then
+        echo "     an unsealed job was accepted: $out"
+        return 1
+    fi
+    grep -q "carries no bundle digest" <<<"$out" || { echo "     unclear rejection: $out"; return 1; }
+    out=$(sudo -u "$RESEARCHER_USER" -H sbatch --chdir=/tmp --wrap true \
+        --comment="bundle=sha256:$(printf '0%.0s' $(seq 64))" 2>&1) && return 1
+    grep -q "is not in the bundle store" <<<"$out" || { echo "     unclear rejection: $out"; return 1; }
 }
 
 check "researcher account has no sudo" researcher_has_no_sudo
 check "job_submit plugin hook is enabled" job_submit_hook_enabled
 check "configuration lets GPU compute nodes join" gpu_nodes_can_join
-check "researcher's hello-world batch job runs and its output is visible" hello_world_runs
+check "a job without a valid bundle digest is rejected at submission" unsealed_job_is_rejected
+check "researcher's sealed hello-world job is held, then runs once released" hello_world_runs
 
 [ "$fails" -eq 0 ] || { echo "$fails check(s) failed"; exit 1; }
 echo "all checks passed"
