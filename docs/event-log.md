@@ -69,8 +69,13 @@ is the auditor's own; the stub writes `{"auditor", "reasoning", "evidence":
 
 ## Recorded event logs
 
+`event-logs/` holds the event logs exported for the replay page, one folder per
+set, listed in `event-logs/index.json`. **To export more, follow
+`docs/replay-page.md`**: it has the contract for the folder and the two
+indexes, and the page picks new sets up without a code change.
+
 `event-logs/tracer-bullet/` holds the dummy job's event logs, recorded on
-`Host-CPU` on 2026-11-29 with the stub auditor, for the replay page to build on:
+`Host-CPU` on 2026-11-29 with the stub auditor:
 
 ```
 event-logs/tracer-bullet/
@@ -96,4 +101,5 @@ scp -r ubuntu@10.0.0.3:/tmp/cwa-recording event-logs/<name>
 
 Any other submission is exported the same way by hand: copy its file from
 `/var/lib/cwa/events/` and, as root, the trace its `verdict` event names from
-`/var/lib/cwa/traces/`.
+`/var/lib/cwa/traces/`, then write the indexes as `docs/replay-page.md` says
+and run `tests/replay/run.sh`.

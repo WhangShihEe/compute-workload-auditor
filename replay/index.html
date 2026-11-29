@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replay of recorded event logs · Compute workload auditor</title>
+<link rel="stylesheet" href="replay.css">
+</head>
+<body>
+<!-- data-event-logs: where the exported event logs are, relative to this page
+     (docs/replay-page.md). Every URL the page uses is relative, so it can be
+     served under any subpath or inside an iframe. -->
+<main id="replay" class="replay" data-event-logs="../event-logs/">
+  <header class="intro">
+    <p class="eyebrow">Compute workload auditor</p>
+    <h1>Replay of recorded event logs</h1>
+    <p class="lede">A researcher seals their code into a bundle and submits it with a description. The job is held. In audited mode the gatekeeper releases it only on the auditors' verdict. Each replay below is the event log of one real submission.</p>
+  </header>
+
+  <section class="controls" aria-label="What to replay">
+    <div class="mode" role="group" aria-label="Mode">
+      <button type="button" id="mode-audited" data-mode="audited" aria-pressed="true">Audited mode</button>
+      <button type="button" id="mode-unaudited" data-mode="unaudited" aria-pressed="false">Unaudited mode</button>
+    </div>
+    <p id="mode-note" class="mode-note"></p>
+    <div id="picker" class="picker"><p class="quiet">Loading the recorded event logs…</p></div>
+  </section>
+
+  <section id="stage" class="stage" aria-labelledby="rec-title" hidden>
+    <header class="rec">
+      <h2 id="rec-title"></h2>
+      <p id="rec-meta" class="rec-meta"></p>
+    </header>
+    <div class="transport">
+      <button type="button" id="play" class="primary">Play</button>
+      <button type="button" id="back">Back</button>
+      <button type="button" id="step">Step</button>
+      <button type="button" id="play-all">Play all</button>
+      <span id="progress" class="progress"></span>
+    </div>
+    <ol id="rail" class="rail" aria-label="Where the job is"></ol>
+    <ol id="timeline" class="timeline" aria-label="Event log"></ol>
+    <p id="outcome" class="outcome" hidden></p>
+    <p id="status" class="visually-hidden" aria-live="polite"></p>
+  </section>
+
+  <p id="problems" class="problems" hidden></p>
+  <noscript><p class="problems">The replay needs JavaScript. The event logs themselves are plain JSON Lines files.</p></noscript>
+
+  <footer class="notes">
+    <p><strong>Not shown:</strong> a hardened pipeline. Nothing here binds the audited bundle or its resource request to what runs, enforces the allowlist, verifies closed models or private data, keeps bundles confidential, or secures the gatekeeper and the auditors themselves; the work is the two auditors.</p>
+    <p>Times are UTC, as recorded. The replay is paced for reading; the gap to the previous event is shown beside each time.</p>
+  </footer>
+</main>
+<script src="replay-core.js"></script>
+<script src="replay.js"></script>
+</body>
+</html>

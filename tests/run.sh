@@ -2,7 +2,8 @@
 # Test suite entry point.
 #
 #   tests/run.sh              syntax, lint (if shellcheck is installed), unit tests
-#                             (the stub auditor stack's needs docker, else it is skipped)
+#                             (the stub auditor stack's needs docker, else it is skipped),
+#                             and the replay page's (tests/replay/run.sh; node or docker)
 #   tests/run.sh --container  the above, plus a from-scratch rebuild in docker
 #
 # The check on the real cluster is separate (see docs/deploy/slurm-sandbox.md):
@@ -29,6 +30,8 @@ fi
 
 echo "== unit"
 for t in tests/unit/test_*.sh; do bash "$t"; done
+
+tests/replay/run.sh
 
 if [ "${1:-}" = "--container" ]; then
     echo "== container"
