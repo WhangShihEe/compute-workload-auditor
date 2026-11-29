@@ -533,6 +533,25 @@ class ToolCallIssues(AuditCase):
         model = FakeModel(call("submit_verdict", claims=json.dumps(verdict_claims()), summary="ok"))
         self.assertEqual(self.audit(model)["verdict"], "approve")
 
+    # Seen with the real model (Qwen3.6-27B on vLLM v0.34.0, 2026-11-29): the claims text lost the
+    # list's closing bracket, and a long verdict turn was cut at its length limit mid-call.
+    def test_claims_text_that_lost_its_closing_brackets_is_repaired(self):
+        model = FakeModel(call("submit_verdict", claims=json.dumps(verdict_claims())[:-1], summary="ok"))
+        self.assertEqual((self.audit(model)["verdict"], len(model.requests)), ("approve", 1))
+        self.assertEqual(own_loop._structured('[{"a": "x]"}'), [{"a": "x]"}])
+        self.assertEqual(own_loop._structured('[{"a": "unterminated'), '[{"a": "unterminated')
+        self.assertEqual(own_loop._structured('[1}'), '[1}')
+
+    def test_a_call_cut_off_at_the_length_limit_is_answered_as_cut_off(self):
+        cut = call("submit_verdict")
+        cut["_finish_reason"] = "length"
+        model = FakeModel(cut, verdict_call())
+        verdict = self.audit(model)
+        self.assertEqual(verdict["verdict"], "approve")
+        self.assertIn("cut off at its length limit", model.tool_results()[0])
+        self.assertIn("'claims' is missing", model.tool_results()[0])
+        self.assertEqual([s["finish_reason"] for s in verdict["audit_trace"]["steps"]], ["length", "tool_calls"])
+
     def test_a_verdict_that_leaves_a_claim_out_is_sent_back(self):
         partial = call("submit_verdict", claims=verdict_claims()[:3], summary="ok")
         model = FakeModel(partial, verdict_call())

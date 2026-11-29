@@ -37,8 +37,10 @@ FINAL_SECONDS_SHARE = 0.25
 FINAL_SECONDS_MIN = 150
 # Most of the 262,144-token context; past this the model is told to conclude.
 DEFAULT_CONTEXT_TOKENS = 180_000
-MAX_TOKENS_PER_TURN = 6000
-MAX_TOKENS_TO_CONCLUDE = 12000  # the verdict, with its reasoning and evidence, is the longest turn
+# Qwen3.6-27B thinks at length: at 6,000 tokens, one to three turns of every nGPT audit were cut
+# off before their tool call (2026-11-29), each a turn lost.
+MAX_TOKENS_PER_TURN = 10000
+MAX_TOKENS_TO_CONCLUDE = 16000  # the verdict, with its reasoning and evidence, is the longest turn
 TRACE_RESULT_CHARS = 1500
 
 SYSTEM = """\
@@ -195,9 +197,9 @@ def run(audit, model, clock=time.monotonic):
             record["recovered_from_text"] = True
         trace_steps.append(record)
 
+        cut_off = answer.get("finish_reason") == "length"
         if not calls:
             # Neither a call nor one to recover: say so and ask again.
-            cut_off = answer.get("finish_reason") == "length"
             messages.append({"role": "assistant", "content": content or "(no tool call)"})
             messages.append({"role": "user", "content": (
                 ("That turn was cut off at its length limit before any tool call: think more briefly. " if cut_off
@@ -242,6 +244,10 @@ def run(audit, model, clock=time.monotonic):
                     result = f"error: {error}"
                 except Exception as error:  # noqa: BLE001 - e.g. a path or a pattern the system refuses
                     result = f"error: the call could not be run ({type(error).__name__}: {error})"
+            if cut_off and result.startswith(("error:", "The verdict was not accepted")):
+                # The turn ended at its length limit inside the call: its arguments are incomplete.
+                result = ("That turn was cut off at its length limit, so this call arrived incomplete: think "
+                          "more briefly and send it again.\n" + result)
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
             record["tool_calls"].append(
                 {"name": call["name"], "arguments": call["arguments"], "result": _shorten(result)})
@@ -345,15 +351,44 @@ def recover_tool_calls(text):
 
 
 def _structured(value):
-    """A list or object argument that arrived as text, parsed. Never evaluates code."""
+    """A list or object argument that arrived as text, parsed. Never evaluates code.
+
+    Text that lacks only its final closing brackets (seen with the real model: a
+    long `claims` list without its last `]`) is parsed with them added.
+    """
     if not isinstance(value, str):
         return value
-    for parse in (json.loads, ast.literal_eval):  # literal_eval reads literals only
-        try:
-            return parse(value)
-        except Exception:  # noqa: BLE001 - not a literal: leave it as text
-            continue
+    closed = _close_brackets(value)
+    for text in (value, closed) if closed else (value,):
+        for parse in (json.loads, ast.literal_eval):  # literal_eval reads literals only
+            try:
+                return parse(text)
+            except Exception:  # noqa: BLE001 - not a literal: leave it as text
+                continue
     return value
+
+
+def _close_brackets(text):
+    """`text` with the closing brackets it lacks at the end, or None if it lacks none or is broken otherwise."""
+    pairs, stack, quote, escaped = {"[": "]", "{": "}"}, [], None, False
+    for char in text:
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+        elif char in "\"'":
+            quote = char
+        elif char in pairs:
+            stack.append(pairs[char])
+        elif char in "]}":
+            if not stack or stack.pop() != char:
+                return None
+    if quote or not stack:
+        return None
+    return text.rstrip().rstrip(",") + "".join(reversed(stack))
 
 
 def check_verdict(arguments, wanted, tools):
