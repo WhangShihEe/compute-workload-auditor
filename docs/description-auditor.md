@@ -291,8 +291,12 @@ datasets/cwa_dataset.py submit ngpt-arch --host ubuntu@10.0.0.3      # then foll
   records the seed it was given. The effort budget is set the same way.
 - While the enclave is paused or unreachable, every audit ends `uncertain`
   and its job is escalated (it stays held and is not audited again).
-- The gatekeeper audits one job at a time; a pass that is still auditing when
-  the timer fires again is left to finish.
+- The gatekeeper audits one job at a time unless `CWA_AUDIT_CONCURRENCY` is
+  above 1: a pass then audits up to that many held jobs side by side, each
+  under a lock of its own job, and keeps picking up newly held jobs until none
+  of its audits is left. A pass that is still auditing when the timer fires
+  again is left to finish, and the settings a pass started with apply to every
+  audit it starts (`docs/evaluation.md`).
 - With the real auditor configured, the last check of
   `tests/integration/hello_world.sh` (the timer releases the dummy job) fails:
   the dummy description has one claim, so the real auditor rejects it. The

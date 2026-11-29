@@ -212,29 +212,10 @@ PY
     echo "$decision"
 }
 
-# The queue is read on fd 3 so that nothing run in the loop can swallow it.
-while IFS='|' read -r -u 3 job priority partition comment; do
-    [ "$priority" = 0 ] || continue
-    [[ "$job" =~ ^[0-9]+$ ]] || continue # a job array; job_submit rejects those
-    [[ "$comment" =~ bundle=sha256:([0-9a-f]{64}) ]] || continue
-    hex=${BASH_REMATCH[1]}
-    [[ "$comment" =~ submission=([A-Za-z0-9-]+) ]] || continue
-    submission=${BASH_REMATCH[1]}
-    log="$events/$submission.jsonl"
-    # cwa-submit records the hold just after job_submit accepts the job: wait for it.
-    [ "$(logged "$log" held)" -gt 0 ] || continue
-
-    if [ "$unaudited" = 1 ]; then # every held job, an escalated one included
-        release "$job" "$submission" unaudited
-        continue
-    fi
-    if unaudited_partition "$partition"; then # unaudited mode for this partition only
-        release "$job" "$submission" unaudited "\"partition\":\"$partition\""
-        continue
-    fi
-    # An escalated job waits for a human.
-    [ "$(logged "$log" escalated)" -eq 0 ] || continue
-
+# gate JOB SUBMISSION : audit one held job (both stages), then release, cancel
+# or escalate it.
+gate() {
+    local job=$1 hex=$2 submission=$3 log="$events/$3.jsonl" attempt this_audit verdict members
     # A job is audited again only if the last pass could not act on its verdict.
     # (Counted in description-stage audits: a policy stage shares its attempt.)
     attempt=$(($(grep "^{\"ts\":\"[^\"]*\",\"submission\":\"[^\"]*\",\"event\":\"audit_started\"" "$log" | grep -c '"stage":"description"' || true) + 1))
@@ -268,4 +249,75 @@ while IFS='|' read -r -u 3 job priority partition comment; do
             event "$submission" escalated "\"job_id\":$job"
             ;;
     esac
-done 3< <(squeue -h -t PENDING -o '%i|%Q|%P|%k')
+}
+
+# CWA_AUDIT_CONCURRENCY: how many held jobs one pass audits side by side
+# (default 1: one after the other). Above 1, each audit runs in the background
+# under a lock of its own job (in CWA_WORK_DIR/.jobs/), and the pass keeps
+# looking at the queue every few seconds, starting audits of newly held jobs
+# as slots free up, until no audit of its own is left running. The settings a
+# pass started with apply to every audit it starts, so a changed setting (a new
+# seed) applies to jobs picked up by a later pass.
+concurrency=${CWA_AUDIT_CONCURRENCY:-1}
+[[ "$concurrency" =~ ^[1-9][0-9]*$ ]] || concurrency=1
+locks="$work/.jobs"
+mkdir -p "$locks"
+busy() { ! flock -n "$locks/$1.lock" true; } # busy SUBMISSION : is it being audited now?
+pids=()
+running() { # how many audits this pass started are still running
+    local pid n=0
+    for pid in "${pids[@]}"; do kill -0 "$pid" 2>/dev/null && n=$((n + 1)); done
+    echo "$n"
+}
+
+# consider JOB PRIORITY PARTITION COMMENT : one line of the queue.
+consider() {
+    local job=$1 priority=$2 partition=$3 comment=$4 hex submission log
+    [ "$priority" = 0 ] || return 0
+    [[ "$job" =~ ^[0-9]+$ ]] || return 0 # a job array; job_submit rejects those
+    [[ "$comment" =~ bundle=sha256:([0-9a-f]{64}) ]] || return 0
+    hex=${BASH_REMATCH[1]}
+    [[ "$comment" =~ submission=([A-Za-z0-9-]+) ]] || return 0
+    submission=${BASH_REMATCH[1]}
+    log="$events/$submission.jsonl"
+    # cwa-submit records the hold just after job_submit accepts the job: wait for it.
+    [ "$(logged "$log" held)" -gt 0 ] || return 0
+
+    if [ "$unaudited" = 1 ]; then # every held job, an escalated one included
+        release "$job" "$submission" unaudited
+        return 0
+    fi
+    if unaudited_partition "$partition"; then # unaudited mode for this partition only
+        release "$job" "$submission" unaudited "\"partition\":\"$partition\""
+        return 0
+    fi
+    # An escalated job waits for a human.
+    [ "$(logged "$log" escalated)" -eq 0 ] || return 0
+
+    if [ "$concurrency" = 1 ]; then
+        gate "$job" "$hex" "$submission"
+        return 0
+    fi
+    busy "$submission" && return 0
+    [ "$(running)" -lt "$concurrency" ] || return 0
+    (
+        exec 9>&- 8>"$locks/$submission.lock"
+        flock -n 8 || exit 0
+        # Under the lock, look again: an audit that ended since the queue was
+        # read has released or cancelled the job, or escalated it.
+        [ "$(squeue -h -t PENDING -j "$job" -o %Q 2>/dev/null || true)" = 0 ] || exit 0
+        [ "$(logged "$log" escalated)" -eq 0 ] || exit 0
+        gate "$job" "$hex" "$submission"
+    ) </dev/null &
+    pids+=("$!")
+}
+
+# The queue is read on fd 3 so that nothing run in the loop can swallow it.
+while :; do
+    while IFS='|' read -r -u 3 job priority partition comment; do
+        consider "$job" "$priority" "$partition" "$comment"
+    done 3< <(squeue -h -t PENDING -o '%i|%Q|%P|%k')
+    [ "$(running)" -gt 0 ] || break
+    sleep "${CWA_RESCAN_SECONDS:-5}"
+done
+wait
