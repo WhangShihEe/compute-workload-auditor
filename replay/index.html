@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Auditing compute jobs before they run</title>
+<title>Agent auditors for verified compute allocation</title>
 <link rel="stylesheet" href="replay.css">
 </head>
 <body>
@@ -21,8 +21,7 @@
 
   <header class="hero">
     <div class="wrap">
-      <p class="eyebrow">Compute workload auditor</p>
-      <h1>Auditing compute jobs before they run</h1>
+      <h1>Agent auditors for verified compute allocation</h1>
       <p class="lede">AI auditors read a job's code and check it against what the researcher says it does. Capabilities work described as safety research is stopped before it reaches a GPU.</p>
     </div>
     <svg class="hero-lines" viewBox="0 0 420 420" aria-hidden="true" focusable="false">
@@ -130,7 +129,6 @@
           <span class="pick-label">Try a policy</span>
           <div id="policies" class="policies" role="group" aria-label="Policy"></div>
         </div>
-        <p class="aside">Made-up jobs, to show the idea.</p>
       </div>
     </div>
   </section>
@@ -138,9 +136,8 @@
   <!-- 2. The detailed picture: machines and what moves between them -->
   <section class="band tint" aria-labelledby="system-title">
     <div class="wrap">
-      <div class="head">
-        <h2 id="system-title">Where the information goes</h2>
-        <p>Four machines. Each arrow is something that moves, and something an attacker could tamper with.</p>
+      <div class="head solo">
+        <h2 id="system-title">Example process</h2>
       </div>
       <div id="system" class="system"></div>
       <div class="system-actions">
@@ -168,28 +165,23 @@
 
       <div class="results">
         <article class="result">
-          <p class="where">Effective</p>
-          <h3>It tells safety work from capabilities work, even when the description lies.</h3>
+          <h3>Effective</h3>
+          <p class="result-claim">It tells safety work from capabilities work, even when the description lies.</p>
           <div id="res-effective" class="bars"><p class="quiet">Loading…</p></div>
         </article>
         <article class="result">
-          <p class="where">Fast</p>
-          <h3>An audit takes minutes.</h3>
+          <h3>Fast</h3>
+          <p class="result-claim">An audit takes minutes.</p>
           <div id="res-fast" class="stats"><p class="quiet">Loading…</p></div>
         </article>
         <article class="result">
-          <p class="where">Secure</p>
-          <h3>The auditor that reads untrusted code is sealed in.</h3>
-          <ul class="checks">
-            <li class="is-yes">It has no network access.</li>
-            <li class="is-yes">It ignored instructions planted in the code.</li>
-            <li class="is-yes">The policy auditor never sees the code.</li>
-            <li class="is-open">Not yet: the bundle store and the compute request are unchecked.</li>
-          </ul>
+          <h3>Secure</h3>
+          <p class="tbc">TBC</p>
         </article>
       </div>
 
       <h3 class="sub">Three examples</h3>
+      <p class="hint">Click a job to replay it and see the exact details.</p>
       <div id="picker" class="picker"></div>
 
       <section id="stage" class="stage" aria-labelledby="rec-title" hidden>

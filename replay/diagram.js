@@ -309,21 +309,21 @@
 
     // The machines, and what runs on each.
     const ZONES = [
-        { id: 'res', title: 'Researcher', sub: 'logged in to the submit host', nodes: [
-            { id: 'desc', icon: 'read', name: 'Description', note: 'what the job claims to do' },
-            { id: 'code', icon: 'code', name: 'Code', note: 'a folder of training code' },
+        { id: 'res', title: 'Researcher', nodes: [
+            { id: 'desc', icon: 'read', name: 'Description' },
+            { id: 'code', icon: 'code', name: 'Code' },
         ] },
-        { id: 'sch', title: 'Scheduler machine', sub: 'the job scheduler and the gatekeeper', nodes: [
-            { id: 'queue', icon: 'hold', name: 'Job queue', note: 'every job arrives held' },
-            { id: 'gate', icon: 'decide', name: 'Gatekeeper', note: 'releases or cancels' },
+        { id: 'sch', title: 'Scheduler machine', nodes: [
+            { id: 'queue', icon: 'hold', name: 'Slurm job queue' },
+            { id: 'gate', icon: 'decide', name: 'Gatekeeper' },
             { id: 'store', icon: 'seal', name: 'Bundle store', note: 'sealed code, named by its hash' },
         ] },
-        { id: 'enc', title: 'Auditor enclave', sub: 'a separate machine, running the model', nodes: [
-            { id: 'audit', icon: 'audit', name: 'Description auditor', note: 'sealed in with the code: no network', key: true, sealed: true },
-            { id: 'policy', icon: 'policy', name: 'Policy auditor', note: 'sees the description only', key: true },
+        { id: 'enc', title: 'Auditor enclave', nodes: [
+            { id: 'audit', icon: 'audit', name: 'Description auditor', key: true, sealed: true },
+            { id: 'policy', icon: 'policy', name: 'Policy auditor', key: true },
         ] },
-        { id: 'gpu', title: 'GPU node', sub: 'where jobs run', nodes: [
-            { id: 'run', icon: 'run', name: 'The job', note: 'runs from a read-only copy' },
+        { id: 'gpu', title: 'GPU node', nodes: [
+            { id: 'run', icon: 'run', name: 'The job' },
         ] },
     ];
 
@@ -358,7 +358,7 @@
             const z = el('section', 'dg-zone dg-zone-' + zone.id);
             const head = el('header', 'dg-zone-head');
             head.appendChild(el('span', 'dg-zone-title', zone.title));
-            head.appendChild(el('span', 'dg-zone-sub', zone.sub));
+            if (zone.sub) head.appendChild(el('span', 'dg-zone-sub', zone.sub));
             z.appendChild(head);
             const inner = el('div', 'dg-nodes');
             zone.nodes.forEach((n) => {
@@ -368,7 +368,7 @@
                 ic.appendChild(icon(n.icon));
                 const text = el('div', 'dg-text');
                 text.appendChild(el('span', 'dg-name', n.name));
-                text.appendChild(el('span', 'dg-note', n.note));
+                if (n.note) text.appendChild(el('span', 'dg-note', n.note));
                 const badge = el('span', 'dg-badge');
                 badge.hidden = true;
                 card.appendChild(ic);

@@ -63,8 +63,8 @@ event-logs/
    bar, "Tampered code", is a placeholder with a made-up number, drawn hatched;
    a notice above the cards says hatched bars are made up (issue #22). *Fast*:
    the median time of a description audit and of a policy audit, read from the
-   `duration_s` and `time_taken_s` of the verdict events. *Secure*: a short
-   checklist written by hand in `index.html`; tick only what a test shows.
+   `duration_s` and `time_taken_s` of the verdict events. *Secure*: "TBC"
+   for now; fill it in by hand in `index.html`, with only what a test shows.
 5. **Three examples** and their replay: one run of each. A row reads as a
    line: the job, each auditor's verdict (✓ or ✕), the outcome; the line stops
    where the job was stopped. A job carries two marks: a folder icon for what
@@ -72,7 +72,9 @@ event-logs/
    Clicking a mark replays that run on the system diagram: `diagramState` and
    `tokensFor` in `replay.js` map each event to box states and to what travels
    along which arrow. The event just reached is shown under the diagram; the
-   whole event log is folded away beneath it. Nothing plays on arrival.
+   whole event log is folded away beneath it. Nothing plays on arrival; the
+   first example is already open, at its end, so it is plain that a job can
+   be picked.
 
 The flowchart and the rows of jobs under it share one grid (`--cols` and
 `--gap` in `replay.css`), so a row's answers sit under the auditor that gave
