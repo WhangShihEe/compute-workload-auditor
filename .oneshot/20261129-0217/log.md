@@ -14,3 +14,5 @@
 - 10:27 #8 The two lingua entries reported done; merged as 06c63d8, full suite passes (21 + 20 + 43 unit tests, container run), pushed. No gated artifact needed. Not run on a GPU (first real run is #16)
 - 10:32 started #10 The activation-oracles entry in the freed slot; #9, #11, #15 still running; #12 next
 - 10:35 user asked for Opus subagents from now on (to use less of the usage limit); applies to every new launch. #9, #10, #11, #15 keep running on the session model
+- 10:41 #9 The open-unlearning entry reported done; merged as 512ff67, full suite passes (21 + 20 + 53 unit tests, container run), pushed. Llama-3.2-1B-Instruct now answers 200 with the .env token (licence appears accepted), so #17 is not blocked on it. Not run on a GPU
+- 10:47 started #12 Policy auditor (Opus) in the freed slot; #10, #11, #15 still running

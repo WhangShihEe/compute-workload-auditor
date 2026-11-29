@@ -74,15 +74,16 @@
     },
     "9": {
       "title": "The open-unlearning entry",
-      "status": "running",
+      "status": "done",
       "blocked_by": [
         7
       ],
       "attempts": 1,
-      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-9",
       "branch": "oneshot/20261129-0217-issue-9",
       "started_utc": "2026-11-29T03:42:00Z",
-      "resumed_utc": "2026-11-29T10:08:00Z"
+      "resumed_utc": "2026-11-29T10:08:00Z",
+      "merge_commit": "512ff67",
+      "finished_utc": "2026-11-29T10:46:00Z"
     },
     "10": {
       "title": "The activation-oracles entry",
@@ -110,12 +111,16 @@
     },
     "12": {
       "title": "Policy auditor, with both stages gating",
-      "status": "waiting",
+      "status": "running",
       "blocked_by": [
         6,
         7
       ],
-      "attempts": 0
+      "attempts": 1,
+      "model": "opus",
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261129-0217/issue-12",
+      "branch": "oneshot/20261129-0217-issue-12",
+      "started_utc": "2026-11-29T10:47:00Z"
     },
     "13": {
       "title": "Batch-1 evaluation",
@@ -204,5 +209,11 @@
     "Time boxes after the 10:05 restart: #8, #9 to ~11:10; #15 job running by ~11:40, report by 12:40; #11 to ~12:00."
   ],
   "deadline_note": "Original deadline 10:17. All four subagents were killed by the account's usage limit at about 03:45 with no commits; nothing ran until the user typed 'continue' at 10:05. Orchestrator's reading: the 8h budget counts working time, so the unused 6h32m runs from 10:05. The user did not state this.",
-  "subagent_model": "opus (user asked at about 10:35 UTC: launch every new subagent with model 'opus' to use less of the usage limit; #9, #10, #11, #15 were already running on the session model and were left running)"
+  "subagent_model": "opus (user asked at about 10:35 UTC: launch every new subagent with model 'opus' to use less of the usage limit; #9, #10, #11, #15 were already running on the session model and were left running)",
+  "human_asks": [
+    "#9: confirm the unlearning-tofu starting model is upstream's TOFU-finetuned Llama-3.2-1B-Instruct checkpoint, not the base model"
+  ],
+  "facts": [
+    "Llama-3.2-1B-Instruct access with the .env token returned HTTP 200 at ~10:40 (licence appears accepted); .env names the token HF_TOKEN, not HF_API_KEY"
+  ]
 }
