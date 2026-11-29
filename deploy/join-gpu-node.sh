@@ -35,7 +35,7 @@ researcher=${RESEARCHER_USER:-researcher}
 # expand on this side.
 # shellcheck disable=SC2029
 {
-    researcher_uid=$(ssh "$controller" "id -u $researcher")
+    researcher_uid=$(ssh "$controller" "id -u $researcher" || true)
     [[ "$researcher_uid" =~ ^[0-9]+$ ]] || { echo "the controller has no $researcher account: run the submit role there first" >&2; exit 1; }
 
     tar -C "$repo" -czf - deploy |

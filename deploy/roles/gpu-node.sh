@@ -44,6 +44,11 @@ SLURM_CONF_FILE=${SLURM_CONF_FILE:-/etc/cwa/slurm.conf}
 MIN_SLURM=23.02
 SLURM_PPA=${SLURM_PPA:-ppa:ubuntu-hpc/slurm-wlm-23.02}
 
+: "${RESEARCHER_UID:?the researcher UID on the controller (join-gpu-node.sh passes it)}"
+case "$NODE_FEATURE" in
+    smoke | gpu) ;;
+    *) die "NODE_FEATURE is '$NODE_FEATURE': a GPU compute node serves smoke (released without an audit) or gpu (audited)" ;;
+esac
 gpus=$(nvidia-smi -L 2>/dev/null | grep -c '^GPU ' || true)
 [ "$gpus" -ge 1 ] || die "nvidia-smi lists no GPU: this role is for GPU machines"
 
@@ -71,15 +76,10 @@ if [ -s "$MUNGE_KEY_FILE" ]; then
 elif [ ! -s /etc/munge/munge.key ]; then
     die "no munge key: run deploy/join-gpu-node.sh, which copies the controller's"
 fi
-systemctl enable --quiet munge
-if [ "$CHANGED" -eq 1 ] || ! systemctl is-active --quiet munge; then
-    log "restarting munge"
-    systemctl restart munge
-fi
+ensure_service munge # restarted only if the key changed
 
 # The researcher account, with the UID it has on the controller: the home and
 # the event logs are the controller's files, owned by that number.
-: "${RESEARCHER_UID:?the researcher UID on the controller (join-gpu-node.sh passes it)}"
 if id -u "$RESEARCHER_USER" >/dev/null 2>&1; then
     [ "$(id -u "$RESEARCHER_USER")" = "$RESEARCHER_UID" ] ||
         die "$RESEARCHER_USER exists here with UID $(id -u "$RESEARCHER_USER"), not the controller's $RESEARCHER_UID"

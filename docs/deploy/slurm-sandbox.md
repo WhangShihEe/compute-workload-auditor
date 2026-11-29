@@ -99,7 +99,7 @@ A held job that asked for exactly one of the named partitions is released withou
 {"ts":"…","submission":"…","event":"released","job_id":29,"reason":"unaudited","partition":"smoke"}
 ```
 
-A job that names several partitions (`--partition=smoke,gpu`) is audited: it could run outside the unaudited partition. Nothing stops a researcher from choosing `--partition=smoke` (ADR-0013); what keeps the switch narrow is that only nodes joined for a sandbox check serve that partition. To audit `smoke` jobs too, set `CWA_UNAUDITED_PARTITIONS=` in `/etc/cwa/gatekeeper.local.env`.
+A job that names several partitions (`--partition=smoke,gpu`) is audited: it could run outside the unaudited partition. The partition is read once, when the job is released. Nothing stops a researcher from choosing `--partition=smoke`, or from moving a pending job between partitions afterwards with `scontrol update` (ADR-0013: not hardened); what keeps the switch narrow in practice is that only nodes joined for a sandbox check serve that partition, and that nobody submits to it except to run one. To audit `smoke` jobs too, set `CWA_UNAUDITED_PARTITIONS=` in `/etc/cwa/gatekeeper.local.env`.
 
 A GPU job (`--partition=gpu --gres=gpu:<n>`) is accepted, held and audited while no GPU compute node has joined. Releasing it lifts its hold and it stays queued (`PartitionConfig`), but Slurm 23.11 reports an error for that release (`Requested partition configuration not available now`). The gatekeeper therefore counts a job as released when `scontrol release` succeeds or the job no longer waits at priority 0, and logs `released` either way. This is what lets audited mode be evaluated on the CPU-only cluster.
 
@@ -128,7 +128,7 @@ host-cpu cpu* idle (null) cpu
 jl-vm-589102 smoke idle gpu:4 smoke
 ```
 
-The node joins the `smoke` partition. `NODE_FEATURE=gpu deploy/join-gpu-node.sh …` joins it to `gpu` instead, where it would run audited GPU jobs, including ones other people have waiting there. The script is idempotent: a rerun prints `unchanged: already configured`. Rerun it after the VM is resumed (to check the node) and after the controller's `slurm.conf` changes (the node keeps a copy).
+The node joins the `smoke` partition. `NODE_FEATURE=gpu deploy/join-gpu-node.sh …` joins it to `gpu` instead, where it would run audited GPU jobs, including ones other people have waiting there; no other feature is accepted. The controller is `ubuntu@10.0.0.3` unless you give another ssh target as the second argument; the node mounts from the host part of that target, so give an address (or set `CONTROLLER_ADDR`), not an ssh alias. The script is idempotent: a rerun prints `unchanged: already configured`. Rerun it after the VM is resumed (to check the node) and after the controller's `slurm.conf` changes (the node keeps a copy).
 
 A machine that refuses the SSH key needs one pause and resume (keys are installed then), and a resumed machine has a new host key: `ssh-keygen -R <private ip>`.
 
@@ -159,7 +159,7 @@ deploy/remove-gpu-node.sh <node name> ubuntu@<private ip>   # stop its slurmd, u
 deploy/remove-gpu-node.sh <node name>                       # the machine is already paused or destroyed
 ```
 
-Then pause or destroy the machine (`docs/agents/gpu-machines.md`). Slurm refuses to forget a node while a job runs on it. A machine that is paused without the first form joins again by itself when it is resumed, because its `slurmd` is still enabled.
+Then pause or destroy the machine (`docs/agents/gpu-machines.md`). The script refuses, changing nothing, while a job is running on the node (cancel it or wait), and when the ssh target is not the machine that was joined under that name. A machine that is paused without the first form joins again by itself when it is resumed, because its `slurmd` is still enabled.
 
 ### What the role sets up on the node
 
