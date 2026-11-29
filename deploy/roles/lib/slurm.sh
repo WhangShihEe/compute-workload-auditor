@@ -13,6 +13,10 @@ CPU_NODE_NAME=${CPU_NODE_NAME:-host-cpu}
 # themselves later as dynamic nodes (ADR-0003: any number of L4 VMs).
 MAX_NODE_COUNT=${MAX_NODE_COUNT:-16}
 
+# Who may mount what this cluster serves over NFS: the VPC, where GPU compute
+# nodes join from.
+NFS_CLIENTS=${NFS_CLIENTS:-10.0.0.0/16}
+
 CHANGED=0
 
 log() { printf '[%s] %s\n' "${ROLE:-deploy}" "$*" >&2; }
@@ -101,8 +105,12 @@ SelectTypeParameters=CR_Core_Memory
 JobSubmitPlugins=lua
 
 # GPU compute nodes in the same VPC join later without editing this file:
-# they fetch it from the controller (configless) and register as dynamic nodes
-# carrying Feature=gpu, which puts them in the gpu partition.
+# they take a copy of it (deploy/join-gpu-node.sh) and register as dynamic nodes
+# carrying a feature, which puts them in a partition: Feature=smoke in smoke,
+# the partition of the sandbox checks, whose jobs the gatekeeper releases
+# without an audit (CWA_UNAUDITED_PARTITIONS); Feature=gpu in gpu, where
+# audited GPU jobs wait. No node carries both, so a job released by an audit
+# into gpu never lands on a node joined for a sandbox check.
 SlurmctldParameters=enable_configless
 MaxNodeCount=${MAX_NODE_COUNT}
 TreeWidth=65533
@@ -113,9 +121,42 @@ NodeName=${CPU_NODE_NAME} NodeHostname=${CONTROLLER_HOST} NodeAddr=${CONTROLLER_
 
 NodeSet=cpunodes Feature=cpu
 NodeSet=gpunodes Feature=gpu
+NodeSet=smokenodes Feature=smoke
 PartitionName=cpu Nodes=cpunodes Default=YES MaxTime=INFINITE State=UP
 PartitionName=gpu Nodes=gpunodes MaxTime=INFINITE State=UP
+PartitionName=smoke Nodes=smokenodes MaxTime=INFINITE State=UP
 EOF
+}
+
+# nfs_export NAME DIR:OPTIONS... : serve directories to GPU compute nodes in
+# the VPC over NFS. A released job runs cwa-job on its node, which reads the
+# bundle store, appends to the event log and writes the job's output into the
+# researcher's submit directory: the node mounts all three from here
+# (deploy/roles/gpu-node.sh). Each call owns /etc/exports.d/NAME.exports.
+# CWA_NFS_EXPORTS=0 skips it, for a machine that cannot run an NFS server (the
+# test container: the kernel module is the host's to load).
+nfs_export() {
+    local name=$1 spec before=$CHANGED
+    shift
+    if [ "${CWA_NFS_EXPORTS:-1}" != 1 ]; then
+        log "CWA_NFS_EXPORTS=${CWA_NFS_EXPORTS}: not serving $* over NFS; GPU compute nodes cannot join"
+        return 0
+    fi
+    apt_install nfs-kernel-server
+    CHANGED=0
+    install_file "/etc/exports.d/$name.exports" 0644 root:root < <(
+        echo "# Managed by deploy/roles: edit there, not here."
+        for spec in "$@"; do
+            printf '%s %s(%s,no_subtree_check)\n' "${spec%%:*}" "$NFS_CLIENTS" "${spec#*:}"
+        done
+    )
+    systemctl enable --quiet nfs-server
+    systemctl is-active --quiet nfs-server || systemctl start nfs-server
+    if [ "$CHANGED" -eq 1 ]; then
+        log "exporting $*"
+        exportfs -ra
+    fi
+    CHANGED=$((CHANGED | before))
 }
 
 # ensure_service NAME : enabled and running; restarted only if config changed.

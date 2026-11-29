@@ -66,6 +66,10 @@ if ! docker image inspect "$stub_image" >/dev/null 2>&1; then
     docker pull -q "$stub_image" >/dev/null
 fi
 
+# GPU compute nodes run cwa-job too: they mount the bundle store (to read) and
+# the event log directory (to append to) from here.
+nfs_export cwa-controller /var/lib/cwa/bundles:ro /var/lib/cwa/events:rw,async
+
 # The gatekeeper (ADR-0004): its working directory for audits, and the audit
 # traces, which are confidential and so readable by root only (ADR-0014).
 install -d -m 0700 /var/lib/cwa/audits /var/lib/cwa/traces

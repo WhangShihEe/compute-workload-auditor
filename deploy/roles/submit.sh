@@ -34,6 +34,10 @@ case " $(id -nG "$RESEARCHER_USER") " in
     *" sudo "* | *" admin "* | *" wheel "*) die "researcher account $RESEARCHER_USER is in a sudo group" ;;
 esac
 
+# A job's output file and results go to the directory it was submitted from,
+# under the researcher's home: GPU compute nodes mount the home from here.
+nfs_export cwa-submit "$(getent passwd "$RESEARCHER_USER" | cut -d: -f6):rw,async"
+
 sudo -u "$RESEARCHER_USER" sinfo >/dev/null ||
     die "researcher $RESEARCHER_USER cannot reach the controller with sinfo"
 

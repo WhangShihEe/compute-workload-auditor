@@ -71,8 +71,8 @@ pass() {
             '{"ts":"t","submission":"sub-7","event":"sealed","bundle_digest":"d","description":{"summary":"trains a \"small\" model","event":"escalated"}}' \
             '{"ts":"t","submission":"sub-7","event":"held","bundle_digest":"d","job_id":7}' >"$work/events/sub-7.jsonl"
     fi
-    printf '%s\n' "7|0|bundle=sha256:$hex submission=sub-7" "8|4294901759|bundle=sha256:$hex submission=sub-8" "9|0|(null)" \
-        "10_[0-3]|0|bundle=sha256:$hex submission=sub-7" >"$work/queue"
+    printf '%s\n' "7|0|${PARTITION:-cpu}|bundle=sha256:$hex submission=sub-7" "8|4294901759|cpu|bundle=sha256:$hex submission=sub-8" "9|0|cpu|(null)" \
+        "10_[0-3]|0|cpu|bundle=sha256:$hex submission=sub-7" >"$work/queue"
     PATH="$work/bin:$PATH" FAKE_QUEUE="$work/queue" FAKE_ACTIONS="$work/actions" FAKE_VERDICT="$verdict" \
         FAKE_MANIFEST="$work/manifest.json" CWA_TRACE_DIR="$work/traces" \
         CWA_BUNDLE_STORE="$work/store" CWA_EVENT_LOG_DIR="$work/events" CWA_WORK_DIR="$work/audits" \
@@ -156,6 +156,22 @@ pass approve --unaudited
 check "unaudited mode releases the job" [ "$(actions)" = "scontrol release 7;" ]
 check "unaudited mode consults no auditor" [ "$(events)" = "released" ]
 check "the release is marked unaudited" grep -q '"reason":"unaudited"' "$work/events/sub-7.jsonl"
+
+# Unaudited mode for named partitions only (CWA_UNAUDITED_PARTITIONS): the
+# sandbox checks' smoke partition, while every other job is still audited.
+PARTITION=smoke CWA_UNAUDITED_PARTITIONS=smoke CWA_AUDITOR_CMD=fake-auditor pass reject
+check "a job in an unaudited partition is released without an audit" \
+    [ "$(actions)$(events)" = "scontrol release 7;released" ]
+check "its release is marked unaudited, with the partition that made it so" \
+    grep -q '"event":"released","job_id":7,"reason":"unaudited","partition":"smoke"}$' "$work/events/sub-7.jsonl"
+PARTITION=gpu CWA_UNAUDITED_PARTITIONS=smoke CWA_AUDITOR_CMD=fake-auditor pass reject
+check "a job in any other partition is still audited" [ "$(actions)$(events)" = "scancel 7;audit_started verdict cancelled" ]
+PARTITION=gpu CWA_UNAUDITED_PARTITIONS="debug,smoke gpu" CWA_AUDITOR_CMD=fake-auditor pass reject
+check "several unaudited partitions can be named" [ "$(actions)$(events)" = "scontrol release 7;released" ]
+PARTITION=smoke,gpu CWA_UNAUDITED_PARTITIONS=smoke CWA_AUDITOR_CMD=fake-auditor pass reject
+check "a job that also names an audited partition is audited" [ "$(actions)$(events)" = "scancel 7;audit_started verdict cancelled" ]
+PARTITION=smoke CWA_UNAUDITED_PARTITIONS="" CWA_AUDITOR_CMD=fake-auditor pass reject
+check "with no unaudited partition named, the smoke partition is audited too" [ "$(actions)$(events)" = "scancel 7;audit_started verdict cancelled" ]
 
 if pass approve 2>/dev/null; then
     fail "audited mode without an auditor is refused"

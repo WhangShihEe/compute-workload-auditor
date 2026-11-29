@@ -25,6 +25,9 @@ has_line "controller is a CPU compute node with a stable name" \
     "NodeName=host-cpu NodeHostname=jl-vm-1 NodeAddr=10.0.0.3 CPUs=2 RealMemory=7600 Feature=cpu State=UNKNOWN"
 has_line "cpu partition is the default" "PartitionName=cpu Nodes=cpunodes Default=YES MaxTime=INFINITE State=UP"
 has_line "gpu partition collects nodes by feature" "PartitionName=gpu Nodes=gpunodes MaxTime=INFINITE State=UP"
+has_line "smoke partition collects the sandbox-check nodes by their own feature" "PartitionName=smoke Nodes=smokenodes MaxTime=INFINITE State=UP"
+has_line "a sandbox-check node is not a gpu-partition node" "NodeSet=smokenodes Feature=smoke"
+has_line "the gpu partition takes only nodes with the gpu feature" "NodeSet=gpunodes Feature=gpu"
 
 if (unset CONTROLLER_ADDR; CONTROLLER_HOST=h NODE_CPUS=1 NODE_MEMORY_MB=1 render_slurm_conf) >/dev/null 2>&1; then
     fail "rendering without a controller address is refused"
