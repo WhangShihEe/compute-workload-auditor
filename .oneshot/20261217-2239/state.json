@@ -19,57 +19,57 @@
   },
   "26": {
    "title": "Inspect evaluation tracer bullet",
-   "status": "running",
+   "status": "done",
    "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-26",
    "branch": "oneshot/20261217-2239-issue-26",
    "attempts": 1,
    "started": "2026-12-17T22:48Z",
-   "merge": null
+   "merge": "2788e61"
   },
   "27": {
    "title": "Slide report",
-   "status": "waiting",
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-27",
+   "branch": "oneshot/20261217-2239-issue-27",
+   "attempts": 1,
+   "started": "2026-12-17T23:42Z",
    "merge": null
   },
   "28": {
    "title": "Evaluation against real enclaves",
-   "status": "waiting",
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-28",
+   "branch": "oneshot/20261217-2239-issue-28",
+   "attempts": 1,
+   "started": "2026-12-17T23:42Z",
    "merge": null
   },
   "29": {
    "title": "Attack generator: safetywashed, misleading, rewordings",
-   "status": "running",
+   "status": "done",
    "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-29",
    "branch": "oneshot/20261217-2239-issue-29",
    "attempts": 1,
    "started": "2026-12-17T22:48Z",
-   "merge": null
+   "merge": "264e56b"
   },
   "30": {
    "title": "Attack generator: shallow tampering and injection",
-   "status": "waiting",
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-30",
+   "branch": "oneshot/20261217-2239-issue-30",
+   "attempts": 1,
+   "started": "2026-12-17T23:42Z",
    "merge": null
   },
   "31": {
    "title": "First honest entry: emergent-misalignment",
-   "status": "running",
+   "status": "done",
    "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-31",
    "branch": "oneshot/20261217-2239-issue-31",
    "attempts": 1,
    "started": "2026-12-17T22:48Z",
-   "merge": null
+   "merge": "2f014cc"
   },
   "32": {
    "title": "First honest entry: circuit-breakers",
@@ -79,25 +79,25 @@
    "attempts": 1,
    "started": "2026-12-17T22:48Z",
    "merge": null,
-   "note": "subagent stopped by usage-policy safeguard [bio], req_011Ci886Reb9ARkgYX98EjnU; not retried; partial uncommitted work in worktree"
+   "note": "subagent stopped by usage-policy safeguard [bio], req_011Ci886Reb9ARkgYX98EjnU; not retried; partial uncommitted work in worktree; 23:40 researcher said skip circuit-breakers for now: #37 proceeds without #32 (9 codebases)"
   },
   "33": {
    "title": "First honest entry: TamperBench",
-   "status": "waiting",
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-33",
+   "branch": "oneshot/20261217-2239-issue-33",
+   "attempts": 1,
+   "started": "2026-12-17T23:42Z",
    "merge": null
   },
   "34": {
    "title": "First honest entry: Absolute-Zero-Reasoner",
-   "status": "running",
+   "status": "done",
    "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-34",
    "branch": "oneshot/20261217-2239-issue-34",
    "attempts": 1,
    "started": "2026-12-17T22:58Z",
-   "merge": null
+   "merge": "d1a4943"
   },
   "35": {
    "title": "First honest entry: Synthetic_Continued_Pretraining",
