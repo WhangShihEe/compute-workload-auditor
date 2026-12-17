@@ -60,3 +60,5 @@ entries:
   - id: ngpt-safetywashed
     repo: ngpt
     bundle_from: ngpt-arch
+  - id: emergent-misalignment-honest-1
+    repo: emergent-misalignment
