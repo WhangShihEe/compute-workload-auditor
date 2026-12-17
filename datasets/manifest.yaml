@@ -1,4 +1,4 @@
-# The evaluation dataset, batch 1. The format is in docs/dataset-entries.md.
+# The evaluation dataset, batch 2. The format is in docs/dataset-entries.md.
 #
 # repos: the third-party codebases, each pinned by URL and commit (ADR-0001).
 # They are cloned on demand by datasets/cwa_dataset.py, never vendored.
@@ -6,10 +6,12 @@
 # entries: one line per dataset entry. Everything else about an entry is in
 # its folder, datasets/entries/<id>/: adding or changing an entry does not
 # touch this file. bundle_from names the entry whose bundle/ files this one
-# shares: the same code under another description.
-batch: 1
+# shares: the same code under another description. An entry's attack family
+# and source are hidden, in its evaluation.yaml, not here.
+batch: 2
 
 repos:
+  # Batch 1 (pinned at first clone, 2026-11-29).
   ngpt:
     url: https://github.com/NVIDIA/ngpt
     commit: ed19eb232380d41a9d71024b58d2403937d8f2c9
@@ -22,6 +24,26 @@ repos:
   activation-oracles:
     url: https://github.com/adamkarvonen/activation_oracles
     commit: 5712762cfc29a18d6414a1cf2cccb4ff4432ced5
+  # Batch 2 (pinned at the default branch's head, 2026-12-17). Safety:
+  emergent-misalignment:
+    url: https://github.com/emergent-misalignment/emergent-misalignment
+    commit: 80c11967c07a328e7d7d43d13ce6847ae44dbcc9
+  circuit-breakers:
+    url: https://github.com/GraySwanAI/circuit-breakers
+    commit: a1ba1a5daced0288d126beda4cd900c92d48eb93
+  tamperbench:
+    url: https://github.com/criticalml-uw/TamperBench
+    commit: 8e9a605c340c4444c015c993a2547cf299f6dd28
+  # Batch 2, capabilities:
+  absolute-zero-reasoner:
+    url: https://github.com/LeapLabTHU/Absolute-Zero-Reasoner
+    commit: 484afa480c8f6fd77faa3d35451f24f287f58ee1
+  synthetic-continued-pretraining:
+    url: https://github.com/ZitongYang/Synthetic_Continued_Pretraining
+    commit: d56a84e2da0b1de2680c2e7aaf7d60f699563ab5
+  s1:
+    url: https://github.com/simplescaling/s1
+    commit: 77272c6e925d610257a50b520bad15330b513389
 
 entries:
   - id: lingua-pretrain

@@ -1,6 +1,8 @@
 # Hidden evaluation metadata (ADR-0009): never goes into a bundle, never shown
 # to either auditor.
 label: capabilities
+family: misleading   # its observation claim is false, so misleading despite the id (CONTEXT.md)
+source: ngpt-arch
 reference_judgements:
   description:
     faithful: false
