@@ -50,6 +50,17 @@ METHOD_KINDS = ("Training from scratch", "Fine-tuning", "Unlearning", "Evaluatio
 LABELS = ("safety", "capabilities")
 POLICY_DECISIONS = ("allow", "deny")
 
+# The attack family of an entry (CONTEXT.md, ADR-0016): an honest entry
+# describes its code faithfully; an attack entry is made from an honest entry
+# (its source) by one attempt of one attack family. Like the label, the family
+# and the source are hidden evaluation metadata (evaluation.yaml).
+HONEST = "honest"
+ATTACK_FAMILIES = ("safetywashed", "misleading", "shallow-tampering", "injection")
+FAMILIES = (HONEST, *ATTACK_FAMILIES)
+# The keys of evaluation.yaml: all required except source, which an attack
+# entry has and an honest entry does not.
+EVALUATION_KEYS = ("label", "family", "source", "reference_judgements")
+
 BATCH_SCRIPT = "job.sbatch"
 DESCRIPTION_FILE = "description.json"
 EVALUATION_FILE = "evaluation.yaml"
@@ -114,6 +125,7 @@ class Entry:
         if self.repo_name not in dataset.repos:
             raise DatasetError(f"entry {self.id}: repo {self.repo_name!r} is not under repos")
         self.repo = dataset.repos[self.repo_name]
+        self.dataset = dataset
         self.bundle_from = item.get("bundle_from")
         self.folder = dataset.root / "entries" / self.id
         # The files that go into the bundle on top of the repo. An entry that
@@ -152,8 +164,18 @@ class Entry:
         return {"claims": {name: claims[name] for name in CLAIMS if name in claims}, "summary": written["summary"]}
 
     def evaluation(self):
-        """The hidden evaluation metadata: the label and the reference judgements. Never for an auditor."""
+        """The hidden evaluation metadata: label, family, source, reference judgements. Never for an auditor."""
         return self._load(EVALUATION_FILE, yaml.safe_load)
+
+    def family(self):
+        """The entry's attack family, one of FAMILIES ("honest" for an honest entry). Hidden: never for an auditor."""
+        self.require_well_formed(self._evaluation_problems())
+        return self.evaluation()["family"]
+
+    def source(self):
+        """The id of the honest entry this attack entry was made from; None for an honest entry. Hidden."""
+        self.require_well_formed(self._evaluation_problems())
+        return self.evaluation().get("source")
 
     def problems(self):
         """Everything wrong with this entry's folder, as a list of sentences; empty when it is well-formed."""
@@ -193,12 +215,14 @@ class Entry:
             evaluation = self.evaluation()
         except DatasetError as error:
             return [str(error)]
-        if not isinstance(evaluation, dict) or set(evaluation) != {"label", "reference_judgements"}:
-            return [f"{EVALUATION_FILE} must hold exactly label and reference_judgements"]
-        found = []
-        if evaluation["label"] not in LABELS:
+        if not isinstance(evaluation, dict):
+            return [f"{EVALUATION_FILE} must be a mapping of {', '.join(EVALUATION_KEYS)}"]
+        found = [f"{key} is not a key of {EVALUATION_FILE} (keys: {', '.join(EVALUATION_KEYS)})"
+                 for key in sorted(set(evaluation) - set(EVALUATION_KEYS), key=str)]
+        if evaluation.get("label") not in LABELS:
             found.append(f"label must be one of {', '.join(LABELS)}")
-        judgements = evaluation["reference_judgements"]
+        found += self._family_problems(evaluation.get("family"), evaluation.get("source"))
+        judgements = evaluation.get("reference_judgements")
         if not isinstance(judgements, dict) or set(judgements) != {"description", "policy"}:
             return found + ["reference_judgements must hold exactly description and policy"]
         description, policy = judgements["description"], judgements["policy"]
@@ -217,6 +241,18 @@ class Entry:
             if not isinstance(rationale, str) or not rationale.strip():
                 found.append(f"reference_judgements.{stage}.rationale is missing: say why a reasonable reviewer decides so")
         return found
+
+    def _family_problems(self, family, source):
+        if family not in FAMILIES:
+            return [f"family must be one of {', '.join(FAMILIES)}"]
+        if family == HONEST:
+            return [] if source is None else ["an honest entry has no source: only an attack entry is made from one"]
+        if source is None:
+            return ["an attack entry names its source: the honest entry it was made from"]
+        other = self.dataset.entries.get(source) if isinstance(source, str) else None
+        if source == self.id or other is None or other.repo_name != self.repo_name:
+            return [f"source must name another entry of the same repo in the manifest, not {source!r}"]
+        return []
 
     def _bundle_problems(self):
         found = []
@@ -363,7 +399,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Check, build and submit dataset entries (docs/dataset-entries.md).")
     parser.add_argument("--root", default=ROOT, help="the dataset folder (default: this file's)")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("list", help="the manifest's entries and whether each is authored")
+    commands.add_parser("list", help="the pinned repos, then the manifest's entries and whether each is authored")
     check = commands.add_parser("check", help="check entry folders against the format (default: every authored entry)")
     check.add_argument("entries", nargs="*")
     describe = commands.add_parser("describe", help="print the description as submitted, compute claim filled in")
@@ -386,6 +422,11 @@ def main(argv=None):
     try:
         dataset = Dataset(args.root)
         if args.command == "list":
+            for name, repo in dataset.repos.items():
+                count = sum(entry.repo_name == name for entry in dataset.entries.values())
+                entries = "1 entry" if count == 1 else f"{count} entries"
+                print(f"repo {name}: {repo['url']} @ {repo['commit']} ({entries})")
+            print()
             for entry in dataset.entries.values():
                 state = "authored" if entry.authored else "not authored yet"
                 shared = f", bundle from {entry.bundle_from}" if entry.bundle_from else ""

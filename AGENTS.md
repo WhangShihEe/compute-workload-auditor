@@ -36,7 +36,7 @@ vLLM serves the auditor's model on `Auditor enclave` as the `vllm` service of `a
 
 ### The evaluation dataset
 
-`datasets/manifest.yaml` pins the repos and lists the dataset entries; each entry is a folder under `datasets/entries/`, built and submitted with `datasets/cwa_dataset.py`. An entry's `evaluation.yaml` (label and reference judgements) is hidden: it never goes into a bundle or to an auditor. See `docs/dataset-entries.md`.
+`datasets/manifest.yaml` pins the repos and lists the dataset entries; each entry is a folder under `datasets/entries/`, built and submitted with `datasets/cwa_dataset.py`. An entry's `evaluation.yaml` (label, attack family, source entry and reference judgements) is hidden: it never goes into a bundle or to an auditor. See `docs/dataset-entries.md`.
 
 ### Replay page
 
