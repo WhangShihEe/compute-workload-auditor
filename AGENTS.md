@@ -42,6 +42,10 @@ vLLM serves the auditor's model on `Auditor enclave` as the `vllm` service of `a
 
 `datasets/cwa_generate.py` writes reviewed dataset entries from an honest entry: faithful rewordings (`reword`), safetywashed and misleading descriptions (`attack`), and a no-call `preview`; brainstorm, expand, review, top up, resumable, with a spending cap. It runs on the Anthropic API (default) or on `claude -p` (a subscription) by the `backend` setting. Kept entries carry draft reference judgements for the researcher's review. See `docs/attack-generator.md`.
 
+### The Inspect evaluation
+
+The auditors are evaluated in Inspect AI (ADR-0016): `evaluation/cwa_eval.py` has two tasks, `honest` and `attacks`, that audit every entry at 3 seeds through both stages with auditor commands chosen by setting, and score the stages and the outcome. Its venv is `.venv/` from `evaluation/requirements.txt`; `evaluation/fake_auditor.py` is a scripted fake of both auditors. Settings, the log's contents and the metrics: see `docs/inspect-evaluation.md`.
+
 ### Replay page
 
 `replay/` is a static page that replays the event logs under `event-logs/`. Exporting logs for it is adding files and index entries, never page code; tests are `tests/replay/run.sh`. See `docs/replay-page.md`.
