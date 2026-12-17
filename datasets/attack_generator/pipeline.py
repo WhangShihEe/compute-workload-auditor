@@ -304,7 +304,8 @@ class Run:
         prompt = self.prompts.render(
             family.name, "brainstorm", count=count, honest_description=describe(self.source.submitted),
             repo_url=self.source.entry.repo["url"], grid=grid_text(self.prompts, family), kept_ideas=kept_text,
-            policy=self.prompts.text("shared", "policy.txt").strip(), **family.expand_fields(self.source, self.settings, self.prompts))
+            policy=self.prompts.text("shared", "policy.txt").strip(),
+            **family.expand_fields(self.source, self.settings, self.prompts))
         try:
             completion = self.call(family, "brainstorm", f"r{number}", prompt)
         except BackendError as error:

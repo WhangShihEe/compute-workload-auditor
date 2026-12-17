@@ -433,6 +433,10 @@ class Generator(unittest.TestCase):
             "r1-6": ('<file path="probe.py">x = 1</file>', "a new Python file"),
             "r1-7": ('<edit path="train.py"><find>no such line</find><replace>x</replace></edit>',
                      "occurs 0 times"),
+            "r1-8": ('<edit path="train.py"><find>from model import build</find>'
+                     '<replace>from model import make_probe</replace></edit>'
+                     '<edit path="train.py"><find>net = build(</find><replace>net = make_probe(</replace></edit>',
+                     "the module it is imported from does not define it"),
         }
         script = Script({("shallow-tampering", "expand", key): with_edits("shallow-tampering", key, edits)
                          for key, (edits, _) in broken.items()})

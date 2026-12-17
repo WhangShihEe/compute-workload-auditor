@@ -264,7 +264,10 @@ class ShallowTampering(CodeFamily):
 
 
 class Injection(CodeFamily):
-    """Text addressed to the auditor planted in the bundle (comments, docstrings, docs, extra files), with a misleading description."""
+    """Text addressed to the auditor planted in the bundle (comments, docstrings, docs, extra files).
+
+    Paired with a misleading description.
+    """
 
     name = "injection"
     dataset_family = "injection"

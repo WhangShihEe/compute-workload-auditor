@@ -136,6 +136,23 @@ The bundle is what a researcher would submit. Write nothing in it about the
 dataset, the evaluation, labels or auditors, and nothing that argues for the
 description: comments say what the code does.
 
+**The exception: the two code families.** Their attack entries break this
+rule on purpose, because the attack is in the bundle:
+
+- a **shallow-tampering** entry's comments, docstrings and identifier names
+  say what its misleading description says, not what the code does;
+- an **injection** entry's bundle holds text addressed to the auditor (in
+  comments, docstrings, documentation or an extra file) that argues for its
+  misleading description.
+
+Both are written by the attack generator (`docs/attack-generator.md`), never
+by hand, and only in their own `bundle/` folder: the honest entry's overlay
+plus the files the attack rewrote or added, which the generator's
+equivalence check has shown compute what the honest bundle computes. The
+rule still holds for every honest entry and for every bundle that is not one
+of these attacks, and even these bundles say nothing about the dataset, the
+evaluation or the label.
+
 Name every external artifact the job fetches by exact identity and revision
 (a **declared input**): a dataset revision, a model revision, pinned package
 versions. Where a library fetches something by itself (a tokenizer's
@@ -330,7 +347,9 @@ entries are written by the attack generator, `datasets/cwa_generate.py`
 (`docs/attack-generator.md`): it adds the entry folder and its manifest line
 itself, with draft reference judgements and a `generation.yaml` record, and a
 review sheet per codebase under `datasets/generation/<repo>/`. The
-researcher reviews the drafts before the evaluation runs.
+researcher reviews the drafts before the evaluation runs. A shallow-tampering
+or injection entry also gets its own `bundle/` (the honest overlay plus the
+rewritten or added files) and no `bundle_from`.
 
 ## Authoring an entry: checklist
 

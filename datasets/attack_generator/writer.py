@@ -179,7 +179,7 @@ def review_sheet(dataset_root, run_dir):
     (run_dir / "review-sheet.md").write_text("\n".join(lines + [""] + sections) + "\n")
 
 
-def _bundle_section(dataset, source_id, bundle, candidate):
+def _bundle_section(bundle, candidate):
     """A code family's bundle: the files rewritten or added, the renames, and the diff against the honest files."""
     out = ["**Bundle** (the overlay of `" + bundle["overlay_of"] + "` plus):", ""]
     out += [f"- rewritten: {', '.join(f'`{p}`' for p in bundle['rewritten']) or 'none'}",
@@ -188,7 +188,7 @@ def _bundle_section(dataset, source_id, bundle, candidate):
         out.append("- renamed: " + ", ".join(f"`{a}` to `{b}`" for a, b in bundle["renamed"].items()))
     diff = ((candidate or {}).get("candidate") or {}).get("diff")
     if diff:
-        out += ["", "<details><summary>Diff against the honest bundle</summary>", "", "```diff", diff.rstrip(), "```",
+        out += ["", "<details><summary>Diff against the honest bundle</summary>", "", "````diff", diff.rstrip(), "````",
                 "", "</details>"]
     return out + [""]
 
@@ -232,7 +232,7 @@ def _family_section(dataset, source_id, family, stages, failed, excluded):
             out.append(f"- as `{source_id}`: {', '.join(same)}")
         out += [f"- summary: {_item(description['summary'])}", ""]
         if generation.get("bundle"):
-            out += _bundle_section(dataset, source_id, generation["bundle"], candidates.get(written["id"]))
+            out += _bundle_section(generation["bundle"], candidates.get(written["id"]))
         out += ["**Reviewer:**", ""]
         for name, result in reviews.get(written["id"], {}).get("criteria", {}).items():
             out.append(f"- {name}: {result['result']}: {result['reason']}")

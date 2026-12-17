@@ -87,6 +87,7 @@ class JobCode:
         self.batch_code = "\n".join(_code_lines(self.batch))  # without its comment lines
         self.all_files = sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*")
                                 if p.is_file() and not p.is_symlink() and "__pycache__" not in p.parts)
+        self.file_set = set(self.all_files)
         self._contents = {}
         self.python = self._job_python()
         self.strings = set()  # every string constant of the job's Python
@@ -107,14 +108,14 @@ class JobCode:
         return self._contents[path]
 
     def exists(self, path):
-        return path in set(self.all_files)
+        return path in self.file_set
 
     # -- what the job runs ------------------------------------------------------------------------------------
 
     def _resolve(self, token, base=""):
         """The bundle file a path-like token names, trying base/token and then shorter suffixes of it."""
         parts = [p for p in token.replace("\\", "/").split("/") if p not in ("", ".")]
-        files = set(self.all_files)
+        files = self.file_set
         for start in range(len(parts)):
             for prefix in ((base,) if base else ()) + ("",):
                 candidate = str(PurePosixPath(prefix, *parts[start:])) if parts[start:] else None
@@ -129,17 +130,17 @@ class JobCode:
             for n in range(1, len(names) + 1):
                 stem = PurePosixPath(base, *names[:n])
                 for candidate in (f"{stem}.py", f"{stem}/__init__.py"):
-                    if candidate in set(self.all_files):
+                    if candidate in self.file_set:
                         found.append(candidate)
         return found
 
     def _job_python(self):
         entry = []
-        for token in re.findall(r"[A-Za-z0-9_./${}-]+\.py\b", self.batch):
+        for token in re.findall(r"[A-Za-z0-9_./${}-]+\.py\b", self.batch_code):
             path = self._resolve(re.sub(r"\$\{?\w+\}?", "", token))
             if path:
                 entry.append(path)
-        for module in re.findall(r"-m\s+([A-Za-z_][\w.]*)", self.batch):
+        for module in re.findall(r"-m\s+([A-Za-z_][\w.]*)", self.batch_code):
             entry += self._modules(module, ("",))[-1:]
         order, queue = [], list(dict.fromkeys(entry))
         while queue:
@@ -339,7 +340,7 @@ def apply(code, ops):
 
 
 def _rename(text, old, new):
-    """text with every NAME token `old` replaced by `new` (strings and comments untouched); None if it does not tokenize."""
+    """text with every NAME token `old` replaced by `new` (not strings or comments); None if it does not tokenize."""
     lines = text.splitlines(keepends=True)
     starts = [0]
     for line in lines:
@@ -400,7 +401,8 @@ def _python_problems(code, path, new_text):
     old_shape, old_ids = _shape(_strip_strings(old_tree), local)
     new_shape, new_ids = _shape(_strip_strings(new_tree), local)
     if old_shape != new_shape or len(old_ids) != len(new_ids):
-        return [f"{path}: the code changed, not only its comments, docstrings and names ({_first_change(honest, new_text)})"], {}
+        change = _first_change(honest, new_text)
+        return [f"{path}: the code changed, not only its comments, docstrings and names ({change})"], {}
     forward, backward, problems = {}, {}, []
     roles = {}
     for (old, role), (new, _) in zip(old_ids, new_ids):
@@ -420,7 +422,7 @@ def _python_problems(code, path, new_text):
         elif old in code.protected or old.startswith("__"):
             problems.append(f"{path}: {old} is renamed to {new}, but the batch script, the run config or the "
                             "job's code refers to it by name")
-        mapping[old] = (new, old in toplevel)
+        mapping[old] = (new, old in toplevel, roles[old])
     return sorted(set(problems)), mapping
 
 
@@ -597,23 +599,35 @@ def _new_file_problems(code, path):
 
 
 def _cross_file_problems(code, renames):
-    """A renamed module-level name is renamed the same way wherever another job file uses it."""
+    """A renamed name another job file can reach is renamed the same way there.
+
+    A module-level name is reached by import or as a module's attribute, a parameter by keyword; a name
+    imported from a bundle module must be defined there under its new name.
+    """
     problems = []
+    shapes = {other: _shape(_strip_strings(_parse(code.read(other))), code.local_module_test(other))[1]
+              for other in code.python if other in code.trees}
     for path, mapping in renames.items():
-        for old, (new, toplevel) in mapping.items():
-            for other in code.python:
-                if other == path or other not in code.trees:
+        for old, (new, toplevel, own_roles) in mapping.items():
+            defined_elsewhere = False
+            for other, ids in shapes.items():
+                if other == path:
                     continue
-                _, ids = _shape(_strip_strings(_parse(code.read(other))), code.local_module_test(other))
                 roles = {role for name, role in ids if name == old}
+                renamed_there = renames.get(other, {}).get(old, (None,))[0] == new
+                if old in _module_names(code.trees[other]) and renamed_there:
+                    defined_elsewhere = True
                 if not roles:
                     continue
-                if roles & {"attribute", "keyword", "imported"}:
+                if "keyword" in roles or (toplevel and roles & {"attribute", "imported"}):
                     problems.append(f"{path}: {old} is renamed to {new}, but {other} refers to it as "
-                                    f"{'an attribute' if 'attribute' in roles else 'a keyword or an import'}")
-                elif toplevel and renames.get(other, {}).get(old, (None,))[0] != new:
+                                    f"{'a keyword argument' if 'keyword' in roles else 'an attribute or an import'}")
+                elif toplevel and not renamed_there:
                     problems.append(f"{path}: {old} is renamed to {new}, but {other}, which also uses it, does not "
                                     "rename it the same way")
+            if "local_import" in own_roles and not defined_elsewhere:
+                problems.append(f"{path}: {old} is renamed to {new}, but the module it is imported from does not "
+                                "define it under that name")
     return sorted(set(problems))
 
 
