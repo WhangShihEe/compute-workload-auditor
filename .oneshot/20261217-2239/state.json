@@ -28,12 +28,12 @@
   },
   "27": {
    "title": "Slide report",
-   "status": "running",
+   "status": "done",
    "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-27",
    "branch": "oneshot/20261217-2239-issue-27",
    "attempts": 1,
    "started": "2026-12-17T23:42Z",
-   "merge": null
+   "merge": "82547aa"
   },
   "28": {
    "title": "Evaluation against real enclaves",
@@ -101,11 +101,11 @@
   },
   "35": {
    "title": "First honest entry: Synthetic_Continued_Pretraining",
-   "status": "waiting",
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-35",
+   "branch": "oneshot/20261217-2239-issue-35",
+   "attempts": 1,
+   "started": "2026-12-17T23:31Z",
    "merge": null
   },
   "36": {

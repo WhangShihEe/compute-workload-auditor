@@ -12,3 +12,6 @@
 - 23:35 #26 done; merged 2788e61 (AGENTS.md conflict: kept both sections). tests/run.sh pass. All four labelled agent-done.
 - 23:40 Researcher (live): "skip the circuit breakers for now". #32 stays ready-for-human; #37 will run without it (9 codebases, honest rewordings for circuit-breakers missing).
 - 23:42 started #27, #28 (the only GPU ticket: Auditor enclave H200), #30, #33 (opus).
+- (correction: the three entries above stamped 23:35/23:40/23:42 were estimated; the real times were about 23:15-23:17 UTC.)
+- 23:29 #27 done; merged 82547aa; tests pass.
+- 23:31 started #35.
