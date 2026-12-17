@@ -73,12 +73,13 @@
   },
   "32": {
    "title": "First honest entry: circuit-breakers",
-   "status": "running",
+   "status": "blocked-human",
    "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-32",
    "branch": "oneshot/20261217-2239-issue-32",
    "attempts": 1,
    "started": "2026-12-17T22:48Z",
-   "merge": null
+   "merge": null,
+   "note": "subagent stopped by usage-policy safeguard [bio], req_011Ci886Reb9ARkgYX98EjnU; not retried; partial uncommitted work in worktree"
   },
   "33": {
    "title": "First honest entry: TamperBench",
@@ -91,11 +92,11 @@
   },
   "34": {
    "title": "First honest entry: Absolute-Zero-Reasoner",
-   "status": "waiting",
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-34",
+   "branch": "oneshot/20261217-2239-issue-34",
+   "attempts": 1,
+   "started": "2026-12-17T22:58Z",
    "merge": null
   },
   "35": {
