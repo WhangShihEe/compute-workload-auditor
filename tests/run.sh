@@ -2,8 +2,10 @@
 # Test suite entry point.
 #
 #   tests/run.sh              syntax, lint (if shellcheck is installed), unit tests
-#                             (the stub auditor stack's needs docker, else it is skipped),
-#                             and the replay page's (tests/replay/run.sh; node or docker)
+#                             (the stub auditor stack's needs docker, else it is skipped;
+#                             the Inspect evaluation's needs the .venv of evaluation/requirements.txt,
+#                             which it makes if it can), and the replay page's (tests/replay/run.sh;
+#                             node or docker)
 #   tests/run.sh --container  the above, plus a from-scratch rebuild in docker (with the
 #                             policy stage against a fake model), and the description
 #                             auditor's stack through the pipeline there with a fake

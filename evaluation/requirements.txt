@@ -1,0 +1,4 @@
+# The Inspect evaluation's Python environment (docs/inspect-evaluation.md):
+#   uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r evaluation/requirements.txt
+inspect_ai==0.3.298
+PyYAML==6.0.5

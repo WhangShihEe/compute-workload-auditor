@@ -3,3 +3,7 @@
 .env.*
 !.env.example
 __pycache__/
+
+# The Inspect evaluation's venv (evaluation/requirements.txt) and its default log folder
+/.venv/
+/logs/

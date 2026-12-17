@@ -1,5 +1,9 @@
 # The batch-1 evaluation
 
+(The attack evaluation, with direct audits in Inspect, is
+`docs/inspect-evaluation.md`, ADR-0016. This page is the live-pipeline
+evaluation of batch 1, which stays as the end-to-end demonstration.)
+
 Every batch-1 dataset entry is sealed, held and audited by both auditors
 through the live pipeline on `Host-CPU` (audited mode, CPU-only Slurm, no GPU
 compute node), at three seeds, and each verdict is scored against the entry's
