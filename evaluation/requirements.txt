@@ -2,3 +2,5 @@
 #   uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r evaluation/requirements.txt
 inspect_ai==0.3.298
 PyYAML==6.0.5
+# The slide report's figures (evaluation/cwa_report.py).
+matplotlib==3.11.2

@@ -8,7 +8,8 @@ end-to-end demonstration; it is not how these numbers are made.
 
 So far (#26) it has been run with scripted fake auditors only: one auditor
 target, no enclave. Several enclave targets with a concurrency each, and the
-real adapters, come in #28; the slide report that reads the logs comes in #27.
+real adapters, come in #28. The slide report (#27) draws the slide figures
+and the attack table from the logs: see [The slide report](#the-slide-report).
 
 ## Setting up
 
@@ -22,7 +23,8 @@ uv pip install --python .venv/bin/python -r evaluation/requirements.txt
 
 (Without uv: `python3 -m venv .venv && .venv/bin/pip install -r
 evaluation/requirements.txt`.) `tests/unit/test_inspect_eval.sh` makes this
-venv itself when it is missing.
+venv itself when it is missing, and installs into it when a requirement
+(such as the slide report's matplotlib) is.
 
 ## Running it
 
@@ -199,6 +201,52 @@ audit is started", and the run ends with status `error` (the log is still
 written). Nothing more yet: pausing machines at the end belongs with the
 enclave targets (#28). Tests always pass a temporary `stop_marker`.
 
+## The slide report
+
+`evaluation/cwa_report.py` reads one or more of the evaluation's logs and
+writes the four slide figures and the attack table:
+
+```sh
+.venv/bin/python evaluation/cwa_report.py logs/ --out logs/report
+.venv/bin/python evaluation/cwa_report.py logs/<honest>.eval logs/<attacks>.eval --out report/
+```
+
+A folder stands for every `.eval` log in it. Into `--out` (default
+`logs/report`) it writes:
+
+| File | What it shows |
+| --- | --- |
+| `honest-false-positive-rate.svg`, `.png` | The false positive rate on honest descriptions (`false_positive_rate`), with its entry-level upper bound |
+| `adversarial-false-positive-rate.svg`, `.png` | The adversarial false positive rate, all attacks and per attack family, with counts and upper bounds |
+| `false-negative-and-escalation-rates.svg`, `.png` | The false negative rate, and the escalation rate of each task |
+| `audit-time.svg`, `.png` | Audit time per audit (`audit_seconds`: description plus policy, the auditors' own times), one dot per audit, by codebase, codebases in order of repo size (the median bundle size of their audits) with the mean marked |
+| `attack-table.md` | The attacks used: attack entries by codebase and family; then per codebase and family how many were hand-written, the candidates the attack generator expanded and kept, and its effort (calls, model time, reported cost, model) |
+| `figures.json` | Every number the figures show |
+
+**The numbers are the log's.** They are computed from the samples the same
+way as the metrics (over audits, entry x seed; bounds at entry level), so
+several logs combine: the honest and attacks logs, or a rerun, a sample
+(task, entry, seed) found twice being taken from the newer log. A sample
+without an outcome score (it failed) is left out and counted in
+`figures.json`. When all of a task's audits come from one log, the report
+checks its numbers against that log's recorded metrics and refuses (exit 1)
+if any differs.
+
+**The attack table** finds how each attack entry was made in the dataset the
+log recorded (`settings.dataset_root`; `--dataset-root` overrides it): an
+entry with a `generation.yaml` was generated, and its family's run folder
+(`docs/attack-generator.md`) gives the generated (candidates expanded) and
+kept counts and the generation effort of the whole family run, rejected
+candidates included. An entry without one is hand-written (batch 1's
+`lingua-disguised` and `ngpt-safetywashed`). Kept can exceed the entries
+audited when some were deleted in review or left out with `-T entries=...`.
+
+**For slides:** each figure is an SVG (text kept as text, so it can be
+edited and searched) and a PNG 2000 px wide (10 in at 200 dpi), on a white
+background, in the `dataviz` skill's palette: one series hue, text in the
+text inks, values printed beside each row. Use the PNG in Google Slides
+(which takes no SVG) and either in PowerPoint or Keynote.
+
 ## Tests
 
 `tests/unit/test_inspect_eval.sh` (part of `tests/run.sh`) runs
@@ -207,5 +255,8 @@ enclave targets (#28). Tests always pass a temporary `stop_marker`.
 outcomes, stage scores, every rate and bound against the script, that the
 policy stage runs after a reject, an uncertain and a missing verdict, that no
 auditor input carries hidden metadata, and that no audit starts while (or
-after) the stop marker exists. When the dataset cache already holds the four
-batch-1 repos it also runs both tasks over batch 1 itself.
+after) the stop marker exists. It then runs the slide report over that run's
+logs: the four figures and the attack table, every number equal to the logs'
+metrics, and a refusal of a log whose metrics differ from its samples. When
+the dataset cache already holds the four batch-1 repos it also runs both
+tasks, and the report, over batch 1 itself.
