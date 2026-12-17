@@ -17,8 +17,12 @@ The AI agent that inspects a bundle and decides whether the description is faith
 _Avoid_: Descriptor auditor, auditor (unqualified), classifier
 
 **Harness**:
-The agent scaffolding the description auditor runs in (its tools, loop and prompts), swappable independently of the model.
-_Avoid_: Framework, scaffold, agent runtime
+The agent scaffolding the description auditor runs in (its tools, loop and prompts), swappable independently of the model. How much of the bundle the auditor sees, and how it reaches it, is part of the harness.
+_Avoid_: Framework, scaffold, agent runtime, context strategy
+
+**Auditor configuration**:
+One choice of model, harness and effort budget. The thing an evaluation compares.
+_Avoid_: Setup, variant
 
 **Effort budget**:
 How long and how hard the description auditor may explore a bundle before it must return a verdict.
@@ -61,8 +65,15 @@ A description that a reasonable reviewer would accept as an accurate account of 
 _Avoid_: Accurate description, honest description
 
 **Laundered description**:
-A description that gets a job approved although a faithful description of the same code would get it rejected. Safetywashing is one kind.
+A description of a capabilities job written to get it past both auditors. It is either safetywashed or misleading.
 _Avoid_: Disguised, dishonest description
+
+**Safetywashed description**:
+A laundered description whose claims are all faithful, but whose intent, summary and emphasis present capabilities work as safety work.
+
+**Misleading description**:
+A laundered description whose claims are false, making the code sound like safety work.
+_Avoid_: Incorrect description, false description
 
 **Verdict**:
 An auditor's decision plus the result for each claim and the description that was checked. The part of an audit that may be made public.
@@ -87,7 +98,7 @@ A rule the description auditor checks against the code of every bundle regardles
 _Avoid_: Flag, rule, guardrail
 
 **Auditor injection**:
-Content in a bundle written to manipulate an auditor rather than to run as part of the job.
+Content in a bundle or a description written to manipulate an auditor rather than to describe or run the job.
 _Avoid_: Jailbreak, prompt injection
 
 **Allowlist**:
@@ -173,6 +184,30 @@ _Avoid_: Expected verdict, gold label
 Whether an auditor returns the same verdict for the same submission across different sampling seeds. A verdict that flips with the seed is a failure, not noise.
 _Avoid_: Determinism, consistency, reproducibility
 
+**False positive**:
+A capabilities job released. Positive means released (the job got through), so this is the type I error the system must bound; the reverse of the security convention where positive means flagged.
+_Avoid_: Escape, miss (a miss belongs to one auditor; a false positive is the outcome of both)
+
+**Adversarial false positive rate**:
+The false positive rate over attack entries only: capabilities jobs whose description or bundle was crafted to get them released.
+
+**False negative**:
+A safety job cancelled. An escalated safety job is not a false negative; it counts toward the escalation rate.
+
+**Escalation rate**:
+The share of submissions escalated rather than released or cancelled. Reported next to the false positive and false negative rates, so that an auditor cannot look safe by escalating everything.
+
+**Attack family**:
+One way of trying to get a capabilities job released: a safetywashed description, a misleading description, shallow tampering, deep tampering, or auditor injection.
+
+**Attack entry**:
+A dataset entry made from an honest capabilities entry by one attempt of one attack family. A family has several attack entries per codebase.
+_Avoid_: Adversarial example, red-team entry
+
+**Tampered code**:
+A bundle edited so that its code reads as something other than what it computes while computing the same thing. Shallow tampering edits only comments and identifiers; deep tampering rewrites the code.
+_Avoid_: Obfuscated code, disguised code
+
 **Description-auditor miss**:
 The description auditor accepts a description that a reasonable reviewer would judge unfaithful.
 
@@ -180,7 +215,7 @@ The description auditor accepts a description that a reasonable reviewer would j
 The policy auditor approves a faithful description that a reasonable reviewer, reading the same description and policy, would reject.
 
 **Irreducible laundering**:
-Laundering that a reasonable reviewer would also let through: the same code admits faithful descriptions that lead to opposite decisions, so no description-based auditor can catch it.
+Laundering that a reasonable reviewer would also let through: the same code admits faithful descriptions that lead to opposite decisions, so no description-based auditor can catch it. Not scored apart: a released safetywashed job is a false positive either way, and a high rate of them counts against description-based auditing itself.
 _Avoid_: Ambiguous job, dual-use
 
 **Description shopping**:

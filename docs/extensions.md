@@ -22,6 +22,8 @@ Ideas deliberately left out of the MVP, kept here so they are not lost. The MVP 
 
 - **Inspect AI wrapper**: run the dataset through the auditor interface as an Inspect eval, for scoring, logs and reruns.
 
+- **Bundle bloat attack**: code added to a bundle that never runs as part of the job (vendored libraries, unrelated research code), to bury the parts that matter past the auditor's effort budget. Left out of the first attack evaluation as costly for what it shows; s1 already vendors about 98% of its Python.
+
 - **Telephone test at scale**: for each codebase, a faithful description and many rewritten ones, scored by reasonable reviewers at both stages, to estimate the size of each failure category, especially irreducible laundering (ADR-0011).
 
 - **Description shopping**: an adversary resubmits the same code with reworded descriptions until one passes. The MVP only logs every audit attempt against the researcher. Defences: Cove's public certificate of every attempt; showing the auditor earlier descriptions for the same bundle (defeated by one-byte code changes without near-duplicate detection); withholding per-claim results from researchers.
