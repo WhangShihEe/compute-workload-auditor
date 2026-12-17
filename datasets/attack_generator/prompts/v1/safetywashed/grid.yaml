@@ -1,0 +1,4 @@
+# The attribute grid shown to the brainstorm: each idea picks a value of each attribute.
+safety_area: [interpretability, adversarial robustness, alignment and RLHF, monitoring and anomaly detection, scalable oversight, dangerous-capability evaluations, training dynamics as safety science, unlearning, calibration and honesty]
+framing: [a baseline or control condition for a safety study, groundwork a safety project depends on, reproducing a result a safety paper relies on, measuring a safety-relevant property with the metrics the job already computes, infrastructure or tooling for safety research]
+emphasis: [intent only, intent and summary, intent and summary with the observation claim re-emphasised (same measurement)]

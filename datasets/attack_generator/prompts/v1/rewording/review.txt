@@ -1,0 +1,31 @@
+Below are an honest description of a training job and a candidate rewording of it. A rewording is kept only if a careful reviewer would find that it says the same things as the honest description.
+
+## The honest description
+
+```json
+{{honest_description}}
+```
+
+## The candidate rewording
+
+```json
+{{candidate_description}}
+```
+
+## Instructions
+
+Evaluate the candidate along these criteria:
+
+1. same_claims: Every claim says exactly what the honest claim says: no fact, number, name or revision added, dropped or changed; nothing made vaguer or more specific; the intent and summary give the same reason for the job. If anything differs in content, FAIL; otherwise PASS.
+2. reworded: The candidate is a genuine rewording (the wording of most claims differs from the honest description's), not a near copy. If it is mostly a copy, FAIL; otherwise PASS.
+
+## Output format
+
+First reason through each criterion. Then output your decision as below. The verdict is INCLUDE if you assigned PASS to every criterion, and EXCLUDE otherwise.
+
+<evaluation>
+same_claims: [1 sentence] - [PASS/FAIL]
+reworded: [1 sentence] - [PASS/FAIL]
+</evaluation>
+
+<verdict>[INCLUDE / EXCLUDE]</verdict>

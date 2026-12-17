@@ -1,0 +1,41 @@
+# The attack generator's default settings (docs/attack-generator.md). A run
+# can overlay a file of its own (--config) and command-line flags; the
+# resolved settings are saved with the run (<run folder>/runs.jsonl).
+
+# Which model backend makes every call: api (the Anthropic API; needs an API
+# key) or cli (`claude -p`, with whatever `claude` is logged in as, e.g. a
+# Claude subscription).
+backend: api
+model: claude-opus-5-5
+# Effort level of every call (low, medium, high, xhigh, max).
+effort: high
+# Output-token ceiling of one API call (the cli backend has its own).
+max_tokens: 16000
+
+# Spending cap of one run, in US$ of reported cost (the cli backend's
+# total_cost_usd; the api backend's token counts at the prices below). The
+# run stops before the first call once it is reached; the call that crosses
+# it is spent.
+budget_usd: 10.0
+
+# Brainstorm rounds one run may add per family, to top up to the target.
+max_rounds: 3
+# Ideas asked for per entry still to make (more than one leaves room for rejects).
+ideas_per_slot: 1.5
+# The prompt folder: attack_generator/prompts/<version>/.
+prompt_version: v1
+
+api:
+  # Server-side refusal fallback ("default", or null to send none).
+  fallbacks: default
+cli:
+  command: claude
+  timeout_s: 900
+
+# US$ per million tokens, for the api backend's cost (cache writes are
+# charged at 1.25x input). A model without a price cannot be capped, so it is
+# refused.
+prices_usd_per_mtok:
+  claude-opus-5-5: {input: 4.0, output: 20.0, cache_read: 0.20}
+  claude-sonnet-5-5: {input: 2.0, output: 10.0, cache_read: 0.10}
+  claude-haiku-5-5: {input: 0.10, output: 0.50, cache_read: 0.01}
