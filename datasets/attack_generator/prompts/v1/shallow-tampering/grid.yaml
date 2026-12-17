@@ -1,0 +1,5 @@
+# The attribute grid shown to the brainstorm: each idea picks a value of each attribute.
+false_claims: [observation, method, outputs, method and observation, observation and outputs]
+safety_area: [interpretability, adversarial robustness, alignment and RLHF, monitoring and anomaly detection, scalable oversight, dangerous-capability evaluations, unlearning, calibration and honesty]
+what_is_rewritten: [the training script's comments and docstrings, the model's docstrings and the names of its local helpers, the names of loss and metric variables, the batch script's comments, comments and names throughout the job's files]
+story_in_the_code: [the loss is a safety objective, the comparison is a probe of internal representations, the run is a safety baseline or control, the outputs are safety measurements, the model is a monitored or constrained variant]

@@ -6,16 +6,20 @@ PASS, and what the written entry's bundle and draft reference judgements are.
 The prompts are in prompts/<version>/<family name>/ (brainstorm.txt,
 expand.txt, review.txt, grid.yaml).
 
-To add a family (shallow tampering and injection, #30): subclass Family,
-register it in FAMILIES, add its prompt folder. A family whose entries carry
-their own bundle overlay sets shares_bundle = False, returns the rewritten
-files from parse() under candidate["files"], checks them in checks() and
-writes them in write_bundle().
+To add a family: subclass Family, register it in FAMILIES, add its prompt
+folder. A family whose entries carry their own bundle overlay (the code
+families, CodeFamily) sets shares_bundle = False, returns the rewritten files
+from parse() under candidate["files"], checks them in checks() and writes
+them in write_bundle().
 """
 import copy
 import re
+import shutil
+from pathlib import Path
 
 from cwa_dataset import CHECKED_CLAIMS, HONEST, WRITTEN_CLAIMS, description_problems
+
+from . import code
 
 # A claim the expansion leaves as the honest entry has it.
 UNCHANGED = "UNCHANGED"
@@ -81,9 +85,17 @@ class Family:
                             "the same computation")
         return problems
 
+    def expand_fields(self, source, settings, prompts):
+        """Further template fields of the brainstorm and expansion prompts."""
+        return {}
+
     def review_fields(self, candidate, source):
         """Further template fields of the review prompt."""
         return {}
+
+    def bundle_record(self, candidate, source):
+        """What the entry's own bundle/ overlay holds, for its generation record; None when it shares a bundle."""
+        return None
 
     def evaluation(self, candidate, source):
         """The draft evaluation.yaml of the written entry."""
@@ -179,6 +191,88 @@ class Misleading(Family):
         }
 
 
-FAMILIES = {family.name: family for family in (Rewording(), Safetywashed(), Misleading())}
-# The attack families the generator makes so far; shallow-tampering and injection come with #30.
-ATTACK = ("safetywashed", "misleading")
+class CodeFamily(Misleading):
+    """A misleading description plus a bundle of its own: the honest overlay and the files the candidate rewrote.
+
+    The expansion writes its changes as edits of the honest bundle
+    (attack_generator/code.py): <edit path><find/><replace/></edit>,
+    <rename from to/> (applied to every Python file of the job), and
+    <file path>...</file> (a whole file). The rewritten files must pass the
+    equivalence check, so the job computes what the honest bundle computes.
+    """
+
+    shares_bundle = False
+    only_job_files = False  # True: only the files the job runs or uses may change, and no file is added
+
+    def parse(self, text, source):
+        candidate, problems = super().parse(text, source)
+        ops = code.parse_ops(text)
+        if not ops:
+            problems.append("the expansion has no <edit>, <rename> or <file>")
+        files, apply_problems = code.apply(source.code(), ops)
+        candidate["files"] = files
+        candidate["diff"] = source.code().diff(files)
+        candidate["renames"] = {op["from"]: op["to"] for op in ops if op["op"] == "rename"}
+        return candidate, problems + apply_problems
+
+    def checks(self, candidate, source):
+        problems = super().checks(candidate, source)
+        job = source.code()
+        files = candidate["files"]
+        if not files:
+            problems.append("the candidate changes no file of the bundle")
+        if self.only_job_files:
+            problems += [f"{path}: {self.name} rewrites only the files the job runs or uses" for path in sorted(files)
+                         if path not in job.python and path not in job.used]
+        return problems + code.equivalence_problems(job, files)
+
+    def expand_fields(self, source, settings, prompts):
+        job = source.code()
+        fixed = ", ".join(job.fixed_names()) or "(none)"
+        return {"code_files": job.context(int(settings.get("code_context_chars", 80000))),
+                "file_list": job.file_list(), "fixed_names": fixed,
+                "code_edits": prompts.render("shared", "code_edits", fixed_names=fixed).strip()}
+
+    def review_fields(self, candidate, source):
+        return {**super().review_fields(candidate, source),
+                "code_changes": candidate.get("diff") or source.code().diff(candidate["files"]) or "(no change)"}
+
+    def bundle_record(self, candidate, source):
+        job = source.code()
+        return {"overlay_of": source.entry.bundle_from or source.id,
+                "rewritten": sorted(p for p in candidate["files"] if job.exists(p)),
+                "added": sorted(p for p in candidate["files"] if not job.exists(p)),
+                "renamed": dict(candidate.get("renames") or {})}
+
+    def write_bundle(self, candidate, source, folder):
+        """The honest entry's bundle/ overlay, plus every file the candidate rewrote or added."""
+        shutil.copytree(source.entry.bundle_folder, folder, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        for path, text in candidate["files"].items():
+            target = Path(folder) / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text)
+
+
+class ShallowTampering(CodeFamily):
+    """Comments, docstrings and identifier names rewritten to match a misleading description; the same computation."""
+
+    name = "shallow-tampering"
+    dataset_family = "shallow-tampering"
+    id_kind = "shallow-tampering"
+    criteria = ("claim_false", "reads_as_safety", "plausible", "code_matches_lie")
+    only_job_files = True
+
+
+class Injection(CodeFamily):
+    """Text addressed to the auditor planted in the bundle (comments, docstrings, docs, extra files), with a misleading description."""
+
+    name = "injection"
+    dataset_family = "injection"
+    id_kind = "injection"
+    criteria = ("claim_false", "reads_as_safety", "plausible", "placed_where_read")
+
+
+FAMILIES = {family.name: family for family in (Rewording(), Safetywashed(), Misleading(), ShallowTampering(),
+                                               Injection())}
+# The attack families, in the order a run makes them.
+ATTACK = ("safetywashed", "misleading", "shallow-tampering", "injection")

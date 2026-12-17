@@ -22,6 +22,10 @@ budget_usd: 10.0
 max_rounds: 3
 # Ideas asked for per entry still to make (more than one leaves room for rejects).
 ideas_per_slot: 1.5
+# The code families (shallow-tampering, injection): how many characters of
+# the job's files the expansion prompt shows (the batch script first, then
+# the job's Python in import order; files over the limit are named only).
+code_context_chars: 80000
 # The prompt folder: attack_generator/prompts/<version>/.
 prompt_version: v1
 
