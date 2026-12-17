@@ -9,7 +9,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 python=${CWA_EVAL_PYTHON:-$repo/.venv/bin/python}
 
-if ! "$python" -c 'import inspect_ai, yaml' 2>/dev/null && [ -z "${CWA_EVAL_PYTHON:-}" ]; then
+if ! "$python" -c 'import inspect_ai, yaml, matplotlib' 2>/dev/null && [ -z "${CWA_EVAL_PYTHON:-}" ]; then
     echo "-- making the evaluation's venv in .venv (evaluation/requirements.txt)"
     # An existing .venv is installed into, never replaced.
     make_venv() {
@@ -23,8 +23,8 @@ if ! "$python" -c 'import inspect_ai, yaml' 2>/dev/null && [ -z "${CWA_EVAL_PYTH
     }
     make_venv || true
 fi
-if ! "$python" -c 'import inspect_ai, yaml' 2>/dev/null; then
-    echo "skip - the Inspect evaluation: no venv with inspect_ai (docs/inspect-evaluation.md)"
+if ! "$python" -c 'import inspect_ai, yaml, matplotlib' 2>/dev/null; then
+    echo "skip - the Inspect evaluation: no venv with inspect_ai and matplotlib (docs/inspect-evaluation.md)"
     exit 0
 fi
 
