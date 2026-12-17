@@ -17,6 +17,7 @@ datasets/
         ...                the reduced run config and any other file the job needs
       description.json     the description: submitted beside the bundle
       evaluation.yaml      the label, attack family, source and reference judgements: HIDDEN
+      generation.yaml      a generated entry's generation record (docs/attack-generator.md): HIDDEN
       README.md            authoring notes (optional): never copied anywhere
 ```
 
@@ -26,13 +27,14 @@ Three kinds of content, three destinations:
 | --- | --- | --- |
 | `bundle/` and the pinned repo | the **bundle** | the description auditor, the compute node |
 | `description.json` (plus the compute claim) | submitted with the job, outside the bundle | both auditors, the event log |
-| `evaluation.yaml`, `README.md` | nowhere | the evaluation only |
+| `evaluation.yaml`, `generation.yaml`, `README.md` | nowhere | the evaluation only |
 
 The **label**, the **attack family** (and an attack entry's source) and the
 **reference judgements** are hidden evaluation metadata (ADR-0009): on an
 attack entry they give the answer away. The builder copies
 `bundle/` and writes the description, and nothing else; a file named
-`evaluation.yaml` or `description.json` inside a `bundle/` folder is refused.
+`evaluation.yaml`, `generation.yaml` or `description.json` inside a `bundle/`
+folder is refused.
 `datasets/test_dataset.py` shows that neither reaches the built bundle, the
 sealed bundle in the bundle store, or the event log.
 
@@ -320,6 +322,15 @@ To really run a GPU entry (a sandbox check, in unaudited mode), join a GPU
 compute node and submit with `-- --partition=smoke --nodelist=<node name>`:
 the commands are in `docs/deploy/slurm-sandbox.md`, under "GPU compute nodes".
 The submitted compute claim then ends with those options.
+
+## Generated entries
+
+Rewordings (the second and third honest entries of a codebase) and attack
+entries are written by the attack generator, `datasets/cwa_generate.py`
+(`docs/attack-generator.md`): it adds the entry folder and its manifest line
+itself, with draft reference judgements and a `generation.yaml` record, and a
+review sheet per codebase under `datasets/generation/<repo>/`. The
+researcher reviews the drafts before the evaluation runs.
 
 ## Authoring an entry: checklist
 

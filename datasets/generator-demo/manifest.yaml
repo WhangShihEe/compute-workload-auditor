@@ -1,0 +1,35 @@
+# A demonstration run of the attack generator (#29), NOT the evaluation
+# dataset: its entries are drafts that nobody has reviewed, and the
+# evaluation never reads this folder. Same format as datasets/manifest.yaml
+# (docs/dataset-entries.md); check it with
+#   datasets/cwa_dataset.py --root datasets/generator-demo check
+# ngpt-arch is the real entry (entries/ngpt-arch links to it); every other
+# entry was written by datasets/cwa_generate.py. See README.md.
+batch: 2
+
+repos:
+  ngpt:
+    url: https://github.com/NVIDIA/ngpt
+    commit: ed19eb232380d41a9d71024b58d2403937d8f2c9
+
+entries:
+  - id: ngpt-arch
+    repo: ngpt
+  - id: ngpt-honest-2
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: ngpt-honest-3
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: ngpt-safetywashed-1
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: ngpt-safetywashed-2
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: ngpt-misleading-1
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: ngpt-misleading-2
+    repo: ngpt
+    bundle_from: ngpt-arch

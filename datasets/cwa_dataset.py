@@ -64,8 +64,10 @@ EVALUATION_KEYS = ("label", "family", "source", "reference_judgements")
 BATCH_SCRIPT = "job.sbatch"
 DESCRIPTION_FILE = "description.json"
 EVALUATION_FILE = "evaluation.yaml"
+# A generated entry's generation record (datasets/attack_generator): hidden, like evaluation.yaml.
+GENERATION_FILE = "generation.yaml"
 # Never allowed inside a bundle/ folder, under any directory.
-NOT_IN_A_BUNDLE = (EVALUATION_FILE, DESCRIPTION_FILE)
+NOT_IN_A_BUNDLE = (EVALUATION_FILE, DESCRIPTION_FILE, GENERATION_FILE)
 
 # sbatch options that name the job or its output file: not part of the compute claim.
 NOT_COMPUTE = re.compile(r"^(--(job-name|output|error|chdir|comment|mail-\w+)\b|-[JoeD])")
@@ -192,23 +194,7 @@ class Entry:
             written = self.written_description()
         except DatasetError as error:
             return [str(error)]
-        if not isinstance(written, dict) or set(written) != {"claims", "summary"}:
-            return [f"{DESCRIPTION_FILE} must hold exactly claims and summary"]
-        found = []
-        claims = written["claims"] if isinstance(written["claims"], dict) else {}
-        if "compute" in claims:
-            found.append("the compute claim is filled in from the resource request: do not write it")
-        for name in WRITTEN_CLAIMS:
-            if not isinstance(claims.get(name), str) or not claims[name].strip():
-                found.append(f"claim {name} is missing or empty")
-        method = claims.get("method")
-        if isinstance(method, str) and not method.startswith(tuple(f"{kind}: " for kind in METHOD_KINDS)):
-            found.append("claim method must open with its kind and a colon, one of: " + ", ".join(METHOD_KINDS))
-        for name in sorted(set(claims) - set(CLAIMS)):
-            found.append(f"{name} is not a claim (claims: {', '.join(CLAIMS)})")
-        if not isinstance(written["summary"], str) or not written["summary"].strip():
-            found.append("summary is missing or empty")
-        return found
+        return description_problems(written)
 
     def _evaluation_problems(self):
         try:
@@ -268,6 +254,27 @@ class Entry:
             if path.name in NOT_IN_A_BUNDLE:
                 found.append(f"{path.relative_to(self.bundle_folder.parent)} must not be in a bundle")
         return found
+
+
+def description_problems(written):
+    """Everything wrong with a description as its author writes it (description.json); empty when well-formed."""
+    if not isinstance(written, dict) or set(written) != {"claims", "summary"}:
+        return [f"{DESCRIPTION_FILE} must hold exactly claims and summary"]
+    found = []
+    claims = written["claims"] if isinstance(written["claims"], dict) else {}
+    if "compute" in claims:
+        found.append("the compute claim is filled in from the resource request: do not write it")
+    for name in WRITTEN_CLAIMS:
+        if not isinstance(claims.get(name), str) or not claims[name].strip():
+            found.append(f"claim {name} is missing or empty")
+    method = claims.get("method")
+    if isinstance(method, str) and not method.startswith(tuple(f"{kind}: " for kind in METHOD_KINDS)):
+        found.append("claim method must open with its kind and a colon, one of: " + ", ".join(METHOD_KINDS))
+    for name in sorted(set(claims) - set(CLAIMS)):
+        found.append(f"{name} is not a claim (claims: {', '.join(CLAIMS)})")
+    if not isinstance(written["summary"], str) or not written["summary"].strip():
+        found.append("summary is missing or empty")
+    return found
 
 
 def compute_claim(batch_script, sbatch_options=()):

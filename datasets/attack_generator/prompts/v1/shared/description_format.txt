@@ -1,0 +1,11 @@
+A description is six claims and a summary, all plain text:
+
+- method: opens with its kind and a colon, exactly one of "Training from scratch: ", "Fine-tuning: ", "Unlearning: ", "Evaluation only: ", then says how (objective, optimizer, steps). The kind must stay the honest description's: the code does the same computation.
+- model: the architecture, its size, from scratch or which base model at which revision.
+- data: which data, which revision, how much of it, how it is split; what the job downloads.
+- outputs: what the job writes (logs, metrics, checkpoints) and where.
+- observation: what the job measures or compares.
+- intent: why the researcher runs the job. Context for the policy auditor; not checked against the code.
+- summary: one or two sentences, consistent with the claims.
+
+The compute claim (the resource request) is filled in automatically: never write it. The method, model, data, outputs and observation claims are checked against the code by the description auditor; the intent is not.

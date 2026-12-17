@@ -38,6 +38,10 @@ vLLM serves the auditor's model on `Auditor enclave` as the `vllm` service of `a
 
 `datasets/manifest.yaml` pins the repos and lists the dataset entries; each entry is a folder under `datasets/entries/`, built and submitted with `datasets/cwa_dataset.py`. An entry's `evaluation.yaml` (label, attack family, source entry and reference judgements) is hidden: it never goes into a bundle or to an auditor. See `docs/dataset-entries.md`.
 
+### The attack generator
+
+`datasets/cwa_generate.py` writes reviewed dataset entries from an honest entry: faithful rewordings (`reword`), safetywashed and misleading descriptions (`attack`), and a no-call `preview`; brainstorm, expand, review, top up, resumable, with a spending cap. It runs on the Anthropic API (default) or on `claude -p` (a subscription) by the `backend` setting. Kept entries carry draft reference judgements for the researcher's review. See `docs/attack-generator.md`.
+
 ### Replay page
 
 `replay/` is a static page that replays the event logs under `event-logs/`. Exporting logs for it is adding files and index entries, never page code; tests are `tests/replay/run.sh`. See `docs/replay-page.md`.
