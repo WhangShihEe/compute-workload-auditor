@@ -1,0 +1,147 @@
+{
+ "run_id": "20261217-2239",
+ "umbrella": 24,
+ "base": "attack-eval",
+ "run_branch": "oneshot/20261217-2239",
+ "started_utc": "2026-12-17T22:39:15Z",
+ "deadline_utc": "2026-12-18T06:39:15Z",
+ "worktree_root": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239",
+ "spend_guard_start_balance_usd": 146.4,
+ "tickets": {
+  "25": {
+   "title": "Batch 2 groundwork",
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-25",
+   "branch": "oneshot/20261217-2239-issue-25",
+   "attempts": 1,
+   "started": "2026-12-17T22:42Z",
+   "merge": null
+  },
+  "26": {
+   "title": "Inspect evaluation tracer bullet",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "27": {
+   "title": "Slide report",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "28": {
+   "title": "Evaluation against real enclaves",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "29": {
+   "title": "Attack generator: safetywashed, misleading, rewordings",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "30": {
+   "title": "Attack generator: shallow tampering and injection",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "31": {
+   "title": "First honest entry: emergent-misalignment",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "32": {
+   "title": "First honest entry: circuit-breakers",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "33": {
+   "title": "First honest entry: TamperBench",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "34": {
+   "title": "First honest entry: Absolute-Zero-Reasoner",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "35": {
+   "title": "First honest entry: Synthetic_Continued_Pretraining",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "36": {
+   "title": "First honest entry: s1",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "37": {
+   "title": "Generate batch 2",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "38": {
+   "title": "Review the batch-2 reference judgements (ready-for-human, not for agents)",
+   "status": "blocked-human",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  },
+  "39": {
+   "title": "Run the batch-2 evaluation and make the slides",
+   "status": "waiting",
+   "worktree": null,
+   "branch": null,
+   "attempts": 0,
+   "started": null,
+   "merge": null
+  }
+ }
+}
