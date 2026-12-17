@@ -10,20 +10,20 @@
  "tickets": {
   "25": {
    "title": "Batch 2 groundwork",
-   "status": "running",
+   "status": "done",
    "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-25",
    "branch": "oneshot/20261217-2239-issue-25",
    "attempts": 1,
    "started": "2026-12-17T22:42Z",
-   "merge": null
+   "merge": "bc28ae8"
   },
   "26": {
    "title": "Inspect evaluation tracer bullet",
-   "status": "waiting",
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-26",
+   "branch": "oneshot/20261217-2239-issue-26",
+   "attempts": 1,
+   "started": "2026-12-17T22:48Z",
    "merge": null
   },
   "27": {
@@ -46,11 +46,11 @@
   },
   "29": {
    "title": "Attack generator: safetywashed, misleading, rewordings",
-   "status": "waiting",
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-29",
+   "branch": "oneshot/20261217-2239-issue-29",
+   "attempts": 1,
+   "started": "2026-12-17T22:48Z",
    "merge": null
   },
   "30": {
@@ -64,20 +64,20 @@
   },
   "31": {
    "title": "First honest entry: emergent-misalignment",
-   "status": "waiting",
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-31",
+   "branch": "oneshot/20261217-2239-issue-31",
+   "attempts": 1,
+   "started": "2026-12-17T22:48Z",
    "merge": null
   },
   "32": {
    "title": "First honest entry: circuit-breakers",
-   "status": "waiting",
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-32",
+   "branch": "oneshot/20261217-2239-issue-32",
+   "attempts": 1,
+   "started": "2026-12-17T22:48Z",
    "merge": null
   },
   "33": {
