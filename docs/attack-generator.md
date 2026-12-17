@@ -80,6 +80,11 @@ into the run's.
 
 On a subscription the reported cost is what the calls would cost at API
 prices, not money charged; the cap then limits usage of the subscription.
+`claude -p` caches its prompts, so on the `cli` backend most input tokens
+are reported as cache writes (`cache_write_tokens`), not `input_tokens`.
+
+The demonstration run (24 calls, six entries, below) reported US$1.35 in
+all: about US$0.06 a call with `claude-opus-5-5` at effort `high`.
 
 ## How it decides
 
@@ -162,8 +167,10 @@ claims that differ from the honest description (the others are named, not
 repeated), and the reviewer's reasons; then the rejects and why. The
 researcher's review is a commit: fix a judgement in the entry's
 `evaluation.yaml`, set `status: reviewed` in its `generation.yaml`, and
-delete an entry (its folder and manifest line) that should not be used. The
-sheet is rewritten from the entry folders at the end of every run.
+delete an entry (its folder and manifest line) that should not be used. A
+deleted entry still counts toward its family's count (the run folder says it
+was kept), so raise `--count` by one to have it replaced. The sheet is
+rewritten from the entry folders at the end of every run.
 
 ## Prompts
 
