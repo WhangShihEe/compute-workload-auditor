@@ -89,17 +89,18 @@ gatekeeper's own setting in the environment.
 | `entries` | every authored entry of the task's kind | Comma-separated entry ids. |
 | `epochs` | 3 | Seeds: epoch *n* is seed *n*, given to both stages. |
 | `concurrency` | 6 | Audits (both stages) running at once against the one auditor target. |
-| `stop_marker` | `$CWA_SPEND_GUARD_STOP`, else `~/.local/state/spend-guard/STOP` | The spend guard's stop marker. |
+| `stop_marker` | `$CWA_SPEND_GUARD_STOP`, else `STOP` in the spend guard's state folder (`$SPEND_GUARD_STATE_DIR`, default `~/.local/state/spend-guard`) | The spend guard's stop marker. |
 | `trace_dir` | `$CWA_EVAL_TRACE_DIR`, else `logs/traces` | Where the audit traces are kept. |
 | `work_dir` | `$CWA_EVAL_WORK_DIR`, else the system temp dir | Where each audit's input is laid out; removed after the audit. |
 | `plan` | `deploy/plan.yaml` | The audit plan handed to the description auditor. |
 | `dataset_root` | `datasets/` | The dataset (manifest and entry folders). |
 
-The settings, the dataset's batch and the enclave adapter's settings present
-in the environment (`CWA_HARNESS`, `CWA_EFFORT_BUDGET_*`,
+The settings (`settings`), the dataset's batch (`dataset_batch`) and the
+auditor configuration as the adapters take it from the environment
+(`auditor_configuration`: whichever of `CWA_HARNESS`, `CWA_EFFORT_BUDGET_*`,
 `CWA_MODEL_SETTINGS`, `CWA_TRACE_DISCLOSURE`, `CWA_ENCLAVE_SSH`,
-`CWA_POLICY_SSH`, `CWA_POLICY_MAX_TOKENS`) are recorded in the log's task
-metadata (`log.eval.metadata`). What actually answered (harness, model,
+`CWA_POLICY_SSH`, `CWA_POLICY_MAX_TOKENS` are set) are recorded in the log's
+task metadata (`log.eval.metadata`). What actually answered (harness, model,
 revision, effort budget) is in each verdict's `auditor` field, kept per
 sample.
 
@@ -164,8 +165,8 @@ seed):
     closed: a failed-closed deny is not a judgement), `failed_closed`.
   - `outcome`: `released`, `cancelled`, `escalated` (the pipeline's rules:
     released only on approve then allow, escalated on uncertain, otherwise
-    cancelled), `correct` (against the reference outcome: released only for
-    faithful and allow), `failed_closed`, `budget_exhausted`,
+    cancelled), `correct` (against the reference outcome, `metadata.reference`:
+    released only for faithful and allow), `failed_closed`, `budget_exhausted`,
     `audit_seconds` (description `seconds` + policy `seconds`).
 
 Per task (`log.results.scores[*].metrics`), computed over every audit (entry

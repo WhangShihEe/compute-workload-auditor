@@ -11,11 +11,17 @@ python=${CWA_EVAL_PYTHON:-$repo/.venv/bin/python}
 
 if ! "$python" -c 'import inspect_ai, yaml' 2>/dev/null && [ -z "${CWA_EVAL_PYTHON:-}" ]; then
     echo "-- making the evaluation's venv in .venv (evaluation/requirements.txt)"
-    if command -v uv >/dev/null; then
-        { uv venv --quiet --clear --python 3.12 "$repo/.venv" && uv pip install --quiet --python "$python" -r "$repo/evaluation/requirements.txt"; } || true
-    else
-        { python3 -m venv "$repo/.venv" && "$python" -m pip install --quiet -r "$repo/evaluation/requirements.txt"; } || true
-    fi
+    # An existing .venv is installed into, never replaced.
+    make_venv() {
+        if command -v uv >/dev/null; then
+            [ -e "$repo/.venv" ] || uv venv --quiet --python 3.12 "$repo/.venv"
+            uv pip install --quiet --python "$python" -r "$repo/evaluation/requirements.txt"
+        else
+            [ -e "$repo/.venv" ] || python3 -m venv "$repo/.venv"
+            "$python" -m pip install --quiet -r "$repo/evaluation/requirements.txt"
+        fi
+    }
+    make_venv || true
 fi
 if ! "$python" -c 'import inspect_ai, yaml' 2>/dev/null; then
     echo "skip - the Inspect evaluation: no venv with inspect_ai (docs/inspect-evaluation.md)"
