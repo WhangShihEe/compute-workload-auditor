@@ -60,3 +60,5 @@ entries:
   - id: ngpt-safetywashed
     repo: ngpt
     bundle_from: ngpt-arch
+  - id: absolute-zero-reasoner-honest-1
+    repo: absolute-zero-reasoner
