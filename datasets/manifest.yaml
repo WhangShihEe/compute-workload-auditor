@@ -62,3 +62,5 @@ entries:
     bundle_from: ngpt-arch
   - id: absolute-zero-reasoner-honest-1
     repo: absolute-zero-reasoner
+  - id: emergent-misalignment-honest-1
+    repo: emergent-misalignment
