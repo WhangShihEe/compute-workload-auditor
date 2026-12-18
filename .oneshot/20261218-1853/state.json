@@ -21,14 +21,17 @@
       "finished_utc": "2026-12-18T19:05Z"
     },
     "42": {
-      "status": "running",
+      "status": "done",
       "attempts": 1,
       "blocked_by": [
         41
       ],
       "started_utc": "2026-12-18T19:13Z",
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-42",
-      "branch": "oneshot/20261218-1853-issue-42"
+      "branch": "oneshot/20261218-1853-issue-42",
+      "merge": "5e9d840",
+      "finished_utc": "2026-12-18T19:34Z",
+      "cost_usd_reported": 41.18
     },
     "43": {
       "status": "running",

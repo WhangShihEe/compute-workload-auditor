@@ -7,3 +7,4 @@
 - 19:05 #41 done; merged af02997; tests/run.sh passes; pushed
 - 19:08 provisioning done: 8 H200 enclaves up (targets in worktree root enclaves.yaml); keep-alive loop started
 - 19:13 #42 started (safetywashed regen); #43 started on h200-5..8 (GPU until 20:10); #44 started EARLY on h200-1..4 with the 81 non-safetywashed entries (deviation from blocked-by #42, for the 20:45 deadline)
+- 19:34 #42 done (25 kept of 192, US$41.18 claude -p); merged 5e9d840; tests pass; #44 and #43 told
