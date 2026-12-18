@@ -46,7 +46,7 @@ for _ in $(seq 30); do
     sleep 1
 done
 
-tar -C "$repo" -cf - deploy tests auditor/stub auditor/policy | docker exec -i "$name" tar -C /opt -xf -
+tar -C "$repo" -cf - deploy tests auditor/stub auditor/policy auditor/description_auditor/special_tokens.py | docker exec -i "$name" tar -C /opt -xf -
 
 echo "== first run"
 in_vm /opt/deploy/roles/controller.sh

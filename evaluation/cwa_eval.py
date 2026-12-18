@@ -71,7 +71,8 @@ BUDGET_EXHAUSTED = ("effort-budget", "hard-limit")  # stopped_by of an uncertain
 # The auditor configuration as the adapters take it from the environment (deploy/bin/cwa-audit-enclave,
 # auditor/policy/policy_auditor.py), recorded with the run when set.
 AUDITOR_CONFIGURATION = ("CWA_HARNESS", "CWA_EFFORT_BUDGET_STEPS", "CWA_EFFORT_BUDGET_SECONDS", "CWA_MODEL_SETTINGS",
-                    "CWA_TRACE_DISCLOSURE", "CWA_ENCLAVE_SSH", "CWA_POLICY_SSH", "CWA_POLICY_MAX_TOKENS")
+                         "CWA_TRACE_DISCLOSURE", "CWA_ENCLAVE_SSH", "CWA_POLICY_SSH", "CWA_POLICY_MAX_TOKENS",
+                         "CWA_POLICY_MODEL_URL", "CWA_POLICY_FILE", "CWA_POLICY_PROMPT", "CWA_POLICY_OMIT")
 CONFIDENCE = 0.95
 DEFAULT_CONCURRENCY = 6
 DEFAULT_TIMEOUT_S = 3600  # per auditor command; the enclave adapter gives up after its time budget + 300 s
@@ -125,6 +126,9 @@ def settings_from(description_cmd, policy_cmd, plan, stop_marker, trace_dir, wor
     if not description_cmd or not policy_cmd:
         raise ValueError("set both auditor commands: -T description_cmd=... -T policy_cmd=... "
                          "(or CWA_AUDITOR_CMD and CWA_POLICY_CMD); docs/inspect-evaluation.md")
+    if not isinstance(description_cmd, str) or not isinstance(policy_cmd, str):
+        raise ValueError("an auditor command was split at a comma by `-T`: write it without commas "
+                         "(repeat a flag instead) or set it in CWA_AUDITOR_CMD / CWA_POLICY_CMD")
     stop_marker = stop_marker or os.environ.get("CWA_SPEND_GUARD_STOP") or DEFAULT_STOP_MARKER
     trace_dir = trace_dir or os.environ.get("CWA_EVAL_TRACE_DIR") or "logs/traces"
     targets = targets or os.environ.get("CWA_EVAL_TARGETS")
@@ -370,11 +374,12 @@ def read_decision(decision_file, trace_file):
         record = {"verdict": "allow" if allowed else "deny",
                   "failed_closed": bool(out.get("failed_closed")) or out.get("decision") not in ("allow", "deny"),
                   "reason": out.get("reason"), "model": out.get("model"), "seed": out.get("seed"),
-                  "queries": out.get("queries"), "time_taken_s": out.get("time_taken_s")}
+                  "queries": out.get("queries"), "time_taken_s": out.get("time_taken_s"),
+                  "configuration": out.get("configuration")}
         trace = out.get("trace")
     except (OSError, ValueError, AttributeError, TypeError):
         record = {"verdict": "deny", "failed_closed": True, "reason": "no readable decision", "model": None,
-                  "seed": None, "queries": None, "time_taken_s": None}
+                  "seed": None, "queries": None, "time_taken_s": None, "configuration": None}
         trace = None
     if isinstance(trace, dict):
         trace = {"auditor": "policy", **trace}
