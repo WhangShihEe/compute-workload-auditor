@@ -15,3 +15,6 @@
 - (correction: the three entries above stamped 23:35/23:40/23:42 were estimated; the real times were about 23:15-23:17 UTC.)
 - 23:29 #27 done; merged 82547aa; tests pass.
 - 23:31 started #35.
+- 23:35:51 Session killed: the VS Code client disconnected, Remote's 5-minute reconnection grace expired, and the extension host exited, taking the orchestrator, the #28/#30/#33/#35 subagents and their background shells with it (vscode-server log). No reboot, no OOM.
+- 00:07 Spend guard paused Auditor enclave H200 (idle since 23:37). 08:57 all GPU machines Paused; spend US$6.02 of the cap; Host-CPU queue empty.
+- 08:57 Orchestrator restarted in a new process. Partial work in worktrees: #28 (1 commit + uncommitted), #30 (2 commits + uncommitted, no report), #33 (uncommitted only), #35 (nothing).
