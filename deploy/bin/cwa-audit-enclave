@@ -18,6 +18,7 @@
 #   CWA_EFFORT_BUDGET_STEPS     effort budget, model turns (default 40)
 #   CWA_EFFORT_BUDGET_SECONDS   effort budget, wall-clock seconds (default 900)
 #   CWA_HARNESS                 own-loop (default) or pi
+#   CWA_AUDITOR_PROMPT          the description auditor's prompt (default: default); passed only when set
 #   CWA_TRACE_DISCLOSURE        on (default) or off (ADR-0014)
 #   CWA_MODEL_SETTINGS          model settings file in the stack's models/ (default qwen3.6-27b.env)
 #
@@ -45,6 +46,7 @@ remote=$(printf '%q ' "${CWA_ENCLAVE_STACK:-/srv/auditor/stack}/enclave/run-audi
     "HARNESS=${CWA_HARNESS:-own-loop}" \
     "TRACE_DISCLOSURE=${CWA_TRACE_DISCLOSURE:-on}" \
     "MODEL_SETTINGS=${CWA_MODEL_SETTINGS:-qwen3.6-27b.env}")
+[ -z "${CWA_AUDITOR_PROMPT:-}" ] || remote+=$(printf ' %q' "AUDITOR_PROMPT=$CWA_AUDITOR_PROMPT")
 
 # One connection: the audit input goes in as a tar stream, the verdict comes back on stdout.
 received=$(mktemp)

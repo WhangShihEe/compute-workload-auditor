@@ -1,0 +1,63 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/app/description_auditor/__main__.py", line 1, in <module>
+  File "/app/description_auditor/audit.py", line 34, in <module>
+ImportError: cannot import name 'harness' from 'description_auditor' (/app/description_auditor/__init__.py)
+
+run-audit.sh: the auditor wrote no verdict
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75
+run-audit.sh: unknown setting: AUDITOR_PROMPT=quotable-contradiction
+cwa-audit-enclave: no verdict came back from ubuntu@217.18.55.75

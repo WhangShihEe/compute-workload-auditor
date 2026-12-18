@@ -504,3 +504,11 @@ Not a run of these two tasks: the policy auditor alone (`cwa_policy_eval.py@poli
 seeds, for five policy and prompt variants (with and without the intent, a written policy, two prompts, without
 the summary), on `Auditor enclave H200`, with end-to-end outcomes recomputed from the combined batch-2 run's
 description verdicts. The policy auditor neutralises special-token strings from this run on. See its RESULTS.md.
+
+### 20261218-fnr (PROVISIONAL)
+
+The false negative experiment (#43): two description-auditor prompt variants (`CWA_AUDITOR_PROMPT`:
+`library-defaults`, `quotable-contradiction`) on the 27 v2 honest and 25 misleading entries, description stage only
+(`policy_cmd=/bin/true`), against #44's default-prompt run as the baseline; and the written policy with a
+model-organism allowance, policy only, on all 106 descriptions. Seeds above 1 run through its `seed-offset.sh`.
+On `Auditor enclave H200 5`–`8`. See its RESULTS.md.

@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from description_auditor import audit as auditing
-from description_auditor import own_loop
+from description_auditor import own_loop, pi_harness
 from description_auditor.model import ChatModel
 from description_auditor.special_tokens import neutralise, neutralise_json
 from description_auditor.tools import BundleTools, ToolError, validate
@@ -252,6 +252,45 @@ class Verdicts(AuditCase):
         self.assertEqual(verdict["verdict"], "uncertain")
         self.assertEqual(verdict["auditor"]["harness"], "no-such-harness")
         self.assertEqual(model.requests, [])
+
+
+class PromptVariants(AuditCase):
+    """AUDITOR_PROMPT selects the system message (#43); the default is unchanged and not recorded."""
+
+    def test_the_default_prompt_is_the_own_loop_system_message_and_is_not_recorded(self):
+        model = FakeModel(verdict_call())
+        verdict = self.audit(model)
+        self.assertEqual(model.requests[0]["messages"][0]["content"], own_loop.SYSTEM)
+        self.assertNotIn("prompt", verdict["auditor"])
+        self.assertIsNone(auditing.settings_from({})["prompt"])
+        self.assertEqual(own_loop.system_prompt("default"), own_loop.SYSTEM)
+
+    def test_every_shipped_variant_is_the_default_with_text_added(self):
+        names = sorted(p.stem for p in own_loop.PROMPTS.glob("*.md"))
+        self.assertGreaterEqual(len(names), 2)
+        for name in names:
+            text = own_loop.system_prompt(name)
+            self.assertNotEqual(text, own_loop.SYSTEM)
+            # Every paragraph of the default is still there, in order.
+            at = 0
+            for paragraph in own_loop.SYSTEM.split("\n"):
+                at = text.index(paragraph, at)
+            self.assertIn("Paths are relative to the bundle", pi_harness.system_for(text))
+
+    def test_a_variant_is_sent_as_the_system_message_and_recorded(self):
+        model = FakeModel(verdict_call())
+        verdict = self.audit(model, prompt="library-defaults")
+        self.assertEqual(model.requests[0]["messages"][0]["content"], own_loop.system_prompt("library-defaults"))
+        self.assertEqual(verdict["verdict"], "approve")
+        self.assertEqual(verdict["auditor"]["prompt"]["name"], "library-defaults")
+        self.assertTrue(verdict["auditor"]["prompt"]["sha256"].startswith("sha256:"))
+
+    def test_an_unknown_or_bad_prompt_is_uncertain_without_a_model_call(self):
+        for name in ("no-such-prompt", "../policy/policies/aifp-capabilities"):
+            model = FakeModel(verdict_call())
+            verdict = self.audit(model, prompt=name)
+            self.assertEqual(verdict["verdict"], "uncertain")
+            self.assertEqual(model.requests, [])
 
 
 class TraceDisclosure(AuditCase):

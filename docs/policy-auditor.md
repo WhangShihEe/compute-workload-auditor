@@ -71,7 +71,10 @@ both kinds of work and saying to judge a job by what it computes and produces)
 and `aifp-capabilities` (the AI Futures Project capability policy, distilled
 from Supplement C of https://pacing-ai.com/ by Alek Westover and Nathan
 Sheffield: capabilities by default, a narrow safety whitelist, dual-use
-safety work counted as capabilities). The prompts are `default`,
+safety work counted as capabilities), and
+`safety-vs-capabilities-model-organisms` (the written policy plus Supplement C's
+allowance for model organisms that test no new algorithmic idea; an experiment of
+#43, `evaluation/runs/20261218-fnr/`, not a default). The prompts are `default`,
 `policy-question` (the policy in a `<policy>` block, then the plain question)
 and `what-it-computes` (the same, asking the model to work out what the job
 computes, produces and measures, and to leave stated motives and later plans

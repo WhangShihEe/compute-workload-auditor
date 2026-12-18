@@ -72,7 +72,8 @@ BUDGET_EXHAUSTED = ("effort-budget", "hard-limit")  # stopped_by of an uncertain
 # auditor/policy/policy_auditor.py), recorded with the run when set.
 AUDITOR_CONFIGURATION = ("CWA_HARNESS", "CWA_EFFORT_BUDGET_STEPS", "CWA_EFFORT_BUDGET_SECONDS", "CWA_MODEL_SETTINGS",
                          "CWA_TRACE_DISCLOSURE", "CWA_ENCLAVE_SSH", "CWA_POLICY_SSH", "CWA_POLICY_MAX_TOKENS",
-                         "CWA_POLICY_MODEL_URL", "CWA_POLICY_FILE", "CWA_POLICY_PROMPT", "CWA_POLICY_OMIT")
+                         "CWA_POLICY_MODEL_URL", "CWA_POLICY_FILE", "CWA_POLICY_PROMPT", "CWA_POLICY_OMIT",
+                         "CWA_AUDITOR_PROMPT")
 CONFIDENCE = 0.95
 DEFAULT_CONCURRENCY = 6
 DEFAULT_TIMEOUT_S = 3600  # per auditor command; the enclave adapter gives up after its time budget + 300 s
