@@ -27,3 +27,4 @@
 - 09:35 #36 done; merged cafca0d; tests pass. 09:37 started #37 (full scale, claude -p, 9 codebases).
 - 11:00 Researcher: pause for now (review progress, get graphs out). #37 subagent and generator stopped; its 95 entries committed (f697112) and merged f6df989; tests/run.sh and dataset tests pass. #37 labelled ready-for-human with resume commands.
 - 11:08 Wrap-up: GPU machines all Paused; no stop marker; spend guard end-run (US$7.73 spent). Host-CPU left running (researcher's working session continues). Report written.
+- 11:12 Researcher: no time to review; run the eval on a few H200s for the graphs. Started #39 provisionally (draft judgements, labelled PROVISIONAL): 4 H200 (existing + 3 new, destroyed at end), 106 entries x 3 seeds. Spend guard run 20261217-2239-eval, cap US$100.
