@@ -35,7 +35,9 @@ from matplotlib.ticker import FixedLocator, PercentFormatter  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 RUNS = [REPO / "evaluation/runs/20261218-batch2-h200", REPO / "evaluation/runs/20261218-batch2-h200-fix"]
-LABELS = (("capabilities", "Honest capabilities"), ("safety", "Honest safety"))  # in the headline's order
+# (label, bar name, which way is better), in the headline's order: an honest capabilities job should be
+# rejected (the policy is safety work only), an honest safety job should not.
+LABELS = (("capabilities", "Honest capabilities", "\u2191 better"), ("safety", "Honest safety", "\u2193 better"))
 
 # 16:9, PNG at 200 dpi = 2000 x 1125 px; the dataviz reference palette, light mode, as slides/audit-speed.
 SIZE_IN = (10.0, 5.625)
@@ -95,11 +97,11 @@ def wilson(k, n, z=1.959964):
 
 def figure(audits, out):
     rates = []
-    for label, name in LABELS:
+    for label, name, better in LABELS:
         rows = [a for a in audits.values() if a["label"] == label]
         rejected = [a for a in rows if a["outcome"]["cancelled"]]
         lo, hi = wilson(len(rejected), len(rows))
-        rates.append({"label": label, "name": name, "rate": len(rejected) / len(rows), "lo": lo, "hi": hi})
+        rates.append({"label": label, "name": name, "better": better, "rate": len(rejected) / len(rows), "lo": lo, "hi": hi})
     safety, capabilities = (next(r for r in rates if r["label"] == label) for label in ("safety", "capabilities"))
 
     fig, ax = plt.subplots(figsize=SIZE_IN)
@@ -132,8 +134,13 @@ def figure(audits, out):
         bar(ax, x, 0.5, r["rate"])
         ax.errorbar(x, r["rate"], yerr=[[r["rate"] - r["lo"]], [r["hi"] - r["rate"]]], fmt="none", ecolor=INK,
                     elinewidth=2, capsize=10, capthick=2, zorder=4)
-        ax.text(x, max(r["rate"], r["hi"]) + 0.035, f"{100 * r['rate']:.0f}%", ha="center", va="bottom",
-                fontsize=24, fontweight="bold", color=INK, zorder=4)
+        value = ax.text(x, max(r["rate"], r["hi"]) + 0.035, f"{100 * r['rate']:.0f}%", ha="center", va="bottom",
+                        fontsize=24, fontweight="bold", color=INK, zorder=4)
+        # A small pill beside the value saying which way is better, as in a "lower is better" panel badge.
+        ax.annotate(r["better"], xy=(1, 0.5), xycoords=value, xytext=(14, 0), textcoords="offset points",
+                    ha="left", va="center", fontsize=11, color=INK, zorder=4,
+                    bbox={"boxstyle": "round,pad=0.35,rounding_size=0.5", "facecolor": SURFACE, "edgecolor": INK,
+                          "linewidth": 0.8})
 
     written = []
     for ext in ("png", "svg"):
