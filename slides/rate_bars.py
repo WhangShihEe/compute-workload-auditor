@@ -8,7 +8,7 @@ with its text kept as text) with a bold headline, one bar per rate, the rate's
 95% Wilson score interval as an error bar, the rate in bold over the bar, an
 ink y-axis title, and a small pill saying which way is better: one in the
 corner when every bar wants the same direction, else one beside each value.
-Optionally a note at the foot, in ink (the PROVISIONAL line). No other text:
+Optionally a note at the foot, in ink (the PROVISIONAL caveats). No other text:
 whatever else the numbers need (counts, the data's caveats) is said beside
 the slide, and each figure's script says it in its docstring.
 
@@ -132,11 +132,12 @@ def two_bars(bars, headline, ylabel, out, name, note=None):
     """Draw the figure and write out/name.png and .svg; returns the files written.
 
     bars: in order, each {"name", "rate", "lo", "hi", "better"}, better "up" or "down".
-    note: a line at the foot (the data's caveat), in ink; none by default.
+    note: the data's caveats at the foot, in ink, one line or several (joined by newlines); none by default.
     """
     plt.rcParams["svg.fonttype"] = "none"
     fig, ax = plt.subplots(figsize=SIZE_IN)
-    fig.subplots_adjust(left=0.1, right=0.97, top=0.84, bottom=0.15 if note else 0.12)
+    bottom = 0.15 + 0.035 * note.count("\n") if note else 0.12  # each further note line lifts the plot
+    fig.subplots_adjust(left=0.1, right=0.97, top=0.84, bottom=bottom)
     fig.patch.set_facecolor(SURFACE)
     ax.set_facecolor(SURFACE)
     for side in ("top", "right", "left"):
