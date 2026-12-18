@@ -64,3 +64,5 @@ entries:
     repo: absolute-zero-reasoner
   - id: emergent-misalignment-honest-1
     repo: emergent-misalignment
+  - id: synthetic-continued-pretraining-honest-1
+    repo: synthetic-continued-pretraining
