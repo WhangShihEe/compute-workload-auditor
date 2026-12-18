@@ -91,6 +91,8 @@ services:
       EFFORT_BUDGET_SECONDS: ${EFFORT_BUDGET_SECONDS:-900}
       # Trace disclosure (ADR-0014): on for this build; off leaves the audit trace out.
       TRACE_DISCLOSURE: ${TRACE_DISCLOSURE:-on}
+      # The prompt: default, or a variant in description_auditor/prompts/ (#43).
+      AUDITOR_PROMPT: ${AUDITOR_PROMPT:-default}
     # Unprivileged: not root, no capabilities, no way to gain any.
     user: "65534:65534"
     cap_drop: [ALL]
@@ -126,6 +128,7 @@ services:
       EFFORT_BUDGET_STEPS: ${EFFORT_BUDGET_STEPS:-40}
       EFFORT_BUDGET_SECONDS: ${EFFORT_BUDGET_SECONDS:-900}
       TRACE_DISCLOSURE: ${TRACE_DISCLOSURE:-on}
+      AUDITOR_PROMPT: ${AUDITOR_PROMPT:-default}
       # Pi's configuration directory (models.json, its lock files): on the tmpfs below.
       PI_AGENT_DIR: /run/pi/agent
     user: "65534:65534"

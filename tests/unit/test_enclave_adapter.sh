@@ -123,6 +123,11 @@ pass CWA_TRACE_DISCLOSURE=off || cat "$work/stderr"
 check "with trace disclosure off no audit trace comes back" [ "$(verdict_event audit_trace)$(ls "$work/traces")" = null ]
 check "and the event log holds no reasoning or evidence" bash -c "! grep -q -e FAKE-REASONING -e quote '$work/events/sub-7.jsonl'"
 
+check "with no prompt set the verdict records none: the default" [ "$(verdict_event auditor.prompt)" = null ]
+pass CWA_AUDITOR_PROMPT=library-defaults || cat "$work/stderr"
+check "a prompt variant set for the gatekeeper reaches the auditor and is recorded" \
+    [ "$(verdict_event auditor.prompt.name) $(verdict_event verdict)" = '"library-defaults" "approve"' ]
+
 pass CWA_HARNESS=no-such-harness || cat "$work/stderr"
 check "a harness that does not exist is an uncertain verdict, and the job is escalated" \
     [ "$(verdict_event verdict) $(verdict_event auditor.harness) $(events)" = '"uncertain" "no-such-harness" audit_started verdict escalated' ]

@@ -7,7 +7,7 @@
 #   tar -C <in-dir> -cf - . | run-audit.sh [SETTING=VALUE...] > verdict.json
 #
 # Settings: AUDIT_SEED, EFFORT_BUDGET_STEPS, EFFORT_BUDGET_SECONDS, HARNESS,
-# TRACE_DISCLOSURE (auditor/compose.yaml has their defaults), and
+# TRACE_DISCLOSURE, AUDITOR_PROMPT (auditor/compose.yaml has their defaults), and
 # MODEL_SETTINGS, the model settings file in models/ (default qwen3.6-27b.env).
 # HARNESS=pi runs the auditor-pi service (Pi installed); any other harness the
 # auditor service, which answers a harness it does not know with uncertain.
@@ -21,7 +21,7 @@ stack=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 MODEL_SETTINGS=qwen3.6-27b.env
 for setting in "$@"; do
     case "$setting" in
-        AUDIT_SEED=* | EFFORT_BUDGET_STEPS=* | EFFORT_BUDGET_SECONDS=* | HARNESS=* | TRACE_DISCLOSURE=*) export "${setting?}" ;;
+        AUDIT_SEED=* | EFFORT_BUDGET_STEPS=* | EFFORT_BUDGET_SECONDS=* | HARNESS=* | TRACE_DISCLOSURE=* | AUDITOR_PROMPT=*) export "${setting?}" ;;
         MODEL_SETTINGS=*) MODEL_SETTINGS=${setting#*=} ;;
         *) echo "run-audit.sh: unknown setting: $setting" >&2; exit 2 ;;
     esac
