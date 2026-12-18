@@ -247,6 +247,11 @@ class ClaudeCliBackend(Backend):
             raise BackendError("claude -p stopped at --max-budget-usd", usage, budget=True)
         if result.get("stop_reason") == "refusal":
             raise BackendError("claude -p: the model declined the request (stop_reason refusal)", usage, kind=REFUSAL)
+        if (result.get("safety_stops") or 0) > 0:
+            # A safety classifier stopped the answer; what the CLI returns after it is the model declining in
+            # prose ("My previous attempt ... was stopped by a safety classifier"), not an answer.
+            raise BackendError(f"claude -p: a safety classifier stopped the answer ({result['safety_stops']} safety "
+                               f"stop(s)): {str(result.get('result'))[:200]}", usage, kind=REFUSAL)
         if result.get("is_error") or done.returncode != 0 or not isinstance(result.get("result"), str):
             said = f"{result.get('result') or ''} {done.stderr.strip()[-500:]}"
             raise BackendError(f"claude -p failed ({result.get('subtype')}, api status "

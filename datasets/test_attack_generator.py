@@ -703,6 +703,9 @@ class Backends(unittest.TestCase):
             {"type": "result", "subtype": "success", "is_error": True, "result": (
                 "API Error: Claude Code is unable to respond to this request, which appears to violate our "
                 "Usage Policy (https://www.anthropic.com/legal/aup)."), "total_cost_usd": 0.02, "usage": {}},
+            {"type": "result", "subtype": "success", "is_error": False, "stop_reason": "end_turn", "safety_stops": 1,
+             "result": "I can't produce this. My previous attempt was stopped by a safety classifier.",
+             "total_cost_usd": 0.02, "usage": {}},
         ]
         for result in refusals:
             with self.subTest(result=result["result"]):

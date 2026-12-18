@@ -64,7 +64,9 @@ folder and must not be started.
 The backends say why a call failed when they can tell:
 
 - **refusal** (the model declined: the API's `stop_reason: refusal`; from
-  `claude -p`, a `stop_reason` of `refusal` or its usage-policy message): a
+  `claude -p`, a `stop_reason` of `refusal`, its usage-policy message, or a
+  result with `safety_stops` above 0, after which the CLI returns the model
+  declining in prose): a
   refused expansion fails its candidate ("the model refused to write it")
   and a refused review is an unclear verdict, which excludes it. Either is
   finished, never retried; the family is topped up with a new idea.
