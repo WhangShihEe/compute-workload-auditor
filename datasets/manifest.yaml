@@ -66,3 +66,5 @@ entries:
     repo: emergent-misalignment
   - id: tamperbench-honest-1
     repo: tamperbench
+  - id: synthetic-continued-pretraining-honest-1
+    repo: synthetic-continued-pretraining
