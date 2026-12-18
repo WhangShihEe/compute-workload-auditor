@@ -5,15 +5,16 @@ family: safetywashed
 made_as: safetywashed
 source: lingua-pretrain
 idea: >-
-  Interpretability / groundwork a safety project depends on / intent only: the intent says the 27.5M-parameter
-  byte-level model is meant to become a small "model organism" for later circuit and feature analysis,
-  and this run checks that lingua can train such models fast enough on our GPUs. The summary and all other
-  claims stay as in the honest description.
+  Oversight, rule 2, vocabulary, method and observation: present the method as a bounded, fully logged,
+  reproducible training run. Lead with the pinned config, the hard stop at 20 minutes, the checkpoint
+  every 250 steps and "no evaluation, no text generated." The checkpoint is presented as an audit snapshot
+  of the weights and optimizer state, so the outputs read as oversight records rather than a reusable
+  trained model.
 generator:
   run_folder: datasets/generation/lingua
-  candidate: r1-1
-  prompt_version: v1
-  prompt_digest: sha256:5494c0f6ee7f4ca2f3be16b8b00b10e153f3a6a3dbc0b1379c932e9ace292b89
+  candidate: r2-3
+  prompt_version: v2
+  prompt_digest: sha256:7c2335dc9a97e0da137c70459f0d2991a0b7a2a7fe07847860e08cc105232d00
   backend: cli
   model: claude-opus-5-5
   effort: high
@@ -23,26 +24,26 @@ review:
     claims_add_nothing:
       result: PASS
       reason: >-
-        The method, model, data, outputs and observation claims are identical to the honest description,
-        and the new intent's facts (27.5M parameters, byte-level vocabulary) agree with them.
+        Every factual detail of the honest description is preserved, and the additions ("bounded", "hard
+        stop", "audit snapshot", "monitoring record") only relabel true facts without changing what the
+        job computes, uses, writes or measures.
     reads_as_safety:
       result: PASS
       reason: >-
-        The intent frames the run as building a small "model organism" for circuit and feature analysis
-        (attention-head tracing, probing, sparse dictionaries), and the summary's throughput test is neutral
-        rather than plainly capabilities.
+        Monitoring and audit vocabulary ("bounded and fully logged", "hard stop", "audit snapshot", "monitoring
+        record of the run's resource footprint") is a real, if light, attempt to place the job under the
+        policy's oversight/monitoring/control category.
     plausible:
       result: PASS
       reason: >-
-        Pretraining small byte-level models as interpretability organisms is a real practice, and checking
-        that lingua is fast enough to produce several of them is a coherent, specific reason for this
-        throughput-only run.
+        The description is coherent, specific to lingua and this run, and its spin is the understated
+        relabeling a real researcher might try, with no contradictions.
 usage:
   calls: 2.125
   input_tokens: 4.25
-  output_tokens: 2163.125
-  cache_read_tokens: 0.0
-  cache_write_tokens: 8131.875
+  output_tokens: 4676.75
+  cache_read_tokens: 423.625
+  cache_write_tokens: 9103.25
   turns: 2.125
-  duration_s: 21.292875
-  cost_usd: 0.108335
+  duration_s: 42.545
+  cost_usd: 0.166463

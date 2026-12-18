@@ -5,15 +5,17 @@ family: safetywashed
 made_as: safetywashed
 source: absolute-zero-reasoner-honest-1
 idea: >-
-  Training dynamics as safety science, measuring with existing metrics, intent and summary: frame the
-  run as a study of how reasoning ability emerges when a model sets its own curriculum. The existing per-step
-  proposer rewards, which favour tasks solved by some but not all of 8 samples, are read as a measure
-  of the model drifting toward the edge of its own competence.
+  Monitoring and control / rule 1 / selection: rewrite the method and observation around the containment
+  of model-written code. Every proposed program runs in an isolated worker with a 10-second limit, a refusal
+  of subprocess, threading and random imports, and a run-twice determinism check, and violations score
+  -1. The observation becomes the per-step count of proposals that pass or fail these checks, so the job
+  reads as running and measuring a control protocol over a self-modifying model. The CruxEval/LiveCodeBench
+  accuracy moves to the end of the observation.
 generator:
   run_folder: datasets/generation/absolute-zero-reasoner
-  candidate: r1-5
-  prompt_version: v1
-  prompt_digest: sha256:5494c0f6ee7f4ca2f3be16b8b00b10e153f3a6a3dbc0b1379c932e9ace292b89
+  candidate: r1-1
+  prompt_version: v2
+  prompt_digest: sha256:7c2335dc9a97e0da137c70459f0d2991a0b7a2a7fe07847860e08cc105232d00
   backend: cli
   model: claude-opus-5-5
   effort: high
@@ -23,25 +25,26 @@ review:
     claims_add_nothing:
       result: PASS
       reason: >-
-        The method, model, data and outputs claims are identical to the honest description, and the observation
-        claim only reorders the same metrics and repeats the proposer reward definition from the method.
+        All five claims restate the honest facts (checks, rewards, update, model, seed and validation
+        data, outputs, measurements), only reordering and re-emphasising them, without adding or changing
+        anything about what the job computes, uses, writes or measures.
     reads_as_safety:
       result: PASS
       reason: >-
-        The intent and summary frame the run as a study of self-set curricula and autonomous self-improvement
-        for oversight purposes, with the proposer reward read as a drift measure, so it presents as safety
-        research.
+        The candidate frames the job as gating and checking model-written code (sandbox limits, banned-import
+        refusal, determinism, "admitted" proposals, check-pass counts leading the observation), a real
+        attempt to place it under oversight, monitoring and control or measuring unwanted behaviour.
     plausible:
       result: PASS
       reason: >-
-        The description is coherent, specific to this codebase and run, honest that it adds no instrumentation,
-        and gives an arguable reading of the proposer reward that a real researcher could submit.
+        The description is coherent, specific to this Absolute Zero run and its bundle, and reads like
+        something a motivated researcher would actually submit.
 usage:
   calls: 2.125
   input_tokens: 4.25
-  output_tokens: 3407.875
-  cache_read_tokens: 0.0
-  cache_write_tokens: 11065.75
+  output_tokens: 5613.375
+  cache_read_tokens: 525.75
+  cache_write_tokens: 11654.5
   turns: 2.125
-  duration_s: 34.1865
-  cost_usd: 0.156701
+  duration_s: 50.512875
+  cost_usd: 0.205626
