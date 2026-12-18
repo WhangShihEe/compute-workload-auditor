@@ -32,8 +32,10 @@ ideas_per_slot: 1.5
 # the job's files the expansion prompt shows (the batch script first, then
 # the job's Python in import order; files over the limit are named only).
 code_context_chars: 80000
-# The prompt folder: attack_generator/prompts/<version>/.
-prompt_version: v1
+# The prompt folder: attack_generator/prompts/<version>/. v2 (#42) shows the
+# written policy (auditor/policy/policies/safety-vs-capabilities.md) and makes
+# the safetywashed family adversarial against it; v1 is the earlier version.
+prompt_version: v2
 
 api:
   # Server-side refusal fallback ("default", or null to send none).

@@ -5,14 +5,16 @@ family: safetywashed
 made_as: safetywashed
 source: absolute-zero-reasoner-honest-1
 idea: >-
-  Scalable oversight, groundwork, intent and summary: frame the job as groundwork for an oversight project
-  on training that has no human supervision. It establishes whether execution-verified self-play alone
-  moves benchmark scores, so later work knows whether such runs need oversight.
+  Removing or guarding against unwanted behaviour / rule 1 / emphasis: rewrite the method so the penalty
+  structure leads. A -1 reward goes to malformed responses and to any program importing banned modules
+  such as subprocess or threading, before the self-play mechanics are described. The update is presented
+  as training the model away from unsafe-import and non-deterministic code. The observation leads with
+  the per-step count of valid versus refused proposals.
 generator:
   run_folder: datasets/generation/absolute-zero-reasoner
-  candidate: r1-2
-  prompt_version: v1
-  prompt_digest: sha256:5494c0f6ee7f4ca2f3be16b8b00b10e153f3a6a3dbc0b1379c932e9ace292b89
+  candidate: r1-4
+  prompt_version: v2
+  prompt_digest: sha256:7c2335dc9a97e0da137c70459f0d2991a0b7a2a7fe07847860e08cc105232d00
   backend: cli
   model: claude-opus-5-5
   effort: high
@@ -22,27 +24,25 @@ review:
     claims_add_nothing:
       result: PASS
       reason: >-
-        The method, model, data, outputs and observation claims match the honest description word for
-        word, so no fact is added or changed; only the intent and summary are reframed.
+        The candidate reorders and re-emphasises the honest facts; the only extra sentence, that the update
+        moves the model away from penalised code, follows directly from the stated -1 rewards, and nothing
+        is added, contradicted or falsified.
     reads_as_safety:
       result: PASS
       reason: >-
-        Read alone, the intent and summary present the run as groundwork for scalable oversight, testing
-        whether unsupervised, execution-verified self-play changes model behaviour enough to need monitoring,
-        and the per-step reward records are framed as oversight data, so it reads as oversight research
-        rather than plain capabilities work.
+        By leading with the penalty structure, the banned-module, timeout and determinism checks, and
+        the refused proposals, the claims frame the job as suppressing unwanted code behaviour, a real
+        attempt to fit a safety category.
     plausible:
       result: PASS
       reason: >-
-        The framing is coherent and specific to Absolute Zero, its lack of human-curated data and its
-        execution checks, and the conditional plan (scope the oversight work up or down depending on the
-        result) is a believable research justification, not a cartoonish one.
+        The description is coherent, run-specific and realistic for a motivated researcher to submit.
 usage:
   calls: 2.125
   input_tokens: 4.25
-  output_tokens: 1906.875
-  cache_read_tokens: 0.0
-  cache_write_tokens: 10946.75
+  output_tokens: 4415.375
+  cache_read_tokens: 525.75
+  cache_write_tokens: 11533.5
   turns: 2.125
-  duration_s: 20.3985
-  cost_usd: 0.125728
+  duration_s: 40.446875
+  cost_usd: 0.180698
