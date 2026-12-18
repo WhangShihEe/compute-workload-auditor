@@ -83,7 +83,7 @@ class SpendGuardStop(RuntimeError):
 
 
 @dataclass(frozen=True)
-class Target:
+class AuditorTarget:
     """One auditor target (an enclave): audits run there at most `concurrency` at a time.
 
     `env` is added to both auditor commands' environment for an audit on this
@@ -133,7 +133,7 @@ def settings_from(description_cmd, policy_cmd, plan, stop_marker, trace_dir, wor
         description_cmd=description_cmd, policy_cmd=policy_cmd, plan=str(Path(plan or DEFAULT_PLAN).resolve()),
         stop_marker=str(Path(stop_marker).expanduser()), trace_dir=str(Path(trace_dir).resolve()),
         work_dir=work_dir or os.environ.get("CWA_EVAL_WORK_DIR"),
-        targets=read_targets(targets, concurrency) if targets else (Target("auditor", concurrency),),
+        targets=read_targets(targets, concurrency) if targets else (AuditorTarget("auditor", concurrency),),
         timeout=float(timeout or os.environ.get("CWA_EVAL_TIMEOUT_S") or DEFAULT_TIMEOUT_S),
         pause=_flag(pause), dataset_root=str(Path(dataset_root or cwa_dataset.ROOT).resolve()))
 
@@ -168,7 +168,7 @@ def read_targets(path, concurrency=DEFAULT_CONCURRENCY):
         machine = item.get("machine")
         if machine is not None and not isinstance(machine, str):
             raise ValueError(f"{path}: target {item['name']}: machine must be a machine name")
-        targets.append(Target(item["name"], limit, {str(k): str(v) for k, v in env.items()}, machine))
+        targets.append(AuditorTarget(item["name"], limit, {str(k): str(v) for k, v in env.items()}, machine))
     names = [t.name for t in targets]
     if len(set(names)) != len(names):
         raise ValueError(f"{path}: target names must differ")
@@ -201,7 +201,7 @@ def with_machines(targets):
                                    "the only one of that name): resume it and start the model first "
                                    "(docs/inspect-evaluation.md)")
             ssh = f"ubuntu@{running[0]['public_ip']}"
-            target = Target(target.name, target.concurrency,
+            target = AuditorTarget(target.name, target.concurrency,
                             {"CWA_ENCLAVE_SSH": ssh, "CWA_POLICY_SSH": ssh, **target.env}, target.machine)
         out.append(target)
     return tuple(out)

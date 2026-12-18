@@ -222,8 +222,8 @@ class TargetsFile(unittest.TestCase):
     def test_a_target_takes_the_default_concurrency_and_its_own_settings(self):
         targets = self.read([{"name": "a", "env": {"CWA_ENCLAVE_SSH": "ubuntu@x"}},
                              {"name": "b", "concurrency": 3, "machine": "Auditor enclave B"}], concurrency=4)
-        self.assertEqual(targets, (cwa_eval.Target("a", 4, {"CWA_ENCLAVE_SSH": "ubuntu@x"}),
-                                   cwa_eval.Target("b", 3, {}, "Auditor enclave B")))
+        self.assertEqual(targets, (cwa_eval.AuditorTarget("a", 4, {"CWA_ENCLAVE_SSH": "ubuntu@x"}),
+                                   cwa_eval.AuditorTarget("b", 3, {}, "Auditor enclave B")))
 
     def test_bad_targets_are_refused(self):
         for bad, message in (([], "non-empty list"), ([{"concurrency": 2}], "needs a name"),
@@ -238,7 +238,7 @@ class TargetsFile(unittest.TestCase):
     def test_without_a_targets_file_there_is_one_target_at_the_given_concurrency(self):
         os.environ.pop("CWA_EVAL_TARGETS", None)
         settings = cwa_eval.settings_from("a", "b", None, None, None, None, 4, None)
-        self.assertEqual(settings.targets, (cwa_eval.Target("auditor", 4),))
+        self.assertEqual(settings.targets, (cwa_eval.AuditorTarget("auditor", 4),))
 
 
 if __name__ == "__main__":
