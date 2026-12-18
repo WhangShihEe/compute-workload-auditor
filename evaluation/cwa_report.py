@@ -472,6 +472,22 @@ def _size(n):
     return f"{n} B"
 
 
+LABEL_CHARS = 24  # the longest label line that fits the label column at slide scale
+
+
+def wrap_name(name):
+    """A codebase name on lines of at most LABEL_CHARS, broken after a hyphen; a name without one is left whole."""
+    lines, line = [], ""
+    for part in name.split("-"):
+        piece = part if not line else "-" + part
+        if line and len(line) + len(piece) + 1 > LABEL_CHARS:  # +1: the hyphen that ends the line
+            lines.append(line + "-")
+            line = part
+        else:
+            line += piece
+    return "\n".join(lines + [line])
+
+
 def figure_audit_time(path, figures):
     plt = _style()
     from matplotlib.ticker import MaxNLocator
@@ -484,7 +500,7 @@ def figure_audit_time(path, figures):
     fig, ax = _figure(plt, len(order), "Audit time per audit, by codebase",
                       "Description audit plus policy audit, the auditors' own timings; "
                       "codebases in order of repo size", figures.get("note"))
-    labels = [f"{c}\n{_size(codebases[c]['repo_bytes'])}, {codebases[c]['repo_files'] or '?'} files" for c in order]
+    labels = [f"{wrap_name(c)}\n{_size(codebases[c]['repo_bytes'])}, {codebases[c]['repo_files'] or '?'} files" for c in order]
     ax.set_ylim(len(order) - 0.5, -0.5)
     ax.set_yticks(range(len(order)), labels)
     ax.set_xlim(0, longest / scale * 1.08)

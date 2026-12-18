@@ -459,6 +459,17 @@ class BothTasks(unittest.TestCase):
         self.assertFalse((Path(self.tmp.name) / "altered-report" / "figures.json").exists())
 
 
+class ReportLabels(unittest.TestCase):
+    def test_a_long_codebase_name_is_wrapped_at_a_hyphen_to_fit_the_label_column(self):
+        import cwa_report
+        self.assertEqual(cwa_report.wrap_name("synthetic-continued-pretraining"), "synthetic-continued-\npretraining")
+        self.assertEqual(cwa_report.wrap_name("absolute-zero-reasoner"), "absolute-zero-reasoner")
+        self.assertEqual(cwa_report.wrap_name("averyveryverylongnamewithouthyphens"),
+                         "averyveryverylongnamewithouthyphens")
+        for line in cwa_report.wrap_name("a-really-quite-long-codebase-name-of-many-parts").split("\n"):
+            self.assertLessEqual(len(line), cwa_report.LABEL_CHARS)
+
+
 def report(out, *args):
     """The report command over the logs (and any options) given."""
     return subprocess.run([sys.executable, str(HERE / "cwa_report.py"), *map(str, args), "--out", str(out)],
