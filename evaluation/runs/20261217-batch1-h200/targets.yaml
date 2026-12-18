@@ -1,0 +1,4 @@
+# The auditor targets of the run: one H200 enclave, found by name with jl and paused at the end.
+- name: h200-1
+  machine: Auditor enclave H200
+  concurrency: 6
