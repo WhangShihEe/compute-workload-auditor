@@ -109,7 +109,7 @@
    "branch": "oneshot/20261217-2239-issue-35",
    "attempts": 1,
    "started": "2026-12-17T23:31Z",
-   "merge": "22aa0d6",
+   "merge": "9389fe0",
    "note": "interrupted 23:35, resumed in same subagent context"
   },
   "36": {
