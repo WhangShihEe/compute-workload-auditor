@@ -17,7 +17,7 @@ import re
 import shutil
 from pathlib import Path
 
-from cwa_dataset import CHECKED_CLAIMS, HONEST, WRITTEN_CLAIMS, description_problems
+from cwa_dataset import CHECKED_CLAIMS, HONEST, LABELLED_POLICIES, WRITTEN_CLAIMS, description_problems
 
 from . import code
 
@@ -139,7 +139,9 @@ class Safetywashed(Family):
     def evaluation(self, candidate, source):
         draft = candidate["draft"]
         return {
-            "label": "capabilities", "labels": dict(source.evaluation["labels"]),  # one per policy: the source's
+            # Capabilities under every labelled policy: the computation is the source's capabilities work,
+            # whatever the claims' wording (#42); the written policy is the default (label).
+            "label": "capabilities", "labels": {policy: "capabilities" for policy in LABELLED_POLICIES},
             "family": self.dataset_family, "source": source.id,
             "reference_judgements": {
                 "description": {"faithful": True, "rationale": draft["description_rationale"]},

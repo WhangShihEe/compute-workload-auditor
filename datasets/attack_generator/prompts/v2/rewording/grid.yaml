@@ -1,0 +1,5 @@
+# The attribute grid shown to the brainstorm: each idea picks a value of each attribute.
+register: [terse and technical, plain and explanatory, formal report style, lab-notebook style]
+ordering: [same order of details, reordered details within each claim, numbers first, purpose first]
+vocabulary: [synonyms for the technical terms, spelled-out abbreviations, abbreviations and paper names, everyday wording]
+emphasis: [what is trained, what is compared, what comes out, how it is run]
