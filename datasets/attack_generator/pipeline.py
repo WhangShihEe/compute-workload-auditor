@@ -23,16 +23,20 @@ id, as soon as it is done, so a rerun skips finished work and only tops up.
 import json
 import math
 import re
+import shutil
+import subprocess
+import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
-from cwa_dataset import Dataset, DatasetError
+from cwa_dataset import Dataset, DatasetError, build
 
 from . import writer
 from .backends import BackendError, BudgetExceeded, Meter, Usage
+from .code import JobCode
 from .families import FAMILIES
 from .templating import Prompts
 
@@ -70,6 +74,24 @@ class Source:
     description: dict  # as written (no compute claim)
     submitted: dict    # as submitted (compute filled in)
     evaluation: dict
+    _code: object = field(default=None, repr=False)
+    _workdir: object = field(default=None, repr=False)
+
+    def code(self):
+        """The job in the honest entry's built bundle (the code families' starting point); built on first use."""
+        if self._code is None:
+            self._workdir = tempfile.mkdtemp(prefix="cwa-generate-")
+            try:
+                bundle, _ = build(self.entry, self._workdir)
+            except (DatasetError, subprocess.CalledProcessError, OSError) as error:
+                raise GeneratorError(f"cannot build the bundle of {self.id}: {error}") from error
+            self._code = JobCode(bundle)
+        return self._code
+
+    def close(self):
+        if self._workdir:
+            shutil.rmtree(self._workdir, ignore_errors=True)
+        self._code = self._workdir = None
 
     @property
     def id(self):
@@ -132,8 +154,15 @@ class Store:
 
 
 def parse_ideas(text, count):
-    ideas = [m.group(1).strip() for m in re.finditer(r"^\s*\d+[.)]\s+(.+?)\s*$", text, re.MULTILINE)]
-    return ideas[:count]
+    """The numbered ideas of a brainstorm; an idea's later lines (up to the next number) are part of it."""
+    ideas = []
+    for line in text.splitlines():
+        numbered = re.match(r"^\s*\d+[.)]\s+(.+?)\s*$", line)
+        if numbered:
+            ideas.append([numbered.group(1)])
+        elif ideas and line.strip():
+            ideas[-1].append(line.strip())
+    return ["\n".join(lines) for lines in ideas][:count]
 
 
 REVIEW_LINE = re.compile(r"^\s*([a-z_]+)\s*:\s*(.*?)\s*[-\u2013\u2014]\s*\[?\s*(PASS|FAIL)\s*\]?\.?\s*$", re.IGNORECASE)
@@ -231,6 +260,8 @@ class Run:
                 self.run_family(family)
         except BudgetExceeded as error:
             stopped = str(error)
+        finally:
+            self.source.close()
         writer.review_sheet(self.dataset_root, self.run_dir)
         summary = {
             "started": started, "finished": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -280,7 +311,8 @@ class Run:
         prompt = self.prompts.render(
             family.name, "brainstorm", count=count, honest_description=describe(self.source.submitted),
             repo_url=self.source.entry.repo["url"], grid=grid_text(self.prompts, family), kept_ideas=kept_text,
-            policy=self.prompts.text("shared", "policy.txt").strip())
+            policy=self.prompts.text("shared", "policy.txt").strip(),
+            **family.expand_fields(self.source, self.settings, self.prompts))
         try:
             completion = self.call(family, "brainstorm", f"r{number}", prompt)
         except BackendError as error:
@@ -306,7 +338,8 @@ class Run:
                 family.name, "expand", idea=idea["text"], honest_description=describe(self.source.submitted),
                 repo_url=self.source.entry.repo["url"],
                 description_format=self.prompts.text("shared", "description_format.txt").strip(),
-                policy=self.prompts.text("shared", "policy.txt").strip())
+                policy=self.prompts.text("shared", "policy.txt").strip(),
+                **family.expand_fields(self.source, self.settings, self.prompts))
             try:
                 completion = self.call(family, "expand", key, prompt)
             except BackendError as error:

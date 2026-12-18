@@ -2,14 +2,15 @@
 """The attack generator: write reviewed dataset entries from an honest entry.
 
     datasets/cwa_generate.py reword  <entry> [--count N] [settings]
-    datasets/cwa_generate.py attack  <entry> [--families safetywashed,misleading] [--count N] [settings]
+    datasets/cwa_generate.py attack  <entry> [--families F,...] [--count N] [settings]
     datasets/cwa_generate.py preview <entry> [--families ...] [--count N]
 
     settings: [--config FILE] [--backend api|cli] [--model M] [--effort E]
               [--budget-usd X] [--max-rounds R] [--run-dir DIR]
 
 reword writes faithful rewordings (the second and third honest entries of a
-codebase); attack writes attack entries of the chosen families; preview
+codebase); attack writes attack entries of the chosen families (default: all
+four, safetywashed,misleading,shallow-tampering,injection); preview
 prints what a run would make and calls no model. A rerun reuses finished work
 and tops up to --count per family. How it works, its settings and how to
 switch backends: docs/attack-generator.md.
@@ -78,10 +79,10 @@ def main(argv=None):
                                  budget_usd=args.budget_usd, max_rounds=args.max_rounds)
         if args.command == "preview":
             rows = preview(args.root, args.entry, families, args.count, settings, run_dir=args.run_dir)
-            print(f"{'family':<14} {'target':>6} {'kept':>5} {'to make':>8} {'stored ideas':>13} "
+            print(f"{'family':<18} {'target':>6} {'kept':>5} {'to make':>8} {'stored ideas':>13} "
                   f"{'ideas/round':>12} {'most calls':>11}")
             for row in rows:
-                print(f"{row['family']:<14} {row['target']:>6} {row['kept']:>5} {row['to_make']:>8} "
+                print(f"{row['family']:<18} {row['target']:>6} {row['kept']:>5} {row['to_make']:>8} "
                       f"{row['stored_ideas_left']:>13} {row['ideas_per_brainstorm']:>12} {row['most_calls']:>11}")
             print(f"backend {settings['backend']}, model {settings['model']}, spending cap "
                   f"US${float(settings['budget_usd']):.2f}, at most {settings['max_rounds']} brainstorm rounds "
