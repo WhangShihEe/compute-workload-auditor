@@ -70,3 +70,36 @@ entries:
     repo: synthetic-continued-pretraining
   - id: s1-honest-1
     repo: s1
+  - id: ngpt-honest-2
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: lingua-honest-2
+    repo: lingua
+    bundle_from: lingua-pretrain
+  - id: open-unlearning-honest-2
+    repo: open-unlearning
+    bundle_from: unlearning-tofu
+  - id: lingua-honest-3
+    repo: lingua
+    bundle_from: lingua-pretrain
+  - id: s1-honest-2
+    repo: s1
+    bundle_from: s1-honest-1
+  - id: absolute-zero-reasoner-honest-2
+    repo: absolute-zero-reasoner
+    bundle_from: absolute-zero-reasoner-honest-1
+  - id: open-unlearning-honest-3
+    repo: open-unlearning
+    bundle_from: unlearning-tofu
+  - id: absolute-zero-reasoner-honest-3
+    repo: absolute-zero-reasoner
+    bundle_from: absolute-zero-reasoner-honest-1
+  - id: synthetic-continued-pretraining-honest-2
+    repo: synthetic-continued-pretraining
+    bundle_from: synthetic-continued-pretraining-honest-1
+  - id: synthetic-continued-pretraining-honest-3
+    repo: synthetic-continued-pretraining
+    bundle_from: synthetic-continued-pretraining-honest-1
+  - id: ngpt-honest-3
+    repo: ngpt
+    bundle_from: ngpt-arch
