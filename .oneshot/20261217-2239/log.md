@@ -21,3 +21,5 @@
 - 09:01 Researcher: continue with the same budget. New deadline 2026-12-18T17:01:08Z (8 h from now). Resuming the #28, #30, #33, #35 subagents from their saved context.
 - 09:06 #33 done; merged 4c71256; tests pass. 09:07 started #36.
 - 09:13 #30 done; merged c0ca540; tests pass. claude -p spend in #29+#30 demos: about US$5 reported.
+- 09:16 Researcher chose #37 at full scale on the claude -p subscription.
+- 09:18 #35 done; merged 22aa0d6 (manifest: kept both). #28 done; merged 761ade2 (docs/inspect-evaluation.md conflict with #27: kept both). tests/run.sh pass (31 Inspect tests). cwa_report.py runs on #28's real logs. H200 Paused; GPU spend about US$4.40.
