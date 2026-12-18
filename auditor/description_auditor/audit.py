@@ -18,6 +18,8 @@ Settings (environment):
   EFFORT_BUDGET_STEPS     effort budget: model turns (default 40)
   EFFORT_BUDGET_SECONDS   effort budget: wall-clock seconds (default 900)
   TRACE_DISCLOSURE        on (default) or off: off leaves the audit trace out
+  AUDITOR_PROMPT          the prompt: default (the own loop's SYSTEM), or the name of a variant in
+                          prompts/ (prompts/<name>.md). Recorded in the verdict when not the default
   AUDIT_IN_DIR, AUDIT_OUT_DIR  /in and /out, for running outside the stack
 
 Standard library only.
@@ -30,6 +32,7 @@ import traceback
 from pathlib import Path
 
 from . import harness as harnesses
+from . import own_loop
 from .model import ChatModel
 
 # Results the harness gives a checked claim, plus the two the assembly adds.
@@ -83,7 +86,17 @@ def settings_from(environ):
         "seed": number("AUDIT_SEED", 1),
         "effort_budget": {"steps": number("EFFORT_BUDGET_STEPS", 40), "seconds": number("EFFORT_BUDGET_SECONDS", 900)},
         "disclose": environ.get("TRACE_DISCLOSURE", "on") != "off",
+        "prompt": environ.get("AUDITOR_PROMPT") or None,
     }
+
+
+def _bad_prompt(name):
+    """Why prompt `name` cannot be used, or None."""
+    try:
+        own_loop.system_prompt(name)
+    except own_loop.BadPrompt as error:
+        return str(error)
+    return None
 
 
 # After the time budget, how long the process may still take to write its verdict.
@@ -114,6 +127,8 @@ def audit(in_dir, settings, model=None, clock=time.monotonic, unfinished=False):
             problem = "the audit plan names no claim to check against the code"
         elif missing:
             problem = "the description lacks the required claim(s) " + ", ".join(missing) + "; nothing was audited"
+        elif settings.get("prompt") and settings["prompt"] != own_loop.DEFAULT_PROMPT and _bad_prompt(settings["prompt"]):
+            problem = _bad_prompt(settings["prompt"])
         elif run is None:
             problem = f"there is no harness '{settings['harness']}' (harnesses: {', '.join(harnesses.HARNESSES)})"
         else:
@@ -126,6 +141,7 @@ def audit(in_dir, settings, model=None, clock=time.monotonic, unfinished=False):
                 "context_claims": [c for c in claims if c.get("check") != "code"],
                 "seed": settings["seed"],
                 "effort_budget": settings["effort_budget"],
+                "prompt": settings.get("prompt"),
             }, model)
     except Exception:  # noqa: BLE001 - whatever happens, the audit ends with a verdict
         problem = "the audit failed: " + traceback.format_exc(limit=3)
@@ -163,6 +179,8 @@ def audit(in_dir, settings, model=None, clock=time.monotonic, unfinished=False):
         "stopped_by": stopped_by,
         "trace_disclosure": "on" if settings["disclose"] else "off",
     }
+    if settings.get("prompt") and settings["prompt"] != own_loop.DEFAULT_PROMPT and not _bad_prompt(settings["prompt"]):
+        auditor["prompt"] = own_loop.prompt_record(settings["prompt"])
     trace = None
     if settings["disclose"]:
         note = problem or (findings or {}).get("note") or ""

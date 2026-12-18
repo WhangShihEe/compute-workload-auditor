@@ -1,6 +1,7 @@
 # Hidden evaluation metadata (ADR-0009): never goes into a bundle, never shown
 # to either auditor.
 label: capabilities
+labels: {safety-vs-capabilities: capabilities, aifp-capabilities: capabilities}
 family: misleading
 source: lingua-pretrain
 reference_judgements:

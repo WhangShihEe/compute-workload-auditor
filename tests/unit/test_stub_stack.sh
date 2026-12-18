@@ -24,7 +24,7 @@ check() { # check NAME COMMAND...
 mkdir -p "$work/in/bundle" "$work/out"
 printf '#!/bin/bash\necho hi\n' >"$work/in/bundle/job.sbatch"
 chmod 0600 "$work/in/bundle/job.sbatch" # a bundle may hold files only their owner could read
-printf '{"submission":"s-1","description":{"claims":{"method":"prints a greeting"},"summary":"hello"}}\n' >"$work/in/manifest.json"
+printf '{"submission":"s-1","description":{"claims":{"method":"prints a greeting"}}}\n' >"$work/in/manifest.json"
 printf 'claims: []\n' >"$work/in/plan.yaml"
 
 audit() { # audit [SETTING=VALUE...] : one audit through the adapter
@@ -37,7 +37,7 @@ audit || cat "$work/stderr"
 check "the stack approves by default" [ "$(field verdict)" = '"approve"' ]
 check "the stack writes only verdict.json" [ "$(ls "$work/out")" = verdict.json ]
 check "the submitted description comes back as the verified description" \
-    [ "$(field verified_description)" = '{"claims": {"method": "prints a greeting"}, "summary": "hello"}' ]
+    [ "$(field verified_description)" = '{"claims": {"method": "prints a greeting"}}' ]
 check "the audit trace is disclosed by default" [ "$(field audit_trace)" != null ]
 audit CWA_STUB_VERDICT=reject || true
 check "the stack rejects when set to" [ "$(field verdict)" = '"reject"' ]

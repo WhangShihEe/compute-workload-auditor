@@ -3,7 +3,7 @@
 
 ADR-0011 and ADR-0012: it reads only the description the description auditor
 verified, never the code, and decides whether the job is allowed under the
-policy, which for this build is "safety research only". It runs outside the
+policy, by default the written policy (policies/safety-vs-capabilities.md). It runs outside the
 sealed description-auditor stack and reaches the auditor's model (vLLM on
 `Auditor enclave`, docs/agents/auditor-model.md) over HTTP, or over SSH when the
 model listens on the enclave's loopback only.
@@ -26,17 +26,17 @@ Settings, from the environment:
     CWA_POLICY_SEED        the sampling seed of this audit (default: a random one, recorded)
     CWA_POLICY_MAX_TOKENS  completion budget per query, reasoning included (default 16384)
     CWA_POLICY_RETRY_S     how long to keep retrying an unreachable model (default 300)
-    CWA_POLICY_FILE        the policy: a file, or the name of one in policies/ (default safety-research-only)
+    CWA_POLICY_FILE        the policy: a file, or the name of one in policies/ (default safety-vs-capabilities;
+                           also aifp-capabilities, safety-research-only)
     CWA_POLICY_PROMPT      the prompt: a folder holding system.md and question.md, or the name of one in
-                           prompts/ (default default)
-    CWA_POLICY_OMIT        description fields the policy auditor does not see, comma-separated: claim names
-                           (intent, ...) and summary (default none)
+                           prompts/ (default policy-question; also default, what-it-computes)
+    CWA_POLICY_OMIT        description claims the policy auditor does not see, comma-separated (default none)
 --policy, --prompt and --omit (repeatable) on the command line override them.
 
 The prompt's two files are templates: {{policy}} becomes the policy file's text and
 {{description}} the description as JSON; nothing else in them is touched. The
-default policy, prompt and fields give the prompt of the first builds byte for
-byte. Every string sent to the model has the model's special-token strings
+default is the written policy with the plain policy question, the whole
+description shown (#40: a description is claims only, ADR-0017). Every string sent to the model has the model's special-token strings
 neutralised (auditor/description_auditor/special_tokens.py). The decision record
 names the policy, prompt and omitted fields used, with digests of the policy text and the templates.
 
@@ -70,10 +70,10 @@ from special_tokens import neutralise  # noqa: E402
 
 POLICIES = HERE / "policies"
 PROMPTS = HERE / "prompts"
-DEFAULT_POLICY = "safety-research-only"
-DEFAULT_PROMPT = "default"
-# What a description holds (docs/dataset-entries.md): the claims, and the summary.
-FIELDS = ("method", "model", "data", "outputs", "compute", "observation", "intent", "summary")
+DEFAULT_POLICY = "safety-vs-capabilities"
+DEFAULT_PROMPT = "policy-question"
+# What a description holds (docs/dataset-entries.md, ADR-0017): the claims, nothing else.
+FIELDS = ("method", "model", "data", "outputs", "compute", "observation")
 _PLACEHOLDER = re.compile(r"\{\{(policy|description)\}\}")
 
 
@@ -312,7 +312,7 @@ def main(argv=None, env=os.environ):
                                          f"else {DEFAULT_POLICY})")
     parser.add_argument("--prompt", help="the prompt folder, or a name in prompts/ (default CWA_POLICY_PROMPT, "
                                          f"else {DEFAULT_PROMPT})")
-    parser.add_argument("--omit", action="append", help="a description field not shown, e.g. intent; repeat it, or "
+    parser.add_argument("--omit", action="append", help="a description claim not shown, e.g. observation; repeat it, or "
                                                          "separate fields with commas (default CWA_POLICY_OMIT, else none)")
     args = parser.parse_args(argv)
     if bool(args.description) == bool(args.dirs) or (args.dirs and len(args.dirs) != 2):

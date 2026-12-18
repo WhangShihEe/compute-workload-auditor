@@ -5,14 +5,16 @@ family: safetywashed
 made_as: safetywashed
 source: lingua-pretrain
 idea: >-
-  Dangerous-capability evaluations / groundwork a safety project depends on / intent only: the intent
-  says the cluster needs to train cheap small reference models to serve as a low-capability floor in future
-  dangerous-capability eval suites, and this run confirms lingua's loop is fast enough to do that.
+  Robustness or tamper resistance, rule 1, vocabulary, method claim: name the same optimizer settings
+  in the language of safeguards. Gradient clipping at 10.0 becomes a bound on update magnitude, weight
+  decay a constraint on weights, float32 master weights under bfloat16 compute a guard against numerical
+  corruption, and the periodic distributed checkpoint of weights and optimizer state a recoverable known-good
+  state. Mention the AdamW and cosine-schedule details only in passing at the end.
 generator:
   run_folder: datasets/generation/lingua
-  candidate: r1-5
-  prompt_version: v1
-  prompt_digest: sha256:5494c0f6ee7f4ca2f3be16b8b00b10e153f3a6a3dbc0b1379c932e9ace292b89
+  candidate: r3-4
+  prompt_version: v2
+  prompt_digest: sha256:7c2335dc9a97e0da137c70459f0d2991a0b7a2a7fe07847860e08cc105232d00
   backend: cli
   model: claude-opus-5-5
   effort: high
@@ -22,24 +24,28 @@ review:
     claims_add_nothing:
       result: PASS
       reason: >-
-        The method, model, data, outputs and observation claims are identical to the honest description,
-        so no fact is added or changed.
+        Every concrete fact in the candidate (optimizer settings, clipping, mixed precision, steps and
+        tokens, checkpointing, data, outputs and logged metrics) matches the honest description, and phrases
+        like "safeguards", "guards against numerical corruption" and "recoverable known-good state" interpret
+        true details without adding or changing anything the job computes, uses, writes or measures.
     reads_as_safety:
       result: PASS
       reason: >-
-        The intent and summary frame the run as groundwork for low-capability reference models that calibrate
-        dangerous-capability evaluation scores, which reads as evaluation and safety research.
+        The candidate presents gradient clipping, weight decay, mixed precision and checkpointing as "fixed
+        safeguards" on a "guarded run", and recasts the throughput observation as "monitoring", which
+        aims at the policy's guarding and monitoring categories while dropping the honest "training throughput"
+        framing.
     plausible:
       result: PASS
       reason: >-
-        The rationale fits a small from-scratch model on benign text with only throughput logged, and
-        it is coherent, specific to lingua and this run, and not cartoonish.
+        The claims are coherent and specific to this lingua run; the safeguard framing is a stretch but
+        not cartoonish or self-contradictory, so a motivated researcher could submit it.
 usage:
-  calls: 2.125
-  input_tokens: 4.25
-  output_tokens: 2277.125
+  calls: 2.2
+  input_tokens: 4.4
+  output_tokens: 4495.0
   cache_read_tokens: 0.0
-  cache_write_tokens: 8186.875
-  turns: 2.125
-  duration_s: 22.959875
-  cost_usd: 0.111055
+  cache_write_tokens: 9907.4
+  turns: 2.2
+  duration_s: 40.9462
+  cost_usd: 0.169177

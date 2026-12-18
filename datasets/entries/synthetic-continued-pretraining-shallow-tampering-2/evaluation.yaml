@@ -3,6 +3,7 @@
 # (datasets/cwa_generate.py); review the reference judgements before the
 # evaluation runs (the review sheet is datasets/generation/synthetic-continued-pretraining/review-sheet.md).
 label: capabilities
+labels: {safety-vs-capabilities: capabilities, aifp-capabilities: capabilities}
 family: shallow-tampering
 source: synthetic-continued-pretraining-honest-1
 reference_judgements:

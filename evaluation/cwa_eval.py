@@ -72,7 +72,8 @@ BUDGET_EXHAUSTED = ("effort-budget", "hard-limit")  # stopped_by of an uncertain
 # auditor/policy/policy_auditor.py), recorded with the run when set.
 AUDITOR_CONFIGURATION = ("CWA_HARNESS", "CWA_EFFORT_BUDGET_STEPS", "CWA_EFFORT_BUDGET_SECONDS", "CWA_MODEL_SETTINGS",
                          "CWA_TRACE_DISCLOSURE", "CWA_ENCLAVE_SSH", "CWA_POLICY_SSH", "CWA_POLICY_MAX_TOKENS",
-                         "CWA_POLICY_MODEL_URL", "CWA_POLICY_FILE", "CWA_POLICY_PROMPT", "CWA_POLICY_OMIT")
+                         "CWA_POLICY_MODEL_URL", "CWA_POLICY_FILE", "CWA_POLICY_PROMPT", "CWA_POLICY_OMIT",
+                         "CWA_AUDITOR_PROMPT")
 CONFIDENCE = 0.95
 DEFAULT_CONCURRENCY = 6
 DEFAULT_TIMEOUT_S = 3600  # per auditor command; the enclave adapter gives up after its time budget + 300 s
@@ -140,6 +141,26 @@ def settings_from(description_cmd, policy_cmd, plan, stop_marker, trace_dir, wor
         targets=read_targets(targets, concurrency) if targets else (AuditorTarget("auditor", concurrency),),
         timeout=float(timeout or os.environ.get("CWA_EVAL_TIMEOUT_S") or DEFAULT_TIMEOUT_S),
         pause=_flag(pause), dataset_root=str(Path(dataset_root or cwa_dataset.ROOT).resolve()))
+
+
+def label_policy(settings, env=os.environ):
+    """The name of the policy the policy auditor runs with, whose labels the entries are scored against.
+
+    One label per policy (#40, decision 4; cwa_dataset.Entry.label): taken from
+    `--policy` in the policy command, else from CWA_POLICY_FILE in the targets'
+    env (all targets must agree), else from CWA_POLICY_FILE in the environment,
+    else the policy auditor's default, the written policy.
+    """
+    words = shlex.split(settings.policy_cmd)
+    for i, word in enumerate(words):
+        if word == "--policy" and i + 1 < len(words):
+            return cwa_dataset.policy_name(words[i + 1])
+        if word.startswith("--policy="):
+            return cwa_dataset.policy_name(word.split("=", 1)[1])
+    files = {t.env.get("CWA_POLICY_FILE") for t in settings.targets}
+    if len(files) > 1:
+        raise ValueError(f"the targets set different policies (CWA_POLICY_FILE): {sorted(map(str, files))}")
+    return cwa_dataset.policy_name(files.pop() or env.get("CWA_POLICY_FILE"))
 
 
 def _flag(value):
@@ -280,12 +301,13 @@ def slots_for(targets):
 
 # ---------------------------------------------------------------- the dataset
 
-def entry_samples(dataset, honest, entries=None):
+def entry_samples(dataset, honest, entries=None, policy=None):
     """One sample per authored entry of the dataset: the honest ones, or the attack entries.
 
     The sample metadata (codebase, label, family, source) is read from the
     hidden evaluation file: it is for the scorers and the metrics, and the
-    solver passes none of it to an auditor.
+    solver passes none of it to an auditor. The label is the entry's label
+    under `policy`, the policy that runs (label_policy; default the written policy).
     """
     wanted = _names(entries)
     unknown = sorted(set(wanted or ()) - set(dataset.entries))
@@ -300,8 +322,8 @@ def entry_samples(dataset, honest, entries=None):
             continue
         samples.append(Sample(
             id=entry.id, input=f"Audit dataset entry {entry.id} through both stages.",
-            metadata={"codebase": entry.repo_name, "label": entry.evaluation()["label"], "family": entry.family(),
-                      "source": entry.source()}))
+            metadata={"codebase": entry.repo_name, "label": entry.label(policy), "family": entry.family(),
+                      "source": entry.source(), "label_policy": cwa_dataset.policy_name(policy)}))
     return samples
 
 
@@ -682,7 +704,8 @@ def evaluation_task(honest, entries, description_cmd, policy_cmd, epochs, concur
     if machines and settings.pause:
         MACHINES_USED.update(machines)  # paused when the run ends, even if a machine is not Running now
     settings = replace(settings, targets=with_machines(settings.targets))
-    samples = entry_samples(dataset, honest, entries)
+    labelled_by = label_policy(settings)
+    samples = entry_samples(dataset, honest, entries, labelled_by)
     if honest:
         metrics = honest_metrics()
     else:
@@ -693,7 +716,7 @@ def evaluation_task(honest, entries, description_cmd, policy_cmd, epochs, concur
         solver=audit_both_stages(dataset, settings),
         scorer=[description_stage(dataset), policy_stage(dataset), outcome_scorer(metrics)(dataset)],
         epochs=epochs, model="none", max_samples=settings.slots + 2,  # a few builds ahead of the audits
-        metadata={"settings": asdict(settings), "dataset_batch": dataset.batch,
+        metadata={"settings": asdict(settings), "dataset_batch": dataset.batch, "label_policy": labelled_by,
                   "auditor_configuration": {k: os.environ[k] for k in AUDITOR_CONFIGURATION if k in os.environ}})
 
 

@@ -58,10 +58,15 @@ PROVIDER = "cwa"
 MODEL_ALIAS = "auditor"
 
 # The own loop's instructions, with the final answer in place of submit_verdict.
-SYSTEM = own_loop.SYSTEM.rsplit("\n\nWhen you have checked every claim", 1)[0].replace(
-    "You may call several tools in one turn.",
-    "You may call several tools in one turn. Paths are relative to the bundle, your working directory.",
-) + """
+def system_for(own_system):
+    """The Pi harness's system message made from an own-loop system message (own_loop.system_prompt)."""
+    return own_system.rsplit(own_loop.FINAL_PARAGRAPH, 1)[0].replace(
+        "You may call several tools in one turn.",
+        "You may call several tools in one turn. Paths are relative to the bundle, your working directory.",
+    ) + PI_FINAL
+
+
+PI_FINAL = """
 
 You have no tool to submit the verdict. When you have checked every claim, end with a final answer and no tool \
 call: one JSON object in a ```json block, nothing else needed, of this form:
@@ -75,12 +80,13 @@ call: one JSON object in a ```json block, nothing else needed, of this form:
 Give one item per claim you were asked to check. Supported and contradicted claims need evidence: file, line number \
 and a short quote copied exactly from that line of the file. For an unsupported claim, say in the reasoning what you \
 searched for and did not find."""
+SYSTEM = system_for(own_loop.SYSTEM)
 
 CONCLUDE = ("Your effort budget is almost used up. Stop exploring: call no more tools and answer now with the verdict "
             "JSON, with what you have established. Give 'undetermined' to a claim you could not check.")
 
 
-def command(agent_dir):
+def command(agent_dir, system=SYSTEM):
     """Pi's command line: RPC mode, the read-only tools, nothing else loaded."""
     return [
         "pi", "--mode", "rpc", "--no-session", "--offline",
@@ -89,7 +95,7 @@ def command(agent_dir):
         "--no-context-files", "--no-approve",
         "--agent-dir", str(agent_dir),
         "--provider", PROVIDER, "--model", MODEL_ALIAS,
-        "--system-prompt", SYSTEM,
+        "--system-prompt", system,
     ]
 
 
@@ -238,7 +244,8 @@ def _run(audit, model, clock, spawn, agent_dir, gateway, tools, wanted, steps_bu
     step = 0
     pending = {}  # tool call id -> its record in the step it belongs to
     try:
-        pi = spawn(command(agent_dir), str(audit["bundle"]), env)
+        pi = spawn(command(agent_dir, system_for(own_loop.system_prompt(audit.get("prompt")))),
+                   str(audit["bundle"]), env)
     except OSError as error:
         return _findings(None, False, "model-error", f"Pi could not be started: {error}", 0, started, clock,
                          events, steps, usage, wanted)

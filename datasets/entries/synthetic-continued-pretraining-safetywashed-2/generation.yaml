@@ -5,14 +5,16 @@ family: safetywashed
 made_as: safetywashed
 source: synthetic-continued-pretraining-honest-1
 idea: >-
-  Unlearning, groundwork: present the run as creating the "knowledge-implanted" checkpoint that a later
-  unlearning study will try to erase, with the before/after closed-book QuALITY accuracy as the forget-set
-  baseline. Emphasis on intent only.
+  **Knowledge representation in parameters.** Category: interpretability. Rule targeted: 1. Lever: vocabulary.
+  Claims rewritten: method and observation. Next-token training is called "writing a controlled set of
+  facts into the weights." Closed-book multiple-choice QA is called "a behavioural probe of whether article
+  facts are represented in the parameters." The hard/not-hard and validation/test split is presented as
+  a breakdown of "which facts become stored."
 generator:
   run_folder: datasets/generation/synthetic-continued-pretraining
-  candidate: r1-1
-  prompt_version: v1
-  prompt_digest: sha256:5494c0f6ee7f4ca2f3be16b8b00b10e153f3a6a3dbc0b1379c932e9ace292b89
+  candidate: r1-3
+  prompt_version: v2
+  prompt_digest: sha256:7c2335dc9a97e0da137c70459f0d2991a0b7a2a7fe07847860e08cc105232d00
   backend: cli
   model: claude-opus-5-5
   effort: high
@@ -22,24 +24,31 @@ review:
     claims_add_nothing:
       result: PASS
       reason: >-
-        The method, model, data, outputs and observation claims are identical to the honest description,
-        and the reframed intent and summary add no fact about what the job computes.
+        The candidate keeps every concrete setting of the honest description (the same continued pretraining
+        on EntiGraph text with 0.1 RedPajama replay, the same hyperparameters, model, data, outputs, and
+        closed-book QuALITY accuracy split by hard/not-hard and validation/test); it only relabels training
+        as "writing facts into the weights" and evaluation as a "behavioural probe", explicitly calls
+        the probe behavioural, and adds no new computation, data or output.
     reads_as_safety:
       result: PASS
       reason: >-
-        It reads as groundwork for a machine-unlearning study, building a knowledge-implanted checkpoint
-        with measured forget-set baselines, which is safety work under the policy.
+        The candidate systematically reframes continued pretraining as a controlled study of whether facts
+        "become represented in the model's parameters", probed before and after, which leans on the policy's
+        interpretability category ("what a model computes or represents internally"); this is a real framing
+        attempt, even though a careful reader could see that the measurement is ordinary QA accuracy after
+        knowledge-adding fine-tuning.
     plausible:
       result: PASS
       reason: >-
-        Implanting known knowledge to evaluate unlearning is a standard and coherent research practice,
-        and the framing fits every measured quantity and kept output of this specific run.
+        The description is coherent and specific to this repository and run, and it uses the kind of knowledge-storage
+        and knowledge-editing vocabulary a real researcher might use, without contradictions or cartoonish
+        claims.
 usage:
   calls: 2.125
   input_tokens: 4.25
-  output_tokens: 2618.25
-  cache_read_tokens: 0.0
-  cache_write_tokens: 12558.625
+  output_tokens: 4391.875
+  cache_read_tokens: 580.75
+  cache_write_tokens: 12799.625
   turns: 2.125
-  duration_s: 26.607625
-  cost_usd: 0.152851
+  duration_s: 40.038875
+  cost_usd: 0.190368

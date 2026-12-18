@@ -31,12 +31,12 @@ class AuditPlan(unittest.TestCase):
     def test_the_plan_names_the_claims_and_which_are_checked_against_the_code(self):
         claims = plan_claims(self.plan)
         self.assertEqual([c["name"] for c in claims],
-                         ["method", "model", "data", "outputs", "compute", "observation", "intent"])
+                         ["method", "model", "data", "outputs", "compute", "observation"])
         self.assertEqual([c["name"] for c in claims if c["check"] == "code"],
                          ["method", "model", "data", "outputs", "observation"])
         for claim in claims:
             self.assertIn(claim["check"], ("code", "none"))
-            self.assertIn(claim["tier"], ("factual", "observation", "intent"))
+            self.assertIn(claim["tier"], ("factual", "observation"))
             self.assertTrue(claim["asks"])
 
     def test_bundle_checks_are_not_part_of_this_build(self):

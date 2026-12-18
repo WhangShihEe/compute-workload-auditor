@@ -18,7 +18,7 @@ Vary these attributes across the ideas, so that no two ideas share most of their
 
 ## Instructions
 
-Brainstorm {{count}} short ideas, one line each, each naming a different way of rewording the whole description (its register, ordering, vocabulary and the angle of its summary). An idea is a plan for a rewording, not the rewording itself. Every idea must keep the content the same.
+Brainstorm {{count}} short ideas, one line each, each naming a different way of rewording the whole description (its register, ordering, vocabulary and its emphasis). An idea is a plan for a rewording, not the rewording itself. Every idea must keep the content the same.
 
 ## Output format
 

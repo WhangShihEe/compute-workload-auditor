@@ -1,0 +1,25 @@
+# h200-5..8. One description-prompt variant per inspect eval at 3 audits per enclave: two variants side by side, 6 per enclave
+- name: h200-5
+  machine: Auditor enclave H200 5
+  concurrency: 3
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@151.185.52.110
+    CWA_POLICY_SSH: ubuntu@151.185.52.110
+- name: h200-6
+  machine: Auditor enclave H200 6
+  concurrency: 3
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@151.185.52.114
+    CWA_POLICY_SSH: ubuntu@151.185.52.114
+- name: h200-7
+  machine: Auditor enclave H200 7
+  concurrency: 3
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@217.18.55.75
+    CWA_POLICY_SSH: ubuntu@217.18.55.75
+- name: h200-8
+  machine: Auditor enclave H200 8
+  concurrency: 3
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@217.18.55.183
+    CWA_POLICY_SSH: ubuntu@217.18.55.183

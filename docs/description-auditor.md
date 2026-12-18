@@ -32,9 +32,9 @@ tests/container/auditor_pipeline.sh   the auditor through the full pipeline, in 
 
 1. `audit.py` reads the description from `/in/manifest.json` and the **audit
    plan** from `/in/plan.yaml`. The plan (`deploy/plan.yaml`) is the authority
-   for the claim names: it lists the seven claims and marks each `check: code`
-   (method, model, data, outputs, observation) or `check: none` (compute,
-   intent). `datasets/cwa_dataset.py` must agree with it;
+   for the claim names: it lists the six claims and marks each `check: code`
+   (method, model, data, outputs, observation) or `check: none` (compute).
+   A description is the claims alone (ADR-0017: no intent, no summary). `datasets/cwa_dataset.py` must agree with it;
    `auditor/description_auditor/test_plan.py` checks that.
 2. The **harness** named by the `HARNESS` setting checks the `check: code`
    claims against the bundle and returns, for each, a result with reasoning
@@ -68,7 +68,7 @@ A description that lacks a required claim is rejected without asking the model.
 {
   "verdict": "reject",
   "claims": [{"claim": "method", "result": "supported"}, {"claim": "observation", "result": "unsupported"}],
-  "verified_description": {"claims": {}, "summary": ""},
+  "verified_description": {"claims": {}},
   "auditor": {
     "stage": "description", "harness": "own-loop",
     "model": "Qwen/Qwen3.6-27B", "model_revision": "1cda14dd…", "seed": 1,
@@ -110,6 +110,7 @@ adapter (`cwa-audit-enclave`) turns into it. All are per audit.
 | `EFFORT_BUDGET_SECONDS` | `CWA_EFFORT_BUDGET_SECONDS` | 900 | Effort budget: wall-clock seconds. |
 | `HARNESS` | `CWA_HARNESS` | `own-loop` | Which harness runs the audit: `own-loop` or `pi`. |
 | `TRACE_DISCLOSURE` | `CWA_TRACE_DISCLOSURE` | `on` | `off` leaves the audit trace out. |
+| `AUDITOR_PROMPT` | `CWA_AUDITOR_PROMPT` (passed only when set) | `default` | The system message: `default` (the own loop's `SYSTEM`, unchanged), or a variant in `auditor/description_auditor/prompts/<name>.md`: `library-defaults` (an option left unset takes the library's default; establish it before calling a claim false) or `quotable-contradiction` (contradicted only with a quoted line that makes the claim false; derived numbers computed out). A variant file is a whole system message that keeps the default's last paragraph, which the Pi harness replaces with its own. A variant's name and the `sha256:` of its text are recorded in the verdict's `auditor.prompt`; the default records nothing. An unknown or malformed name is an uncertain verdict without a model call. Experiment only (#43, `evaluation/runs/20261218-fnr/`). |
 | `MODEL_SETTINGS` (of `run-audit.sh`) | `CWA_MODEL_SETTINGS` | `qwen3.6-27b.env` | The model settings file in `auditor/models/` that the model was started with. The verdict records as `model` what the endpoint itself says it serves (`/v1/models`), and this file's `MODEL_REVISION` only if its `MODEL_ID` is that model. |
 
 Sampling is the model's own recommended defaults: a request names the seed and

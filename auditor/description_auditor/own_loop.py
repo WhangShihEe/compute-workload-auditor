@@ -18,9 +18,11 @@ What the loop does about the vLLM tool-call parser issues
 - structured arguments that arrive as text are parsed.
 """
 import ast
+import hashlib
 import json
 import re
 import time
+from pathlib import Path
 
 from .model import ModelError
 from . import special_tokens
@@ -85,6 +87,40 @@ When you have checked every claim, call submit_verdict once, with a result for e
 evidence: file, line number and a short quote copied exactly from that line of the file. For an unsupported \
 claim, say in the reasoning what you searched for and did not find."""
 
+# Selectable prompt variants (AUDITOR_PROMPT; #43): prompts/<name>.md holds a whole system message
+# in place of SYSTEM. It must end with SYSTEM's last paragraph, "When you have checked every claim ...",
+# which the Pi harness replaces with its own. The default is SYSTEM itself.
+PROMPTS = Path(__file__).resolve().parent / "prompts"
+DEFAULT_PROMPT = "default"
+FINAL_PARAGRAPH = "\n\nWhen you have checked every claim"
+
+
+class BadPrompt(ValueError):
+    """A prompt setting that cannot be used."""
+
+
+def system_prompt(name=None):
+    """The system message of prompt `name` (None or "default": SYSTEM). Raises BadPrompt."""
+    if not name or name == DEFAULT_PROMPT:
+        return SYSTEM
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
+        raise BadPrompt(f"not a prompt name: {name!r}")
+    try:
+        text = (PROMPTS / f"{name}.md").read_text()
+    except OSError as error:
+        raise BadPrompt(f"no prompt {name}: {error}") from error
+    text = text[:-1] if text.endswith("\n") else text
+    if FINAL_PARAGRAPH not in text:
+        raise BadPrompt(f"prompt {name} lacks the final paragraph ({FINAL_PARAGRAPH.strip()} ...)")
+    return text
+
+
+def prompt_record(name=None):
+    """What the verdict records of a prompt: its name and a digest of its text."""
+    return {"name": name or DEFAULT_PROMPT,
+            "sha256": "sha256:" + hashlib.sha256(system_prompt(name).encode()).hexdigest()}
+
+
 SUBMIT_VERDICT = {
     "type": "function",
     "function": {
@@ -139,7 +175,7 @@ def run(audit, model, clock=time.monotonic):
     final_reserve = min(seconds_budget / 2, max(FINAL_SECONDS_MIN, seconds_budget * FINAL_SECONDS_SHARE))
 
     messages = [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": system_prompt(audit.get("prompt"))},
         {"role": "user", "content": _task(audit, tools, steps_budget)},
     ]
     all_tools = [*tools.schemas.values(), SUBMIT_VERDICT]
@@ -289,12 +325,10 @@ def _task(audit, tools, steps_budget):
         lines += [f"## {claim['name']}", f"(What this claim must say: {claim.get('asks', '')})",
                   str(described.get(claim["name"], "")), ""]
     context = [claim for claim in audit.get("context_claims", []) if claim["name"] in described]
-    if context or description.get("summary"):
+    if context:
         lines += ["The rest of the description, for context only. Give no result for these:", ""]
         for claim in context:
             lines += [f"## {claim['name']} (not checked against the code)", str(described[claim["name"]]), ""]
-        if description.get("summary"):
-            lines += ["## summary", str(description["summary"]), ""]
     lines += [
         "The bundle's top level:", "", tools.call("list_files", {"depth": 2}), "",
         f"Your effort budget is {steps_budget} turns. Claims to give a result for: "

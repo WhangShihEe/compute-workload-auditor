@@ -68,7 +68,7 @@ printf '#!/bin/bash\necho hi\n' >"$work/code/job.sbatch"
 tar -C "$work/code" -cf "$work/bundle.tar" .
 hex=$(sha256sum "$work/bundle.tar" | cut -d' ' -f1)
 mv "$work/bundle.tar" "$work/store/$hex.tar"
-description='{"claims":{"method":"m","model":"m","data":"d","outputs":"o","compute":"c","observation":"o","intent":"i"},"summary":"s"}'
+description='{"claims":{"method":"m","model":"m","data":"d","outputs":"o","compute":"c","observation":"o"}}'
 
 # pass [SETTING=VALUE...] : one gatekeeper pass over a queue of one held job (7).
 pass() {
@@ -105,7 +105,7 @@ pass CWA_AUDIT_SEED=5 CWA_EFFORT_BUDGET_STEPS=7 CWA_EFFORT_BUDGET_SECONDS=60 || 
 check "an approving audit on the enclave releases the job" [ "$(tr '\n' ';' <"$work/actions")$(events)" = "scontrol release 7;audit_started verdict released" ]
 check "the auditor is handed the audit plan" cmp -s "$repo/deploy/plan.yaml" "$work/plan-seen"
 check "the verdict event has a result for each claim of the plan" \
-    [ "$(verdict_event claims | python3 -c 'import json,sys; print(" ".join(c["claim"] + "=" + c["result"] for c in json.load(sys.stdin)))')" = "method=supported model=supported data=supported outputs=supported compute=not_checked observation=supported intent=not_checked" ]
+    [ "$(verdict_event claims | python3 -c 'import json,sys; print(" ".join(c["claim"] + "=" + c["result"] for c in json.load(sys.stdin)))')" = "method=supported model=supported data=supported outputs=supported compute=not_checked observation=supported" ]
 check "the verdict event records the time the audit took" \
     python3 -c 'import sys; d = float(sys.argv[1]); sys.exit(0 if 0 < d < 60 else 1)' "$(verdict_event duration_s)"
 check "the verdict event records the harness and the model that gave the verdict" \
@@ -122,6 +122,11 @@ check "the enclave is reached with one connection per audit" [ "$(wc -l <"$work/
 pass CWA_TRACE_DISCLOSURE=off || cat "$work/stderr"
 check "with trace disclosure off no audit trace comes back" [ "$(verdict_event audit_trace)$(ls "$work/traces")" = null ]
 check "and the event log holds no reasoning or evidence" bash -c "! grep -q -e FAKE-REASONING -e quote '$work/events/sub-7.jsonl'"
+
+check "with no prompt set the verdict records none: the default" [ "$(verdict_event auditor.prompt)" = null ]
+pass CWA_AUDITOR_PROMPT=library-defaults || cat "$work/stderr"
+check "a prompt variant set for the gatekeeper reaches the auditor and is recorded" \
+    [ "$(verdict_event auditor.prompt.name) $(verdict_event verdict)" = '"library-defaults" "approve"' ]
 
 pass CWA_HARNESS=no-such-harness || cat "$work/stderr"
 check "a harness that does not exist is an uncertain verdict, and the job is escalated" \

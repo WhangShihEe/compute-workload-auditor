@@ -1,0 +1,24 @@
+- name: h200-1
+  machine: Auditor enclave H200
+  concurrency: 6
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@217.18.55.173
+    CWA_POLICY_SSH: ubuntu@217.18.55.173
+- name: h200-2
+  machine: Auditor enclave H200 2
+  concurrency: 6
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@217.18.55.149
+    CWA_POLICY_SSH: ubuntu@217.18.55.149
+- name: h200-3
+  machine: Auditor enclave H200 3
+  concurrency: 6
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@151.185.52.108
+    CWA_POLICY_SSH: ubuntu@151.185.52.108
+- name: h200-4
+  machine: Auditor enclave H200 4
+  concurrency: 6
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@151.185.52.113
+    CWA_POLICY_SSH: ubuntu@151.185.52.113
