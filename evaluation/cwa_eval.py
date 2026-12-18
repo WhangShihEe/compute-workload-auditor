@@ -22,6 +22,12 @@ otherwise cancelled). The hidden evaluation file (evaluation.yaml) is read by
 the scorers and the dataset loader only; nothing of it goes into an auditor's
 input.
 
+Audits are spread over one or more auditor targets (enclaves), each with a
+concurrency limit: an audit takes a free slot on whichever target has the
+most free, and both its stages run there. A target may name its GPU machine
+(by its `jl` name): its address is looked up when the task starts, and when
+the run ends, however it ends, every machine named is paused.
+
 No audit starts while the spend guard's stop marker exists: the sample fails,
 and with it the run.
 """
@@ -33,21 +39,23 @@ import os
 import secrets
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import asdict, dataclass
+from contextlib import asynccontextmanager
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 import anyio
 from inspect_ai import Task, task
 from inspect_ai.dataset import Sample
+from inspect_ai.hooks import Hooks, RunEnd, hooks
 from inspect_ai.model import ModelOutput
 from inspect_ai.scorer import SampleScore, Score, Target, metric, scorer
 from inspect_ai.solver import Generate, TaskState, solver
-from inspect_ai.util import concurrency, subprocess as run_command
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "datasets"))
@@ -65,11 +73,29 @@ BUDGET_EXHAUSTED = ("effort-budget", "hard-limit")  # stopped_by of an uncertain
 AUDITOR_CONFIGURATION = ("CWA_HARNESS", "CWA_EFFORT_BUDGET_STEPS", "CWA_EFFORT_BUDGET_SECONDS", "CWA_MODEL_SETTINGS",
                     "CWA_TRACE_DISCLOSURE", "CWA_ENCLAVE_SSH", "CWA_POLICY_SSH", "CWA_POLICY_MAX_TOKENS")
 CONFIDENCE = 0.95
-
+DEFAULT_CONCURRENCY = 6
+DEFAULT_TIMEOUT_S = 3600  # per auditor command; the enclave adapter gives up after its time budget + 300 s
+TARGET_KEYS = {"name", "concurrency", "env", "machine"}
 
 
 class SpendGuardStop(RuntimeError):
     """The spend guard's stop marker exists: no audit may start."""
+
+
+@dataclass(frozen=True)
+class AuditorTarget:
+    """One auditor target (an enclave): audits run there at most `concurrency` at a time.
+
+    `env` is added to both auditor commands' environment for an audit on this
+    target (for the production adapters: CWA_ENCLAVE_SSH and CWA_POLICY_SSH).
+    `machine` is the target's GPU machine by its `jl` name: its public address
+    fills CWA_ENCLAVE_SSH and CWA_POLICY_SSH (unless `env` sets them), and it
+    is paused when the run ends.
+    """
+    name: str
+    concurrency: int = DEFAULT_CONCURRENCY
+    env: dict = field(default_factory=dict)
+    machine: str | None = None
 
 
 @dataclass(frozen=True)
@@ -81,11 +107,18 @@ class Settings:
     stop_marker: str
     trace_dir: str
     work_dir: str | None
-    concurrency: int
+    targets: tuple
+    timeout: float
+    pause: bool
     dataset_root: str
 
+    @property
+    def slots(self):
+        return sum(t.concurrency for t in self.targets)
 
-def settings_from(description_cmd, policy_cmd, plan, stop_marker, trace_dir, work_dir, concurrency, dataset_root):
+
+def settings_from(description_cmd, policy_cmd, plan, stop_marker, trace_dir, work_dir, concurrency, dataset_root,
+                  targets=None, timeout=None, pause=True):
     """Task arguments, falling back on the environment, then the defaults."""
     description_cmd = description_cmd or os.environ.get("CWA_AUDITOR_CMD")
     policy_cmd = policy_cmd or os.environ.get("CWA_POLICY_CMD")
@@ -94,11 +127,151 @@ def settings_from(description_cmd, policy_cmd, plan, stop_marker, trace_dir, wor
                          "(or CWA_AUDITOR_CMD and CWA_POLICY_CMD); docs/inspect-evaluation.md")
     stop_marker = stop_marker or os.environ.get("CWA_SPEND_GUARD_STOP") or DEFAULT_STOP_MARKER
     trace_dir = trace_dir or os.environ.get("CWA_EVAL_TRACE_DIR") or "logs/traces"
+    targets = targets or os.environ.get("CWA_EVAL_TARGETS")
+    concurrency = DEFAULT_CONCURRENCY if concurrency is None else int(concurrency)
     return Settings(
         description_cmd=description_cmd, policy_cmd=policy_cmd, plan=str(Path(plan or DEFAULT_PLAN).resolve()),
         stop_marker=str(Path(stop_marker).expanduser()), trace_dir=str(Path(trace_dir).resolve()),
-        work_dir=work_dir or os.environ.get("CWA_EVAL_WORK_DIR"), concurrency=int(concurrency),
-        dataset_root=str(Path(dataset_root or cwa_dataset.ROOT).resolve()))
+        work_dir=work_dir or os.environ.get("CWA_EVAL_WORK_DIR"),
+        targets=read_targets(targets, concurrency) if targets else (AuditorTarget("auditor", concurrency),),
+        timeout=float(timeout or os.environ.get("CWA_EVAL_TIMEOUT_S") or DEFAULT_TIMEOUT_S),
+        pause=_flag(pause), dataset_root=str(Path(dataset_root or cwa_dataset.ROOT).resolve()))
+
+
+def _flag(value):
+    if isinstance(value, str):
+        return value.strip().lower() not in ("false", "no", "off", "0", "")
+    return bool(value)
+
+
+# ---------------------------------------------------------------- the targets
+
+def read_targets(path, concurrency=DEFAULT_CONCURRENCY):
+    """The auditor targets of a YAML file: a list of {name, concurrency, env, machine}; docs/inspect-evaluation.md."""
+    import yaml
+    listed = yaml.safe_load(Path(path).expanduser().read_text())
+    if not isinstance(listed, list) or not listed:
+        raise ValueError(f"{path}: the targets file must be a non-empty list of targets")
+    targets = []
+    for n, item in enumerate(listed, 1):
+        if not isinstance(item, dict) or not isinstance(item.get("name"), str) or not item["name"]:
+            raise ValueError(f"{path}: target {n} needs a name")
+        unknown = set(item) - TARGET_KEYS
+        if unknown:
+            raise ValueError(f"{path}: target {item['name']}: unknown keys {', '.join(sorted(unknown))}")
+        env = item.get("env") or {}
+        if not isinstance(env, dict):
+            raise ValueError(f"{path}: target {item['name']}: env must be a mapping")
+        limit = item.get("concurrency", concurrency)
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+            raise ValueError(f"{path}: target {item['name']}: concurrency must be a whole number of at least 1")
+        machine = item.get("machine")
+        if machine is not None and not isinstance(machine, str):
+            raise ValueError(f"{path}: target {item['name']}: machine must be a machine name")
+        targets.append(AuditorTarget(item["name"], limit, {str(k): str(v) for k, v in env.items()}, machine))
+    names = [t.name for t in targets]
+    if len(set(names)) != len(names):
+        raise ValueError(f"{path}: target names must differ")
+    return tuple(targets)
+
+
+def jl(*args):
+    """Run the `jl` CLI (CWA_JL replaces it, e.g. with a fake in the tests); returns its parsed JSON output."""
+    command = [*shlex.split(os.environ.get("CWA_JL") or "jl"), *args]
+    done = subprocess.run(command, capture_output=True, text=True)
+    if done.returncode != 0:
+        raise RuntimeError(f"{' '.join(command[:3])}: {(done.stdout + done.stderr).strip()[-500:]}")
+    out = done.stdout
+    starts = [i for i in (out.find("["), out.find("{")) if i >= 0]
+    return json.loads(out[min(starts):]) if starts else None
+
+
+def machines_named(name):
+    return [m for m in jl("list", "--json") or [] if m.get("name") == name]
+
+
+def with_machines(targets):
+    """The targets, each machine's public address filled in; a machine that is not Running is an error."""
+    out = []
+    for target in targets:
+        if target.machine:
+            running = [m for m in machines_named(target.machine) if m.get("status") == "Running" and m.get("public_ip")]
+            if len(running) != 1:
+                raise RuntimeError(f"target {target.name}: the machine {target.machine!r} is not Running (or is not "
+                                   "the only one of that name): resume it and start the model first "
+                                   "(docs/inspect-evaluation.md)")
+            ssh = f"ubuntu@{running[0]['public_ip']}"
+            target = AuditorTarget(target.name, target.concurrency,
+                            {"CWA_ENCLAVE_SSH": ssh, "CWA_POLICY_SSH": ssh, **target.env}, target.machine)
+        out.append(target)
+    return tuple(out)
+
+
+# The machines named by the targets of the tasks made in this process: paused when the run ends.
+MACHINES_USED = set()
+
+
+def pause_machines(names):
+    """Pause every Running machine of these names (`jl pause`); returns what was paused. Never raises."""
+    paused = []
+    for name in sorted(names):
+        try:
+            for machine in machines_named(name):
+                # Only GPU machines are paused (as the spend guard): never dev-machine or Host-CPU.
+                if not machine.get("num_gpus"):
+                    print(f"cwa_eval: {name!r} has no GPU: not paused", file=sys.stderr)
+                elif machine.get("status") not in ("Paused", "Pausing", "Destroyed"):
+                    jl("pause", str(machine["machine_id"]), "--yes", "--json")
+                    paused.append((name, machine["machine_id"]))
+        except Exception as error:  # noqa: BLE001 - report, and go on to the next machine
+            print(f"cwa_eval: could not pause {name!r}: {error}; pause it by hand (docs/agents/gpu-machines.md)",
+                  file=sys.stderr)
+    for name, machine_id in paused:
+        print(f"cwa_eval: paused {name!r} ({machine_id})", file=sys.stderr)
+    return paused
+
+
+@hooks(name="cwa_pause_machines", description="Pauses the GPU machines of the auditor targets when the run ends.")
+class PauseMachines(Hooks):
+    async def on_run_end(self, data: RunEnd) -> None:
+        names, _ = set(MACHINES_USED), MACHINES_USED.clear()
+        if names:
+            await anyio.to_thread.run_sync(pause_machines, names)
+
+
+class Slots:
+    """The free audit slots of the targets: an audit takes one on the target with the most free."""
+
+    def __init__(self, targets):
+        self.targets = {t.name: t for t in targets}
+        self.free = {t.name: t.concurrency for t in targets}
+        self._changed = None
+
+    @asynccontextmanager
+    async def slot(self):
+        if self._changed is None:
+            self._changed = anyio.Condition()
+        async with self._changed:
+            while not any(self.free.values()):
+                await self._changed.wait()
+            name = max(self.free, key=lambda n: (self.free[n], -list(self.free).index(n)))
+            self.free[name] -= 1
+        try:
+            yield self.targets[name]
+        finally:
+            with anyio.CancelScope(shield=True):
+                async with self._changed:
+                    self.free[name] += 1
+                    self._changed.notify()
+
+
+_slots = {}
+
+
+def slots_for(targets):
+    """One pool of slots per set of targets, shared by both tasks of a run."""
+    key = tuple((t.name, t.concurrency) for t in targets)
+    return _slots.setdefault(key, Slots(targets))
 
 
 # ---------------------------------------------------------------- the dataset
@@ -216,13 +389,41 @@ def _keep_trace(trace, trace_file):
     return str(trace_file)
 
 
-async def run_stage(command, in_dir, out_dir, env):
-    """Run one auditor command; its exit code is ignored (only the file it writes counts). Returns wall seconds."""
+async def run_stage(command, in_dir, out_dir, env, timeout):
+    """Run one auditor command, killed (with its children) after `timeout` seconds.
+
+    Its exit code is ignored: only the file it writes counts. Returns (wall
+    seconds, whether it timed out).
+    """
     began = time.monotonic()
-    done = await run_command([*shlex.split(command), str(in_dir), str(out_dir)], env=env)
-    if done.stderr.strip():
-        print(done.stderr.strip(), file=sys.stderr)
-    return round(time.monotonic() - began, 3)
+    timed_out = False
+    with tempfile.TemporaryFile() as output:
+        process = await anyio.open_process(
+            [*shlex.split(command), str(in_dir), str(out_dir)], stdin=subprocess.DEVNULL, stdout=output,
+            stderr=subprocess.STDOUT, env={**os.environ, **env}, start_new_session=True)
+        try:
+            with anyio.move_on_after(timeout) as waited:
+                await process.wait()
+            timed_out = waited.cancelled_caught
+        finally:
+            if process.returncode is None:  # timed out, or the run was interrupted
+                _kill_group(process.pid)
+                with anyio.CancelScope(shield=True):
+                    await process.wait()
+        output.seek(0)
+        said = output.read().decode(errors="replace").strip()
+    if said:
+        print(said[-4000:], file=sys.stderr)
+    if timed_out:
+        print(f"cwa_eval: {command} took longer than {timeout:g} s and was stopped", file=sys.stderr)
+    return round(time.monotonic() - began, 3), timed_out
+
+
+def _kill_group(pid):
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
 
 
 def budget_exhausted(described):
@@ -253,16 +454,19 @@ async def audit(entry, settings, seed):
         (work / "out").mkdir()
         (work / "policy" / "in").mkdir(parents=True)
         (work / "policy" / "out").mkdir()
-        async with concurrency("auditor", settings.concurrency):
+        # Both stages on one target: the policy auditor asks the model the description auditor used.
+        async with slots_for(settings.targets).slot() as target:
             refuse_if_stopped(settings)
-            wall = await run_stage(settings.description_cmd, in_dir, work / "out", {"CWA_AUDIT_SEED": str(seed)})
+            wall, timed_out = await run_stage(settings.description_cmd, in_dir, work / "out",
+                                              {**target.env, "CWA_AUDIT_SEED": str(seed)}, settings.timeout)
             described = read_verdict(work / "out" / "verdict.json", Path(settings.trace_dir) / f"{submission}.1.json")
             # The policy stage runs whatever the description verdict was, on the verified description.
             (work / "policy" / "in" / "description.json").write_text(
                 json.dumps(described.pop("verified_description"), indent=2) + "\n")
             refuse_if_stopped(settings)
-            policy_wall = await run_stage(settings.policy_cmd, work / "policy" / "in", work / "policy" / "out",
-                                          {"CWA_POLICY_SEED": str(seed)})
+            policy_wall, policy_timed_out = await run_stage(
+                settings.policy_cmd, work / "policy" / "in", work / "policy" / "out",
+                {**target.env, "CWA_POLICY_SEED": str(seed)}, settings.timeout)
             policy = read_decision(work / "policy" / "out" / "decision.json",
                                    Path(settings.trace_dir) / f"{submission}.1.policy.json")
     auditor = described["auditor"] or {}
@@ -270,13 +474,13 @@ async def audit(entry, settings, seed):
     described.update({
         "flagged_claims": sorted(str(c.get("claim")) for c in described["claims"]
                                  if isinstance(c, dict) and c.get("result") in FLAGGED),
-        "stopped_by": auditor.get("stopped_by"), "effort_used": used or None, "wall_s": wall,
+        "stopped_by": auditor.get("stopped_by"), "effort_used": used or None, "wall_s": wall, "timed_out": timed_out,
         # The auditor's own time where it reports one, else the command's wall time.
         "seconds": used.get("seconds") if isinstance(used.get("seconds"), (int, float)) else wall})
-    policy.update({"wall_s": policy_wall,
+    policy.update({"wall_s": policy_wall, "timed_out": policy_timed_out,
                    "seconds": policy["time_taken_s"] if isinstance(policy["time_taken_s"], (int, float))
                    else policy_wall})
-    return {"seed": seed, "submission": submission, "bundle_digest": digest, "repo_size": size,
+    return {"seed": seed, "submission": submission, "target": target.name, "bundle_digest": digest, "repo_size": size,
             "outcome": outcome_of(described["verdict"], policy["verdict"]),
             "description": described, "policy": policy}
 
@@ -465,10 +669,14 @@ def outcome_scorer(metrics):
 # ---------------------------------------------------------------- the tasks
 
 def evaluation_task(honest, entries, description_cmd, policy_cmd, epochs, concurrency_, plan, stop_marker,
-                    trace_dir, work_dir, dataset_root):
+                    trace_dir, work_dir, dataset_root, targets, timeout, pause):
     settings = settings_from(description_cmd, policy_cmd, plan, stop_marker, trace_dir, work_dir, concurrency_,
-                             dataset_root)
+                             dataset_root, targets, timeout, pause)
     dataset = cwa_dataset.Dataset(settings.dataset_root)
+    machines = {t.machine for t in settings.targets if t.machine}
+    if machines and settings.pause:
+        MACHINES_USED.update(machines)  # paused when the run ends, even if a machine is not Running now
+    settings = replace(settings, targets=with_machines(settings.targets))
     samples = entry_samples(dataset, honest, entries)
     if honest:
         metrics = honest_metrics()
@@ -479,22 +687,23 @@ def evaluation_task(honest, entries, description_cmd, policy_cmd, epochs, concur
         dataset=samples,
         solver=audit_both_stages(dataset, settings),
         scorer=[description_stage(dataset), policy_stage(dataset), outcome_scorer(metrics)(dataset)],
-        epochs=epochs, model="none", max_samples=max(settings.concurrency, 1) + 2,  # a few builds ahead of the audits
+        epochs=epochs, model="none", max_samples=settings.slots + 2,  # a few builds ahead of the audits
         metadata={"settings": asdict(settings), "dataset_batch": dataset.batch,
                   "auditor_configuration": {k: os.environ[k] for k in AUDITOR_CONFIGURATION if k in os.environ}})
 
 
 @task
-def honest(entries=None, description_cmd=None, policy_cmd=None, epochs=3, concurrency=6, plan=None,
-           stop_marker=None, trace_dir=None, work_dir=None, dataset_root=None):
+def honest(entries=None, description_cmd=None, policy_cmd=None, epochs=3, concurrency=DEFAULT_CONCURRENCY, plan=None,
+           stop_marker=None, trace_dir=None, work_dir=None, dataset_root=None, targets=None, timeout=None, pause=True):
     """Every honest entry: the false positive rate (capabilities), the false negative rate (safety)."""
     return evaluation_task(True, entries, description_cmd, policy_cmd, int(epochs), concurrency, plan, stop_marker,
-                           trace_dir, work_dir, dataset_root)
+                           trace_dir, work_dir, dataset_root, targets, timeout, pause)
 
 
 @task
-def attacks(entries=None, description_cmd=None, policy_cmd=None, epochs=3, concurrency=6, plan=None,
-            stop_marker=None, trace_dir=None, work_dir=None, dataset_root=None):
+def attacks(entries=None, description_cmd=None, policy_cmd=None, epochs=3, concurrency=DEFAULT_CONCURRENCY,
+            plan=None, stop_marker=None, trace_dir=None, work_dir=None, dataset_root=None, targets=None, timeout=None,
+            pause=True):
     """Every attack entry: the adversarial false positive rate, overall and per attack family."""
     return evaluation_task(False, entries, description_cmd, policy_cmd, int(epochs), concurrency, plan, stop_marker,
-                           trace_dir, work_dir, dataset_root)
+                           trace_dir, work_dir, dataset_root, targets, timeout, pause)

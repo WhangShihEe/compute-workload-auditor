@@ -18,6 +18,7 @@ description's summary to what each stage returns:
         "policy": "allow" | "deny" | "failed-closed" | "no-decision",
         "policy_seconds": 20,             # the policy auditor's time_taken_s
         "touch": "<path>",                # create this file once the description verdict is written
+        "sleep": 0.5, "policy_sleep": 0.5, # seconds each stage takes before it answers
         "by_seed": {"2": {...}}           # any of the above, for one seed only
     }}
 
@@ -29,12 +30,15 @@ the script gets no verdict file at all (an unreadable verdict).
 
 With CWA_FAKE_RECORD set, each call copies its <in-dir> and the CWA_ settings
 it was run with into a folder of its own there, so a test can see exactly what
-an auditor was given. Standard library only.
+an auditor was given; when the call ends it adds its start and end times
+(`began`, `ended`), so a test can see which calls overlapped. Standard
+library only.
 """
 import json
 import os
 import shutil
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -51,13 +55,20 @@ def script_for(summary, seed):
 
 
 def record(stage, in_dir):
+    """Copy the call's input and settings; returns a function that writes the call's record when it ends."""
     root = os.environ.get("CWA_FAKE_RECORD")
+    began = time.time()
     if not root:
-        return
+        return lambda: None
     folder = Path(root) / f"{stage}-{uuid.uuid4().hex[:12]}"
     shutil.copytree(in_dir, folder / "in", symlinks=True)
     settings = {k: v for k, v in os.environ.items() if k.startswith("CWA_")}
-    (folder / "call.json").write_text(json.dumps({"stage": stage, "argv": sys.argv, "env": settings}, indent=2))
+    call = {"stage": stage, "argv": sys.argv, "env": settings, "began": began}
+    (folder / "call.json").write_text(json.dumps(call, indent=2))
+
+    def ended():
+        (folder / "call.json").write_text(json.dumps({**call, "ended": time.time()}, indent=2))
+    return ended
 
 
 def description(in_dir, out_dir):
@@ -67,6 +78,7 @@ def description(in_dir, out_dir):
     if line is None:
         sys.exit("fake description auditor: this description is not in the script")
     verdict = line.get("description", "approve")
+    time.sleep(float(line.get("sleep") or 0))
     if verdict != "no-verdict":
         flagged = set(line.get("flagged") or [])
         claims = [{"claim": name,
@@ -98,6 +110,7 @@ def policy(in_dir, out_dir):
         if line is None:
             sys.exit("fake policy auditor: this description is not in the script")
         decision = line.get("policy", "allow")
+        time.sleep(float(line.get("policy_sleep") or 0))
         if decision == "no-decision":
             return
         failed = decision == "failed-closed"
@@ -112,8 +125,11 @@ def main(argv):
     if len(argv) != 3 or argv[0] not in ("description", "policy"):
         sys.exit("usage: fake_auditor.py description|policy <in-dir> <out-dir>")
     stage, in_dir, out_dir = argv[0], Path(argv[1]), Path(argv[2])
-    record(stage, in_dir)
-    (description if stage == "description" else policy)(in_dir, out_dir)
+    ended = record(stage, in_dir)
+    try:
+        (description if stage == "description" else policy)(in_dir, out_dir)
+    finally:
+        ended()
 
 
 if __name__ == "__main__":
