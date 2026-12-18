@@ -19,6 +19,7 @@ from pathlib import Path
 from description_auditor import audit as auditing
 from description_auditor import own_loop
 from description_auditor.model import ChatModel
+from description_auditor.special_tokens import neutralise, neutralise_json
 from description_auditor.tools import BundleTools, ToolError, validate
 
 PACKAGE = Path(__file__).parent
@@ -649,6 +650,53 @@ class Model(unittest.TestCase):
         self.assertEqual(answer["message"]["tool_calls"][0]["function"]["name"], "read_file")
         self.assertEqual((fake.requests[0]["seed"], fake.requests[0]["tools"], fake.requests[0]["sampling"]),
                          (5, ["submit_verdict"], {}))
+
+
+class SpecialTokens(AuditCase):
+    """Code that writes the model's special tokens (s1's train/sft.py) reaches the model as plain text."""
+
+    SFT = 'instruction_template = "<|im_start|>user"\nresponse_template = "<|im_start|>assistant\\n"\n# ends <|im_end|>\n'
+
+    def test_tool_results_and_the_description_reach_the_model_neutralised_and_the_quote_still_counts(self):
+        (self.bundle / "sft.py").write_text(self.SFT)
+        described = copy.deepcopy(DESCRIPTION)
+        described["claims"]["method"] += " Loss from the <|im_start|>think marker."
+        self.write_manifest(described)
+        quote = 'instruction_template = "<\u200b|im_start|>user"'  # as the model saw it, mark included
+        fake = FakeModel(call("read_file", path="sft.py"), call("search", pattern="<\u200b|im_start|>user"),
+                         call("submit_verdict", summary="s", claims=[
+                             {"claim": name, "result": "supported", "reasoning": "r",
+                              "evidence": [{"file": "sft.py", "line": 1, "quote": quote}]} for name in CHECKED]))
+        with served(fake) as url:
+            verdict = self.run_stack_entrypoint(url)
+        sent = json.dumps(fake.requests[-1]["messages"], ensure_ascii=False)
+        for token in ("<|im_start|>", "<|im_end|>"):
+            self.assertNotIn(token, sent)
+        self.assertIn("<\u200b|im_start|>think marker", sent)  # the description
+        results = fake.tool_results()
+        self.assertIn('"<\u200b|im_start|>user"', results[0])  # the file, read
+        self.assertIn("sft.py:1:", results[1])  # the search, the mark taken out of the pattern
+        self.assertEqual(verdict["verdict"], "approve")
+        self.assertTrue(all(e["found"] for e in verdict["audit_trace"]["evidence"]))
+
+    def test_no_special_token_string_survives_neutralising_whatever_the_input(self):
+        tokens = ["<|im_start|>", "<|im_end|>", "<|endoftext|>", "<|fim_pad|>", "<think>", "</think>", "<tool_call>",
+                  "</tool_call>", "<tool_response>", "</tool_response>", "<tts_pad>", "<tts_text_bos_single>"]
+        pieces = tokens + ["<", "|", ">", "<|", "|>", "im_", "start", "\u200b", "/", "think", " ", "x"]
+        rng = __import__("random").Random(0)
+        found = re.compile("|".join(map(re.escape, tokens)))
+        for _ in range(3000):
+            text = "".join(rng.choice(pieces) for _ in range(rng.randint(1, 12)))
+            once = neutralise(text)
+            self.assertIsNone(found.search(once), repr(text))
+            self.assertEqual(neutralise(once), once)
+            self.assertEqual(once.replace("\u200b", ""), text.replace("\u200b", ""))  # only marks are added
+        self.assertEqual(neutralise("a <b> and x<|y and <tool_call_x>"), "a <b> and x<|y and <tool_call_x>")
+        # Strings that are not tokens of the served model are plain text to it: left as they are.
+        llama = 'f"<|start_header_id|>user<|end_header_id|>{x}<|eot_id|>"'
+        self.assertEqual(neutralise(llama), llama)
+        self.assertEqual(neutralise_json({"<|im_end|>": ["<think>", 3, None]}),
+                         {"<\u200b|im_end|>": ["<\u200bthink>", 3, None]})
 
 
 if __name__ == "__main__":

@@ -26,6 +26,9 @@ With FINAL_STEPS turns or the final time reserve left, Pi is told (an RPC steer)
 to stop exploring and answer; at the end of the budget it is aborted. The seed
 goes into every request through Pi's samplingParams.
 
+Pi reaches the model through the harness's loopback proxy (proxy.py), which
+neutralises every request, so special-token strings in the bundle stay text.
+
 The harness only ever sends Pi the RPC commands prompt, steer and abort.
 """
 import json
@@ -38,6 +41,7 @@ import time
 from pathlib import Path
 
 from . import own_loop
+from .proxy import ModelProxy
 from .tools import BundleTools
 
 NAME = "pi"
@@ -89,11 +93,11 @@ def command(agent_dir):
     ]
 
 
-def models_config(model, seed):
-    """Pi's models.json: the served model as its only provider, the audit's seed in every request."""
+def models_config(model, seed, base_url=None):
+    """Pi's models.json: the served model (through `base_url`, the proxy) as its only provider, the seed in every request."""
     return {"providers": {PROVIDER: {
         "name": "the auditor's model",
-        "baseUrl": model.url,
+        "baseUrl": base_url or model.url,
         "api": "openai-completions",
         "apiKey": "none",
         "compat": {"supportsStore": False, "supportsDeveloperRole": False, "supportsReasoningEffort": False,
@@ -195,7 +199,7 @@ def _short(value):
     return value
 
 
-def run(audit, model, clock=time.monotonic, spawn=PiProcess, agent_dir=None):
+def run(audit, model, clock=time.monotonic, spawn=PiProcess, agent_dir=None, proxy=ModelProxy):
     """Audit one bundle with Pi. Returns the findings (harness.py); never raises for a model or Pi failure."""
     tools = BundleTools(audit["bundle"])
     wanted = [claim["name"] for claim in audit["claims"]]
@@ -207,7 +211,22 @@ def run(audit, model, clock=time.monotonic, spawn=PiProcess, agent_dir=None):
 
     agent_dir = Path(agent_dir or os.environ.get("PI_AGENT_DIR") or "/run/pi/agent")
     agent_dir.mkdir(parents=True, exist_ok=True)
-    (agent_dir / "models.json").write_text(json.dumps(models_config(model, audit["seed"]), indent=2))
+    try:
+        gateway = proxy(model.url)
+    except OSError as error:
+        return _findings(None, False, "model-error", f"the model proxy could not be started: {error}", 0, started,
+                         clock, [], [], {"prompt_tokens": 0, "completion_tokens": 0, "model_calls": 0},
+                         [claim["name"] for claim in audit["claims"]])
+    try:
+        return _run(audit, model, clock, spawn, agent_dir, gateway, tools, wanted, steps_budget, seconds_budget,
+                    started, deadline, final_reserve)
+    finally:
+        gateway.close()
+
+
+def _run(audit, model, clock, spawn, agent_dir, gateway, tools, wanted, steps_budget, seconds_budget, started,
+         deadline, final_reserve):
+    (agent_dir / "models.json").write_text(json.dumps(models_config(model, audit["seed"], gateway.url), indent=2))
     env = {"PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "HOME": str(agent_dir.parent),
            "PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "NO_COLOR": "1"}
 

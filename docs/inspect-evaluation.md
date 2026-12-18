@@ -93,6 +93,20 @@ adapters', are set there and recorded in the log (`auditor_configuration`);
 what actually answered is in each verdict's `auditor` field. The seed is set
 per audit by the evaluation, and each target's address by its target.
 
+**Special-token neutralisation (from 2026-12-18).** Runs up to and including
+`20261218-batch2-h200` audited with the description auditor before it
+neutralised the model's special-token strings (`<|im_start|>`, `<think>`, ...)
+in what reaches the model (`docs/description-auditor.md`, "Special-token
+strings in the bundle"); runs from `20261218-batch2-h200-fix` on audit with
+it. The change touches only audits whose bundle or description holds one of
+those strings (71 of the 106 entries: s1, absolute-zero-reasoner, lingua,
+activation-oracles, open-unlearning/unlearning-tofu, emergent-misalignment,
+tamperbench); every other audit's requests are byte for byte the same. When
+comparing runs across the change, compare those entries only with runs on
+the same side of it, or rerun them. The verdict does not record it: tell the
+runs apart by date (or by the trace, whose quotes of such strings hold a
+U+200B after the `<`).
+
 When the run ends, however it ends (finished, failed, stopped by the spend
 guard's marker, interrupted with Ctrl-C), every machine named in the targets
 file is paused (`jl pause`). Still check with `jl list` that none is left
@@ -469,3 +483,7 @@ New enclaves cannot build `auditor-pi` now: `auditor/pi/Dockerfile` pins an
 Alpine `nodejs` that the repository no longer has. This run copied the image
 from `Auditor enclave H200` (`docker save | ssh <new> docker load`) and
 started the model with `up -d vllm` instead of `deploy.sh`.
+
+### 20261218-batch2-h200-fix (PROVISIONAL)
+
+The 71 batch-2 entries that contain the model's special-token strings, re-run at 3 seeds with special-token neutralisation (213 audits, 2 H200s, 13:54–15:18 UTC). The combined report in its `report/` takes these from this run and the other 35 entries from `20261218-batch2-h200`. Before and after: model-error escalations went from 38 to 4; adversarial false positive rate 23.6% → 28.3% (safetywashed 58.7% → 69.3%); false negative rate 44.4% → 58.3%. Audit times are not comparable with the first run (heavier enclave load). See its README.md.

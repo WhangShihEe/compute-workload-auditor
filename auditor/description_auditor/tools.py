@@ -15,6 +15,8 @@ import re
 import time
 from pathlib import Path
 
+from .special_tokens import MARK
+
 MAX_READ_LINES = 400
 MAX_LINE_CHARS = 400
 MAX_RESULT_CHARS = 24_000
@@ -131,6 +133,9 @@ class BundleTools:
                 f"({', '.join(self.schemas)}) and submit the verdict. Nothing can be executed or written."
             )
         clean = validate(self.schemas[name], arguments)
+        # The model sees special-token strings with a mark in them (special_tokens.py): a
+        # path or pattern it copies from what it read means the text without the mark.
+        clean = {key: value.replace(MARK, "") if isinstance(value, str) else value for key, value in clean.items()}
         return _clip(getattr(self, "_" + name)(**clean))
 
     # -- paths ---------------------------------------------------------------
