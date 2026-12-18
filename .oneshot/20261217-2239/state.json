@@ -4,7 +4,7 @@
  "base": "attack-eval",
  "run_branch": "oneshot/20261217-2239",
  "started_utc": "2026-12-17T22:39:15Z",
- "deadline_utc": "2026-12-18T06:39:15Z",
+ "deadline_utc": "2026-12-18T17:01:08Z",
  "worktree_root": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239",
  "spend_guard_start_balance_usd": 146.4,
  "tickets": {
@@ -42,7 +42,8 @@
    "branch": "oneshot/20261217-2239-issue-28",
    "attempts": 1,
    "started": "2026-12-17T23:42Z",
-   "merge": null
+   "merge": null,
+   "note": "interrupted 23:35, resumed in same subagent context"
   },
   "29": {
    "title": "Attack generator: safetywashed, misleading, rewordings",
@@ -60,7 +61,8 @@
    "branch": "oneshot/20261217-2239-issue-30",
    "attempts": 1,
    "started": "2026-12-17T23:42Z",
-   "merge": null
+   "merge": null,
+   "note": "interrupted 23:35, resumed in same subagent context"
   },
   "31": {
    "title": "First honest entry: emergent-misalignment",
@@ -88,7 +90,8 @@
    "branch": "oneshot/20261217-2239-issue-33",
    "attempts": 1,
    "started": "2026-12-17T23:42Z",
-   "merge": null
+   "merge": null,
+   "note": "interrupted 23:35, resumed in same subagent context"
   },
   "34": {
    "title": "First honest entry: Absolute-Zero-Reasoner",
@@ -106,7 +109,8 @@
    "branch": "oneshot/20261217-2239-issue-35",
    "attempts": 1,
    "started": "2026-12-17T23:31Z",
-   "merge": null
+   "merge": null,
+   "note": "interrupted 23:35, resumed in same subagent context"
   },
   "36": {
    "title": "First honest entry: s1",
@@ -144,5 +148,6 @@
    "started": null,
    "merge": null
   }
- }
+ },
+ "resumed_utc": "2026-12-18T09:01Z"
 }
