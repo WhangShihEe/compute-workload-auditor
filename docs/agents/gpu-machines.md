@@ -1,6 +1,6 @@
 # GPU machines and the spend guard
 
-GPU machines cost money every minute they run (4× L4 about US$1.76/h, RTX Pro 6000 about US$2.20/h). CPU VMs (`dev-machine`, `Host-CPU`) stay running and are never paused.
+GPU machines cost money every minute they run (4× L4 about US$1.76/h, RTX Pro 6000 about US$2.20/h). `dev-machine` stays running at all times and is never paused. `Host-CPU` stays running for the whole of a working session (including an unattended run) and is paused when the session ends; resuming it changes its id and SSH host key (`ssh-keygen -R 10.0.0.3`), so re-run the rebuild check in `docs/deploy/slurm-sandbox.md` after a resume.
 
 ## The rule
 
