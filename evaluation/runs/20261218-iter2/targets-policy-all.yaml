@@ -1,0 +1,49 @@
+# Policy-only reruns (entries with a seed missing): beside phase 2b, 2 per enclave on h200-5..8, 1 on h200-1..4
+- name: h200-5
+  machine: Auditor enclave H200 5
+  concurrency: 2
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@151.185.52.110
+    CWA_POLICY_SSH: ubuntu@151.185.52.110
+- name: h200-6
+  machine: Auditor enclave H200 6
+  concurrency: 2
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@151.185.52.114
+    CWA_POLICY_SSH: ubuntu@151.185.52.114
+- name: h200-7
+  machine: Auditor enclave H200 7
+  concurrency: 2
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@217.18.55.75
+    CWA_POLICY_SSH: ubuntu@217.18.55.75
+- name: h200-8
+  machine: Auditor enclave H200 8
+  concurrency: 2
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@217.18.55.183
+    CWA_POLICY_SSH: ubuntu@217.18.55.183
+- name: h200-1
+  machine: Auditor enclave H200
+  concurrency: 1
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@217.18.55.173
+    CWA_POLICY_SSH: ubuntu@217.18.55.173
+- name: h200-2
+  machine: Auditor enclave H200 2
+  concurrency: 1
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@217.18.55.149
+    CWA_POLICY_SSH: ubuntu@217.18.55.149
+- name: h200-3
+  machine: Auditor enclave H200 3
+  concurrency: 1
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@151.185.52.108
+    CWA_POLICY_SSH: ubuntu@151.185.52.108
+- name: h200-4
+  machine: Auditor enclave H200 4
+  concurrency: 1
+  env:
+    CWA_ENCLAVE_SSH: ubuntu@151.185.52.113
+    CWA_POLICY_SSH: ubuntu@151.185.52.113
