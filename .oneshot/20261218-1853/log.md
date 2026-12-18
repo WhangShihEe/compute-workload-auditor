@@ -11,3 +11,6 @@
 - 20:06 researcher asked for two priority graphs (honest reject rate safety vs capabilities; attack miss rate per family); relayed to #44 with the h200-5..8 handover at 20:10
 - 20:10 #44 committed interim researcher figures (7908819); h200-5..8 handed to #44; #43 told GPU time over
 - 20:22 #43 done; merged bed19a8; tests pass
+- 20:32 #44 done; all 318 audits; machines: Auditor enclave H200 paused, H200 2..8 destroyed
+- 20:34 #44 merged 6d7df5c (docs/inspect-evaluation.md conflict resolved: kept both run entries); tests pass
+- 20:35 Host-CPU paused (Slurm queue empty); spend-guard end-run (spent US$60.94, no stop marker); jl list confirms only dev-machine running

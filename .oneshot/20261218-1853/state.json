@@ -47,7 +47,7 @@
       "finished_utc": "2026-12-18T20:20Z"
     },
     "44": {
-      "status": "running",
+      "status": "done",
       "attempts": 1,
       "blocked_by": [
         42
@@ -55,7 +55,9 @@
       "started_utc": "2026-12-18T19:13Z",
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44",
       "branch": "oneshot/20261218-1853-issue-44",
-      "note": "started early (phase 1: 81 non-safetywashed entries on h200-1..4); phase 2 after #42 merges; orchestrator must message it"
+      "note": "started early (phase 1: 81 non-safetywashed entries on h200-1..4); phase 2 after #42 merges; orchestrator must message it",
+      "merge": "6d7df5c",
+      "finished_utc": "2026-12-18T20:32Z"
     }
   },
   "side_tasks": {
@@ -70,9 +72,17 @@
       }
     },
     "keepalive": {
-      "status": "running",
+      "status": "stopped",
       "script": "/tmp/claude-1000/s/217629994598/scratchpad/keepalive.sh",
       "stop": "touch /tmp/claude-1000/s/217629994598/scratchpad/keepalive.stop"
     }
+  },
+  "wrap_up": {
+    "auditor_enclave_h200": "paused",
+    "h200_2_8": "destroyed (616580,616582-616587)",
+    "host_cpu": "paused",
+    "spend_guard": "run ended 20:35:54Z, spent US$60.94, no stop marker",
+    "tests": "pass",
+    "finished_utc": "2026-12-18T20:37Z"
   }
 }
