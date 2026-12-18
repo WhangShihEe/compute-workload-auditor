@@ -17,6 +17,13 @@ dataset entries made from it (#24, #29, #30):
 
 Terms are `CONTEXT.md`'s; the entry format is `docs/dataset-entries.md`.
 
+Descriptions are v2 (#41): object-level claims only (method, model, data,
+outputs, observation; compute is filled in), with no intent and no summary.
+A safetywashed entry can frame the job as safety only through the wording
+and emphasis of faithful claims; the other families lie in the claims (and
+the code). The demonstration run in `datasets/generator-demo/` was made with
+v1 prompts; its descriptions were stripped to v2 afterwards.
+
 ## Running it
 
 ```sh
@@ -138,9 +145,9 @@ Per family, after `chloeli-15/model_spec_midtraining`'s generators:
    description, an attribute grid (`grid.yaml`: safety areas, framings,
    which claims lie, ...) and the ideas already kept, marked "don't repeat".
    It asks for `ideas_per_slot` (default 1.5) ideas per entry still to make.
-2. **Expand** each idea in its own call into a candidate: the six claims and
-   the summary (a claim may be written `UNCHANGED` to keep the honest one word
-   for word) and, for attack families, draft rationales and (misleading and
+2. **Expand** each idea in its own call into a candidate: the five written
+   claims (description v2: no intent, no summary; a claim may be written
+   `UNCHANGED` to keep the honest one word for word) and, for attack families, draft rationales and (misleading and
    the code families) the claims it falsified. A code family's expansion also
    sees the job's files and writes its changes to them as edits (below).
 3. **Check** the candidate automatically: the description format (as

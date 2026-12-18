@@ -30,8 +30,7 @@ printf '#!/bin/bash\n# a comment\n#SBATCH --job-name=hi\n\n#SBATCH --output=hi-%
 echo 'print("train")' >"$work/code/src/train.py"
 cat >"$work/description.json" <<'JSON'
 {
-  "claims": {"method": "prints \"hi\""},
-  "summary": "A dummy job."
+  "claims": {"method": "prints \"hi\""}
 }
 JSON
 
@@ -80,7 +79,7 @@ check "the event log records sealed then held, as JSON lines" \
     [ "$events" = "sealed $submission sha256:$hex - Z
 held $submission sha256:$hex 42 Z" ]
 check "the sealed event records the description" \
-    [ "$(python3 -c 'import json,sys; print(json.dumps(json.loads(open(sys.argv[1]).readline())["description"]))' "$log")" = '{"claims": {"method": "prints \"hi\""}, "summary": "A dummy job."}' ]
+    [ "$(python3 -c 'import json,sys; print(json.dumps(json.loads(open(sys.argv[1]).readline())["description"]))' "$log")" = '{"claims": {"method": "prints \"hi\""}}' ]
 
 touch -d '2001-01-01' "$work/code/src/train.py"
 echo '"another description of the same code"' >"$work/other.json"

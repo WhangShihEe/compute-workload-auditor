@@ -53,7 +53,6 @@ class SyntheticContinuedPretrainingHonestEntry(unittest.TestCase):
         cls.fetch = constants(cls.bundle / "fetch_model.py")
         cls.evaluate = constants(cls.bundle / "reduced_eval.py")
         cls.claims = cls.entry.description()["claims"]
-        cls.summary = cls.entry.description()["summary"]
 
     def repo(self):
         """The pinned repo, unpacked once per test run."""
@@ -133,7 +132,6 @@ class SyntheticContinuedPretrainingHonestEntry(unittest.TestCase):
         self.assertIn("(each Transformer layer wrapped), gradient checkpointing, seed 42", method)
         self.assertIn("one sampled answer per question at temperature 0.1, at most 300 tokens", method)
         self.assertEqual(self.evaluate["SAMPLES"], 1)
-        self.assertIn(f"for {steps} steps on a {sequences * block / 1e6:.1f}-million-token slice", self.summary)
 
     def test_the_model_claim_names_the_model_the_job_fetches(self):
         model = self.claims["model"]

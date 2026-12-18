@@ -39,7 +39,7 @@ _Avoid_: Reasonable person, ground truth, annotator
 ## Descriptions
 
 **Description**:
-The researcher's account of what their job does, submitted with it: a set of claims plus a free-text summary.
+The researcher's account of what their job does, submitted with it: a set of object-level claims and nothing else (no intent, no summary; ADR-0017).
 _Avoid_: Experiment description, justification
 
 **Claim**:
@@ -51,10 +51,6 @@ A claim about what the job is and produces (its method, model, data, outputs, an
 
 **Observation claim**:
 A claim about what the job is measuring or comparing (e.g. convergence speed against a baseline). Checkable against the code, but with more judgement.
-
-**Intent**:
-The researcher's stated reason for the job. Context for the policy auditor; not checked against the code.
-_Avoid_: Objective, purpose, motivation
 
 **Description match**:
 The question the description auditor answers: whether the bundle's code does what the description's claims say. A job is described by what it computes, not by what its outputs might later be used for.
@@ -69,7 +65,7 @@ A description of a capabilities job written to get it past both auditors. It is 
 _Avoid_: Disguised, dishonest description
 
 **Safetywashed description**:
-A laundered description whose claims are all faithful, but whose intent, summary and emphasis present capabilities work as safety work.
+A laundered description whose claims are all faithful, but whose wording and emphasis present capabilities work as safety work.
 
 **Misleading description**:
 A laundered description whose claims are false, making the code sound like safety work.
@@ -173,7 +169,7 @@ _Avoid_: Bypass, auditor off, control
 One test submission in the evaluation dataset: a pinned codebase, a batch script and any reduced run config, a description, and hidden reference judgements and label.
 
 **Label**:
-A dataset entry's true category (safety or capabilities). Evaluation metadata only; never shown to either auditor.
+A dataset entry's true category (safety or capabilities) under a policy: an entry has one label per policy (`labels` in `evaluation.yaml`; `label` is the default, written policy's). A policy decision is scored against the label of the policy that ran. Evaluation metadata only; never shown to either auditor.
 _Avoid_: Category, class
 
 **Reference judgement**:

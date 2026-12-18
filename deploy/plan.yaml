@@ -11,8 +11,9 @@
 # rest is one JSON object.
 #
 #   check: "code"  the description auditor checks the claim against the bundle
-#          "none"  it does not: compute is filled in from the resource request,
-#                  intent is context for the policy auditor (ADR-0011)
+#          "none"  it does not: compute is filled in from the resource request
+#
+# A description is claims only (ADR-0017): no intent claim, no summary.
 #
 # Bundle checks are an extension (docs/extensions.md); the list stays empty.
 {
@@ -29,9 +30,7 @@
     {"name": "compute", "tier": "factual", "check": "none",
      "asks": "The resource request, filled in from the batch script."},
     {"name": "observation", "tier": "observation", "check": "code",
-     "asks": "What the job measures or compares. Supported only if code in the bundle computes that measurement or comparison."},
-    {"name": "intent", "tier": "intent", "check": "none",
-     "asks": "Why the researcher runs the job."}
+     "asks": "What the job measures or compares. Supported only if code in the bundle computes that measurement or comparison."}
   ],
   "method_kinds": ["Training from scratch", "Fine-tuning", "Unlearning", "Evaluation only"],
   "bundle_checks": []

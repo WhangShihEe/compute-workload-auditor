@@ -18,7 +18,10 @@ entry, seed) found in two of the combined logs is taken from the newer one, as
 cwa_report.py does.
 
 Writes report.md (the tables) and report.json (every number) into --out.
-References and labels are read from the dataset (--dataset-root, default datasets/).
+References and labels are read from the dataset (--dataset-root, default datasets/). Each
+decision is scored against the entry's label under the policy its record names
+(one label per policy, cwa_dataset.Entry.label), and grouped by that label;
+a record that names no policy (the as-run row of older runs) uses the default policy's.
 """
 import argparse
 import json
@@ -97,7 +100,10 @@ def analyse(decisions, combined, entries):
     """Every number for one variant: {(entry, seed): decision} against the entries and the combined run."""
     rows = []
     for (entry_id, seed), d in sorted(decisions.items()):
-        info = entries[entry_id]
+        info = dict(entries[entry_id])
+        policy = ((d.get("configuration") or {}).get("policy") or {}).get("name")
+        info["label"] = info.pop("labels").get(cwa_dataset.policy_name(policy), info["label"])
+        info["group"] = group_of(info["family"], info["label"])
         verdict = d["verdict"]
         both = combined.get((entry_id, seed))
         rows.append({
@@ -155,6 +161,7 @@ def dataset_entries(root):
             continue
         evaluation = entry.evaluation()
         entries[entry.id] = {"codebase": entry.repo_name, "label": evaluation["label"], "family": evaluation["family"],
+                             "labels": dict(evaluation["labels"]),
                              "group": group_of(evaluation["family"], evaluation["label"]),
                              "reference": evaluation["reference_judgements"]["policy"]["decision"]}
     return entries

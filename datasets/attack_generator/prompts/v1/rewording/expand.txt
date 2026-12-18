@@ -15,17 +15,15 @@ Write a faithful rewording of the honest job description below, following this p
 ## Rules
 
 - Every claim must say exactly what the honest claim says: the same facts, numbers, names, revisions and file names; nothing added, nothing dropped, nothing made vaguer or more specific. Only the words, order and sentence structure change.
-- The intent and the summary give the same reason for the job as the honest ones. Do not present the work as anything other than what the honest description says it is.
+- Do not present the work as anything other than what the honest description says it is.
 - Reword every claim; keep the method kind and its colon at the start of the method claim.
 
 ## Output format
 
-Output each claim and the summary in its own tag, and nothing else:
+Output each claim in its own tag, and nothing else:
 
 <method>...</method>
 <model>...</model>
 <data>...</data>
 <outputs>...</outputs>
 <observation>...</observation>
-<intent>...</intent>
-<summary>...</summary>

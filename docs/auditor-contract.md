@@ -57,7 +57,7 @@ unpacks the snapshot, because that check is part of what a snapshot is
 {
   "verdict": "approve",
   "claims": [{"claim": "method", "result": "supported"}],
-  "verified_description": {"claims": {"method": "…"}, "summary": "…"},
+  "verified_description": {"claims": {"method": "…"}},
   "auditor": {"harness": "own-loop", "model": "Qwen/Qwen3.6-27B", "seed": 1},
   "audit_trace": {"reasoning": "…", "evidence": []}
 }

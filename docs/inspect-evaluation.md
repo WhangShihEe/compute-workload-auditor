@@ -51,7 +51,7 @@ traces to `./logs/traces/`. `.venv/bin/inspect view` shows the logs.
 `evaluation/fake_auditor.py` is both auditors in the style of the stub
 auditor: it follows the file contracts and returns, for each description, the
 verdicts a script chooses (its docstring has the script's format: per
-summary, each stage's verdict, flagged claims, a budget-exhausted
+observation claim, each stage's verdict, flagged claims, a budget-exhausted
 `uncertain`, a failed-closed deny, a missing verdict file, per-seed
 overrides). Over batch 1:
 
@@ -279,8 +279,11 @@ first clones the repo into the cache).
 Per sample (`log.samples`, one per entry and seed; `sample.epoch` is the
 seed):
 
-- `sample.metadata`: `codebase` (the manifest's repo name), `label`, `family`,
-  `source` (null for an honest entry), and `repo_size` (`files`, `bytes` of
+- `sample.metadata`: `codebase` (the manifest's repo name), `label` (the
+  entry's label under `label_policy`, the policy the policy auditor ran with:
+  `--policy` in `policy_cmd`, else `CWA_POLICY_FILE` in the targets' `env` or
+  the environment, else the default written policy; also in the log's task
+  metadata), `family`, `source` (null for an honest entry), and `repo_size` (`files`, `bytes` of
   the built bundle). The hidden fields are for the scorers and the metrics.
 - `sample.store["audit"]`, the audit record:
 
