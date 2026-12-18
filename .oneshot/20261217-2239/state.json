@@ -142,12 +142,12 @@
   },
   "39": {
    "title": "Run the batch-2 evaluation and make the slides",
-   "status": "waiting (blocked by #38)",
+   "status": "done-provisional",
    "worktree": null,
    "branch": null,
    "attempts": 0,
    "started": null,
-   "merge": null
+   "merge": "d20ac08"
   }
  },
  "resumed_utc": "2026-12-18T09:01Z",

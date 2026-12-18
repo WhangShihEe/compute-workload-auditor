@@ -28,3 +28,4 @@
 - 11:00 Researcher: pause for now (review progress, get graphs out). #37 subagent and generator stopped; its 95 entries committed (f697112) and merged f6df989; tests/run.sh and dataset tests pass. #37 labelled ready-for-human with resume commands.
 - 11:08 Wrap-up: GPU machines all Paused; no stop marker; spend guard end-run (US$7.73 spent). Host-CPU left running (researcher's working session continues). Report written.
 - 11:12 Researcher: no time to review; run the eval on a few H200s for the graphs. Started #39 provisionally (draft judgements, labelled PROVISIONAL): 4 H200 (existing + 3 new, destroyed at end), 106 entries x 3 seeds. Spend guard run 20261217-2239-eval, cap US$100.
+- 12:46 #39 provisional evaluation done: 318 audits on 4 H200 in 69 min, US$27.17; merged d20ac08; tests pass. H200 Paused, b/c/d destroyed; spend guard run ended. #39 labelled ready-for-human (rescore after #38).

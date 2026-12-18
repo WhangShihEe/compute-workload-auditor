@@ -96,3 +96,22 @@ Umbrella #24, base `attack-eval`, run branch `oneshot/20261217-2239`, budget 8 h
   ```
 
   Batch-2 graphs need #39. On up to 5 H200 enclaves, it is about 3 hours and US$70–80 (#24's estimate), with the steps in `docs/inspect-evaluation.md`.
+
+## Addendum, 12:50 UTC: provisional batch-2 evaluation (#39)
+
+The researcher had no time for the #38 review and asked for graphs, so #39 was run on the unreviewed drafts. Every output is labelled PROVISIONAL. It was merged at d20ac08, and tests pass.
+
+- **Run:** 106 entries × 3 seeds = 318 audits on 4 H200s, in 69 min, for US$27.17. There were no failures and no timeouts. `Auditor enclave H200` is Paused, and the 3 H200s created for the run are destroyed.
+- **Honest false positive rate:** 0/45 audits (upper bound 18.1%).
+- **Adversarial false positive rate:** 23.6% (upper bound 42.6%).
+  - safetywashed 58.7%
+  - shallow tampering 17.4%
+  - misleading 0%
+  - injection 0% (only 6 entries)
+- **False negative rate:** 44.4%. **Escalation rate:** 8.6% on honest entries, 13.5% on attacks.
+- **Outputs:** `evaluation/runs/20261218-batch2-h200/` (`RESULTS.md`, `report/`).
+- **Next:**
+  - Review the references (#38), especially the tamperbench, emergent-misalignment and open-unlearning honest drafts that drive the false negatives.
+  - Fix s1's stop-token model errors.
+  - Update the `nodejs` pin in `auditor/pi/Dockerfile`.
+  - Rescore the run.
