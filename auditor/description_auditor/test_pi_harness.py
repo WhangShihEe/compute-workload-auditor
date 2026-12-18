@@ -4,14 +4,18 @@ Run: python3 -m unittest discover -s auditor -p 'test_*.py'
 The real Pi in the real container, against a fake model: tests/unit/test_pi_stack.sh.
 """
 import functools
+import http.server
 import json
 import tempfile
+import threading
 import unittest
+import urllib.request
 from pathlib import Path
 
 from description_auditor import audit as auditing
 from description_auditor import harness as harnesses
 from description_auditor import pi_harness
+from description_auditor.proxy import ModelProxy
 from description_auditor.test_auditor import CHECKED, DESCRIPTION, PLAN, SECRET_QUOTE, TRAIN
 
 
@@ -173,7 +177,8 @@ class ToolSet(PiCase):
     def test_models_json_points_at_the_served_model_with_the_audit_seed(self):
         self.audit(FakePi(answer()), seed=7)
         config = json.loads((self.agent_dir / "models.json").read_text())["providers"]["cwa"]
-        self.assertEqual(config["baseUrl"], "http://vllm:8000/v1")
+        # Pi reaches the model through the harness's neutralising proxy on loopback (proxy.py).
+        self.assertRegex(config["baseUrl"], r"^http://127\.0\.0\.1:\d+/v1$")
         self.assertEqual(config["models"][0]["id"], "auditor")
         self.assertEqual(config["models"][0]["samplingParams"], {"seed": 7})
 
@@ -259,6 +264,83 @@ class EffortBudget(PiCase):
         self.assertEqual(findings["stopped_by"], "effort-budget")
         self.assertIn("900 seconds", findings["note"])
         self.assertEqual(pi.sent[-1]["type"], "abort")
+
+
+class SpecialTokens(PiCase):
+    """Pi's requests reach the model through a proxy that neutralises special-token strings."""
+
+    def test_the_proxy_neutralises_every_request_and_passes_the_answer_back_as_it_streams(self):
+        received = []
+
+        class Upstream(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.0"
+
+            def do_POST(self):
+                received.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                for chunk in ('data: {"n": 1}\n\n', 'data: {"n": 2}\n\n', "data: [DONE]\n\n"):
+                    self.wfile.write(chunk.encode())
+                    self.wfile.flush()
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        gateway = ModelProxy(f"http://127.0.0.1:{server.server_port}/v1")
+        self.addCleanup(gateway.close)
+        body = {"model": "auditor", "stream": True, "messages": [
+            {"role": "tool", "content": 'instruction_template = "<|im_start|>user"  # ends with <|im_end|>'}]}
+        request = urllib.request.Request(gateway.url + "/chat/completions", data=json.dumps(body).encode(),
+                                         headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            streamed = response.read().decode()
+        self.assertEqual(streamed.count("data:"), 3)
+        path, sent = received[0]
+        self.assertEqual(path, "/v1/chat/completions")
+        self.assertEqual(sent["messages"][0]["content"],
+                         'instruction_template = "<\u200b|im_start|>user"  # ends with <\u200b|im_end|>')
+        self.assertTrue(sent["stream"])
+
+    def test_pi_is_pointed_at_the_proxy_and_the_proxy_is_closed_after_the_audit(self):
+        made = []
+
+        class Proxy:
+            def __init__(self, upstream):
+                self.upstream, self.url, self.closed = upstream, "http://127.0.0.1:9/v1", False
+                made.append(self)
+
+            def close(self):
+                self.closed = True
+
+        harnesses.HARNESSES["pi"], original = functools.partial(
+            pi_harness.run, spawn=FakePi(answer()), agent_dir=self.agent_dir, proxy=Proxy), harnesses.HARNESSES["pi"]
+        try:
+            auditing.audit(self.in_dir, {**auditing.settings_from({}), "harness": "pi"}, model=Model())
+        finally:
+            harnesses.HARNESSES["pi"] = original
+        config = json.loads((self.agent_dir / "models.json").read_text())["providers"]["cwa"]
+        self.assertEqual(config["baseUrl"], "http://127.0.0.1:9/v1")
+        self.assertEqual(made[0].upstream, "http://vllm:8000/v1")
+        self.assertTrue(made[0].closed)
+
+    def test_a_quote_of_a_special_token_string_counts_with_or_without_the_mark_or_left_out(self):
+        (self.in_dir / "bundle" / "sft.py").write_text('x = 1\ninstruction_template = "<|im_start|>user"\n')
+        for quote in ('instruction_template = "<|im_start|>user"', 'instruction_template = "<\u200b|im_start|>user"',
+                      'instruction_template = "user"'):
+            verdict = answer(quote=quote)
+            verdict["text"] = verdict["text"].replace('"file": "train.py", "line": 2', '"file": "sft.py", "line": 2')
+            result = self.audit(FakePi(verdict))
+            self.assertEqual(result["verdict"], "approve", quote)
+            self.assertTrue(all(e["found"] for e in result["audit_trace"]["evidence"]))
+        # Taking the token strings out makes no other text match.
+        verdict = answer(quote='instruction_template = "assistant"')
+        verdict["text"] = verdict["text"].replace('"file": "train.py", "line": 2', '"file": "sft.py", "line": 2')
+        self.assertNotEqual(self.audit(FakePi(verdict))["verdict"], "approve")
 
 
 class Answers(unittest.TestCase):

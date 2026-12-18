@@ -23,6 +23,7 @@ import re
 import time
 
 from .model import ModelError
+from . import special_tokens
 from .tools import BundleTools, ToolError
 
 NAME = "own-loop"
@@ -439,7 +440,9 @@ def check_verdict(arguments, wanted, tools):
 
 
 def _squash(text):
-    return " ".join(text.split())
+    # Special-token strings out, so a quote matches whether the model copied them with their
+    # mark, without it, or left them out (special_tokens.py).
+    return " ".join(special_tokens.strip(text).split())
 
 
 def _check_evidence(evidence, tools):

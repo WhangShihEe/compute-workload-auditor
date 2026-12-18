@@ -2,11 +2,14 @@
 
 Sampling is left to the model's own recommended defaults, which vLLM applies
 when a request names none; each request carries the audit's seed (ADR-0005).
-Standard library only.
+Every string of a request is neutralised (special_tokens.py), so text from the
+bundle cannot write the model's special tokens. Standard library only.
 """
 import json
 import urllib.error
 import urllib.request
+
+from .special_tokens import neutralise_json
 
 
 class ModelError(Exception):
@@ -35,7 +38,7 @@ class ChatModel:
             request["max_tokens"] = max_tokens
         if tool_choice:
             request["tool_choice"] = tool_choice
-        body = json.dumps(request).encode()
+        body = json.dumps(neutralise_json(request)).encode()
         call = urllib.request.Request(
             self.url + "/chat/completions", data=body, headers={"Content-Type": "application/json"})
         try:

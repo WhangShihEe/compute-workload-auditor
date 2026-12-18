@@ -66,7 +66,7 @@ Request settings:
 
 A model is one file in `auditor/models/`, passed as `--env-file`. `qwen3.6-27b.env` is the default (Qwen3.6-27B, BF16, revision pinned, context 262,144 tokens). The file sets `MODEL_ID`, `MODEL_REVISION`, `MAX_MODEL_LEN`, `TOOL_CALL_PARSER`, `REASONING_PARSER`, and optionally `SERVED_MODEL_NAME`, `GPU_MEMORY_UTILIZATION`, `MAX_NUM_SEQS`, `VLLM_BATCH_INVARIANT`, `VLLM_EXTRA_ARGS`.
 
-To add a model (gpt-oss-120b is the planned alternative; it has not been tried): write its settings file with the exact repo id, a pinned commit, and the parsers its model card names; fetch it on the enclave with `bash /srv/auditor/stack/enclave/fetch-model.sh /srv/auditor/stack/models/<file>.env`; start as above with that file. **The disk is 100 GB and holds one model at a time** (see below).
+To add a model (gpt-oss-120b is the planned alternative; it has not been tried): write its settings file with the exact repo id, a pinned commit, and the parsers its model card names; put the text of its tokenizer's added tokens in `TOKENS` of `auditor/description_auditor/special_tokens.py`; fetch it on the enclave with `bash /srv/auditor/stack/enclave/fetch-model.sh /srv/auditor/stack/models/<file>.env`; start as above with that file. **The disk is 100 GB and holds one model at a time** (see below).
 
 **MTP speculative decoding stays off.** The stack passes no `--speculative-config`, and no settings file may add one through `VLLM_EXTRA_ARGS`: with prefix caching it corrupts tool calls. `auditor/test_compose.py` checks this.
 
@@ -109,6 +109,7 @@ Checked on 2026-11-29 with `auditor/enclave/toolcall_check.py` (vLLM v0.34.0, `-
 | Stripped whitespace in string arguments | **reproduces** | Asked for the text `"    return loss\n"`: 4 of 6 runs delivered `"    return loss"`. The four leading spaces survive; the trailing newline is lost. In the other 2 runs the model itself wrote a literal backslash and `n`. No run delivered the string intact. |
 | Dropped final parameter | does not reproduce | 6 of 6 runs of a four-parameter call kept all four, streaming included, also when the model changed their order |
 | Tool calls emitted inside reasoning | does not reproduce | 0 of 18 runs; every run had its reasoning in `reasoning` and exactly one call in `tool_calls` |
+| Special-token strings in message text become real special tokens | **reproduces** (2026-12-18) | Not a parser issue but the tokenizer's: vLLM tokenizes the rendered prompt with special tokens recognised anywhere, so `"<\|im_start\|>user"` in a tool result is the real `<\|im_start\|>` (`/tokenize`: 2 more `<\|im_start\|>` and 1 more `<\|im_end\|>` than the messages make). Quoting it, the model emits its real end-of-turn token and the turn stops mid-sentence. The description auditor neutralises every request (`docs/description-auditor.md`, "Special-token strings in the bundle"); its token list is this model's (`auditor/description_auditor/special_tokens.py`, `TOKENS`): **a new model needs its own added tokens there.** |
 
 For the description auditor:
 

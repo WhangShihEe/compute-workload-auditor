@@ -189,6 +189,51 @@ What the real model did (Qwen3.6-27B, vLLM v0.34.0, `Auditor enclave H200`, 2026
 
 Audit times on the H200 (budget 40 steps, 900 s): through the pipeline, one at a time, 158 s and 430 s; with six to eight audits side by side, 115 s to 899 s and 5 to 15 steps. One side-by-side audit submitted its verdict 2 s before the time budget ran out. The time budget's final reserve (a quarter, at least 150 s) assumes a concluding turn of up to 16,000 tokens fits in it, which holds at the H200's single-request speed but not on the RTX Pro 6000 (27 tokens/s) or under heavy batching: check `stopped_by` there.
 
+### Special-token strings in the bundle
+
+Code that builds chat prompts writes the model's own special tokens as
+strings: s1's `train/sft.py` has `instruction_template = "<|im_start|>user"`.
+vLLM renders a request's messages into one prompt string and tokenizes it
+with special tokens recognised anywhere in it (the Qwen3.6 tokenizer's
+`split_special_tokens` is false), so such a string inside a tool result or
+the description became the real token: a turn boundary in the middle of the
+file. The model, quoting the line, then wrote the real `<|im_end|>`, which is
+its end-of-turn token, and its turn ended mid-sentence with no verdict
+(`finish_reason: stop`, about 100 to 600 tokens). Measured on
+`Auditor enclave H200` (2026-12-18, a tool result of six lines of s1's code):
+the prompt held 2 `<|im_start|>`, 1 `<|im_end|>` and 1 `<|fim_pad|>` more
+than its messages make; at seed 3 the model ended its turn with `<|im_end|>`
+right after `instruction_template = "`, and at seeds 1 and 2 it emitted a
+stray `<|im_start|>` or ran to its length limit. In the batch-2 evaluation
+36 of s1's 69 audits ended `uncertain` (`stopped_by: model-error`) this way.
+
+Since 2026-12-18 every string of every request is **neutralised**
+(`special_tokens.py`): a zero-width space (U+200B) is put after the `<` of
+each of the served model's special-token strings (Qwen3.6-27B's 33 added
+tokens: `<|im_start|>`, `<|im_end|>`, `<|endoftext|>`, `<think>`,
+`<tool_call>`, the `<|fim_...|>` ones, ...), wherever it comes from: the
+description, tool results, the model's own earlier turns. The text then
+tokenizes as ordinary characters, and the model reads it as written. The
+mark is only inserted, never removed, so nothing in a bundle can make a
+special token reach the model (a bundle that already holds the mark stays
+as it is). Other models' token strings (`<|eot_id|>`, `<|start_header_id|>`)
+are plain text to this tokenizer and are left alone, so a bundle without
+any of the 33 reaches the model byte for byte as before. Another model needs
+its added tokens in `TOKENS`.
+
+- The own loop neutralises in its chat client (`model.py`); Pi sends its
+  requests itself, so the Pi harness points Pi at a loopback proxy in the
+  auditor's process (`proxy.py`, `127.0.0.1` inside the container) that
+  neutralises each request's JSON body and passes the answer back as it
+  streams.
+- The model, quoting such a string, writes it with the mark, without it, or
+  leaves it out (Qwen3.6 does all three). Quotes are therefore compared with
+  the files after taking every special-token string, marked or not, out of
+  both (`special_tokens.strip`); the rest of the quote must still be there.
+- The own loop's tools take the mark out of a path or pattern the model
+  copied; Pi's do not (a `grep` for `<|im_start|>` with the mark finds
+  nothing, and the model searches again).
+
 ### The second harness: Pi
 
 `pi_harness.py`, selected with `HARNESS=pi` (gatekeeper: `CWA_HARNESS=pi`;
@@ -202,7 +247,9 @@ harness's service and image are unchanged. `auditor-pi` has the same seal
 only writable mount, the `model` network with no route out) on an image built
 from `auditor/pi/Dockerfile`: the auditor service's own pinned Python image
 plus Node.js, ripgrep and fd (Pi's `grep` and `find` run them) from pinned
-Alpine packages, and Pi installed with npm. `deploy.sh` builds it on the enclave
+Alpine packages, and Pi installed with npm. Alpine serves only the current
+version of a package: when it moves on, the build fails at `apk add` and the
+pin needs bumping (`nodejs` went from 24.22.3-r0 to 24.24.0-r0 on 2026-12-18). `deploy.sh` builds it on the enclave
 (`docker compose build auditor-pi`); `pull_policy: never`, so an audit never
 builds or fetches anything. One difference: Pi refuses to start without a
 writable configuration directory, so the service has a 16 MB tmpfs at
@@ -257,6 +304,9 @@ then counts as in the own loop. The seed goes into every request through Pi's
 apply. Every turn may use up to 16,000 tokens (the own loop's concluding limit;
 Pi has one limit for all turns). Pi's context window is set to 200,000 tokens,
 past which Pi compacts by itself.
+Pi's `models.json` names the harness's loopback proxy as the model's address,
+not the model itself; the proxy neutralises special-token strings (above)
+and forwards to `MODEL_URL`.
 
 **The audit trace** is the own loop's shape (`steps`, with reasoning, content,
 tool calls and their results, `finish_reason` as Pi's `stopReason`), plus
