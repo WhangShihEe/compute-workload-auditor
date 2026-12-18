@@ -1,0 +1,3 @@
+policy: safety-research-only
+prompt: default
+omitted fields: intent

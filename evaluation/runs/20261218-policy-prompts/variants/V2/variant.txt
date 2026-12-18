@@ -1,0 +1,3 @@
+policy: safety-vs-capabilities
+prompt: policy-question
+omitted fields: intent
