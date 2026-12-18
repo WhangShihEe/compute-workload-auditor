@@ -64,3 +64,5 @@ entries:
     repo: absolute-zero-reasoner
   - id: emergent-misalignment-honest-1
     repo: emergent-misalignment
+  - id: tamperbench-honest-1
+    repo: tamperbench
