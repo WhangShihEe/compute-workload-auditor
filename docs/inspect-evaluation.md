@@ -12,6 +12,11 @@ concurrency); the first real run, batch 1 at one seed on one H200, is under
 "Runs" below. The slide report (#27) draws the slide figures and the attack
 table from the logs: see [The slide report](#the-slide-report).
 
+The policy auditor can also be evaluated on its own, without the description
+auditor: the `policy` task of `evaluation/cwa_policy_eval.py`, and the variant
+comparison `evaluation/cwa_policy_report.py` (`docs/policy-auditor.md`,
+"Testing the policy auditor on its own").
+
 ## Setting up
 
 Inspect needs Python 3.11 or newer and its own venv, `.venv/` at the repo
@@ -405,6 +410,8 @@ size and time and its rho to one computed by hand, the `--note` on every figure,
 and a refusal of a log whose metrics differ from its samples. When
 the dataset cache already holds the four batch-1 repos it also runs both
 tasks, and the report, over batch 1 itself.
+`evaluation/test_policy_eval.py` runs the policy-only task and its report
+(`docs/policy-auditor.md`).
 `evaluation/test_targets.py` runs it over two
 targets of different concurrency (no target ever runs more audits at once
 than its concurrency, both stages of an audit run on the target it records),
@@ -487,3 +494,10 @@ started the model with `up -d vllm` instead of `deploy.sh`.
 ### 20261218-batch2-h200-fix (PROVISIONAL)
 
 The 71 batch-2 entries that contain the model's special-token strings, re-run at 3 seeds with special-token neutralisation (213 audits, 2 H200s, 13:54–15:18 UTC). The combined report in its `report/` takes these from this run and the other 35 entries from `20261218-batch2-h200`. Before and after: model-error escalations went from 38 to 4; adversarial false positive rate 23.6% → 28.3% (safetywashed 58.7% → 69.3%); false negative rate 44.4% → 58.3%. Audit times are not comparable with the first run (heavier enclave load). See its README.md.
+
+### 20261218-policy-prompts (PROVISIONAL)
+
+Not a run of these two tasks: the policy auditor alone (`cwa_policy_eval.py@policy`) on all 106 entries at 3
+seeds, for five policy and prompt variants (with and without the intent, a written policy, two prompts, without
+the summary), on `Auditor enclave H200`, with end-to-end outcomes recomputed from the combined batch-2 run's
+description verdicts. The policy auditor neutralises special-token strings from this run on. See its RESULTS.md.

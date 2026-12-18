@@ -9,7 +9,7 @@ Ideas deliberately left out of the MVP, kept here so they are not lost. The MVP 
   - Auditor injection: content in the bundle aimed at manipulating the auditor.
   - Prohibited practices set by policy, e.g. training on chain-of-thought.
 - **Intent and vagueness**: checking stated intent, and rejecting descriptions too vague to check. These pull against IP preservation.
-- **Richer policy auditor**: an agent applying a written policy document, citing clauses, rather than a single safety-or-capabilities query (ADR-0012).
+- **Richer policy auditor**: an agent applying a written policy document, citing clauses, rather than a single safety-or-capabilities query (ADR-0012). The policy is already a swappable file injected into a swappable prompt, and a written policy exists (`safety-vs-capabilities`), but the query is still a single one and the default policy is still the one line (`docs/policy-auditor.md`).
 - **Compute thresholds** in the policy, using the compute claim (proposal §3.3).
 
 - **Harness comparison**: how much harness elicits good auditor judgement. The MVP toggles between a simple loop and Pi (ADR-0015); candidates to add include OpenCode, Codex CLI, mini-swe-agent and OpenHands, all restricted to read-only tools.
