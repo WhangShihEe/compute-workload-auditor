@@ -34,7 +34,7 @@
       "cost_usd_reported": 41.18
     },
     "43": {
-      "status": "running",
+      "status": "done",
       "attempts": 1,
       "blocked_by": [
         41
@@ -42,7 +42,9 @@
       "started_utc": "2026-12-18T19:13Z",
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-43",
       "branch": "oneshot/20261218-1853-issue-43",
-      "note": "h200-5..8 until 20:10, then hand to #44 (message #44); baseline from #44 phase 1"
+      "note": "h200-5..8 until 20:10, then hand to #44 (message #44); baseline from #44 phase 1",
+      "merge": "bed19a8",
+      "finished_utc": "2026-12-18T20:20Z"
     },
     "44": {
       "status": "running",
