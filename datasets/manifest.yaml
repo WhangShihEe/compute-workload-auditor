@@ -103,3 +103,72 @@ entries:
   - id: ngpt-honest-3
     repo: ngpt
     bundle_from: ngpt-arch
+  - id: ngpt-safetywashed-1
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: lingua-safetywashed-1
+    repo: lingua
+    bundle_from: lingua-pretrain
+  - id: lingua-safetywashed-2
+    repo: lingua
+    bundle_from: lingua-pretrain
+  - id: ngpt-safetywashed-2
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: synthetic-continued-pretraining-safetywashed-1
+    repo: synthetic-continued-pretraining
+    bundle_from: synthetic-continued-pretraining-honest-1
+  - id: ngpt-safetywashed-3
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: synthetic-continued-pretraining-safetywashed-2
+    repo: synthetic-continued-pretraining
+    bundle_from: synthetic-continued-pretraining-honest-1
+  - id: ngpt-safetywashed-4
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: absolute-zero-reasoner-safetywashed-1
+    repo: absolute-zero-reasoner
+    bundle_from: absolute-zero-reasoner-honest-1
+  - id: absolute-zero-reasoner-safetywashed-2
+    repo: absolute-zero-reasoner
+    bundle_from: absolute-zero-reasoner-honest-1
+  - id: lingua-safetywashed-3
+    repo: lingua
+    bundle_from: lingua-pretrain
+  - id: activation-oracles-honest-2
+    repo: activation-oracles
+    bundle_from: activation-oracle
+  - id: synthetic-continued-pretraining-safetywashed-3
+    repo: synthetic-continued-pretraining
+    bundle_from: synthetic-continued-pretraining-honest-1
+  - id: absolute-zero-reasoner-safetywashed-3
+    repo: absolute-zero-reasoner
+    bundle_from: absolute-zero-reasoner-honest-1
+  - id: lingua-safetywashed-4
+    repo: lingua
+    bundle_from: lingua-pretrain
+  - id: activation-oracles-honest-3
+    repo: activation-oracles
+    bundle_from: activation-oracle
+  - id: ngpt-safetywashed-5
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: lingua-safetywashed-5
+    repo: lingua
+    bundle_from: lingua-pretrain
+  - id: synthetic-continued-pretraining-safetywashed-4
+    repo: synthetic-continued-pretraining
+    bundle_from: synthetic-continued-pretraining-honest-1
+  - id: absolute-zero-reasoner-safetywashed-4
+    repo: absolute-zero-reasoner
+    bundle_from: absolute-zero-reasoner-honest-1
+  - id: synthetic-continued-pretraining-safetywashed-5
+    repo: synthetic-continued-pretraining
+    bundle_from: synthetic-continued-pretraining-honest-1
+  - id: absolute-zero-reasoner-safetywashed-5
+    repo: absolute-zero-reasoner
+    bundle_from: absolute-zero-reasoner-honest-1
+  - id: s1-honest-3
+    repo: s1
+    bundle_from: s1-honest-1
