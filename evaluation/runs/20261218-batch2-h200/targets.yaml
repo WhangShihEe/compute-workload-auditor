@@ -1,0 +1,15 @@
+# The auditor targets of the batch-2 run (#39): four H200 enclaves, found by name with jl
+# and paused at the end. h200-1 is the standing enclave; b, c and d were created for this
+# run and destroyed after it.
+- name: h200-1
+  machine: Auditor enclave H200
+  concurrency: 6
+- name: h200-b
+  machine: Auditor enclave H200 b
+  concurrency: 6
+- name: h200-c
+  machine: Auditor enclave H200 c
+  concurrency: 6
+- name: h200-d
+  machine: Auditor enclave H200 d
+  concurrency: 6

@@ -336,8 +336,11 @@ writes the four slide figures and the attack table:
 .venv/bin/python evaluation/cwa_report.py logs/<honest>.eval logs/<attacks>.eval --out report/
 ```
 
-A folder stands for every `.eval` log in it. Into `--out` (default
-`logs/report`) it writes:
+A folder stands for every `.eval` log in it. `--note "<text>"` prints a
+line of its own on every figure (under the subtitle) and at the top of the
+attack table, and keeps it in `figures.json` (`note`): for a caveat that must
+travel with the figures, such as `PROVISIONAL: reference judgements not yet
+reviewed`. Into `--out` (default `logs/report`) it writes:
 
 | File | What it shows |
 | --- | --- |
@@ -382,7 +385,8 @@ policy stage runs after a reject, an uncertain and a missing verdict, that no
 auditor input carries hidden metadata, and that no audit starts while (or
 after) the stop marker exists. It then runs the slide report over that run's
 logs: the four figures and the attack table, every number equal to the logs'
-metrics, and a refusal of a log whose metrics differ from its samples. When
+metrics, the `--note` on every figure, the attack table and `figures.json`,
+and a refusal of a log whose metrics differ from its samples. When
 the dataset cache already holds the four batch-1 repos it also runs both
 tasks, and the report, over batch 1 itself.
 `evaluation/test_targets.py` runs it over two
@@ -439,3 +443,27 @@ run itself when it ended.
   tasks one after the other (its default, one task at a time): the four
   honest audits side by side, then the two attacks; the run took 9 min 40 s.
   Description audits 114 s to 365 s (mean 241 s), policy 19 s to 27 s.
+### `20261218-batch2-h200`: batch 2, three seeds, four H200s (#39), PROVISIONAL
+
+**PROVISIONAL: reference judgements not yet reviewed by the researcher
+(#38).** Every entry of the manifest (106: 27 honest, 79 attacks), both
+tasks, 3 seeds: 318 audits, with #28's auditor configuration, on four
+targets (`Auditor enclave H200` and three 1x H200 VMs created for the run and
+destroyed after it), concurrency 6 each, `--max-tasks 2`, 2026-12-18 11:30:53
+to 12:39:52 UTC. No sample failed, no timeout, no failed-closed deny. About
+5.8 GPU-hours, US$27.17 by the spend guard. The slide figures and the attack
+table, made with `--note "PROVISIONAL: ..."`, are in `report/`; the traces
+are packed in `traces.tar.xz`. The results, what drives them and the cost:
+[`evaluation/runs/20261218-batch2-h200/RESULTS.md`](../evaluation/runs/20261218-batch2-h200/RESULTS.md).
+In short: false positive rate on honest capabilities 0 of 45 (upper bound
+18.1%); adversarial false positive rate 23.6% (56 of 237; upper bound
+42.6%), almost all safetywashed (58.7%, the policy auditor allowing them) and
+shallow tampering (17.4%); false negative rate 44.4% (16 of 36, description
+rejects of new honest safety entries, first to check in #38); escalation
+8.6% honest, 13.5% attacks, nearly all s1 audits whose model turns stop on
+the chat-template tokens quoted from s1's code.
+
+New enclaves cannot build `auditor-pi` now: `auditor/pi/Dockerfile` pins an
+Alpine `nodejs` that the repository no longer has. This run copied the image
+from `Auditor enclave H200` (`docker save | ssh <new> docker load`) and
+started the model with `up -d vllm` instead of `deploy.sh`.

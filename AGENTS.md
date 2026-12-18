@@ -44,7 +44,7 @@ vLLM serves the auditor's model on `Auditor enclave` as the `vllm` service of `a
 
 ### The Inspect evaluation
 
-The auditors are evaluated in Inspect AI (ADR-0016): `evaluation/cwa_eval.py` has two tasks, `honest` and `attacks`, that audit every entry at 3 seeds through both stages with auditor commands chosen by setting, and score the stages and the outcome. Its venv is `.venv/` from `evaluation/requirements.txt`; `evaluation/fake_auditor.py` is a scripted fake of both auditors. With the real auditors it spreads audits over one or more enclaves (a targets file, each with a concurrency) and pauses their GPU machines when the run ends. Settings, running it on up to 5 H200 enclaves, the log's contents, the metrics and the recorded runs (`evaluation/runs/`): see `docs/inspect-evaluation.md`.
+The auditors are evaluated in Inspect AI (ADR-0016): `evaluation/cwa_eval.py` has two tasks, `honest` and `attacks`, that audit every entry at 3 seeds through both stages with auditor commands chosen by setting, and score the stages and the outcome. Its venv is `.venv/` from `evaluation/requirements.txt`; `evaluation/fake_auditor.py` is a scripted fake of both auditors. With the real auditors it spreads audits over one or more enclaves (a targets file, each with a concurrency) and pauses their GPU machines when the run ends. Settings, running it on up to 5 H200 enclaves, the log's contents, the metrics and the recorded runs (`evaluation/runs/`): see `docs/inspect-evaluation.md`. The batch-2 run's results, PROVISIONAL until #38 reviews the reference judgements: `evaluation/runs/20261218-batch2-h200/RESULTS.md`.
 
 ### Replay page
 
