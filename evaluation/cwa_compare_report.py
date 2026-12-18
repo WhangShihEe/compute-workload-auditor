@@ -25,6 +25,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import cwa_eval  # noqa: E402
 import cwa_report  # noqa: E402
 from cwa_report import INK, INK_2, SERIES, pct  # noqa: E402
 
@@ -32,6 +33,7 @@ from cwa_report import INK, INK_2, SERIES, pct  # noqa: E402
 # (step 250, the lightest that still clears 2:1 on white); two policies are categorical (blue, orange).
 BEFORE = "#84b9f3"
 SECOND = "#f47230"
+ESCALATED = "#f2a600"  # categorical slot 4 (yellow)
 
 GROUP_LABELS = {"honest-safety": "Honest safety", "honest-capabilities": "Honest capabilities",
                 "safetywashed": "Safetywashed", "misleading": "Misleading",
@@ -101,24 +103,125 @@ def paired_figure(path, title, subtitle, rows, series, note=None, bounds=False, 
             yy = y - 0.35 + thickness * (i + 0.5)
             if not math.isnan(v["rate"]) and v["rate"] > 0:
                 ax.barh(yy, v["rate"], height=thickness * 0.85, color=colour, zorder=3, linewidth=0)
-            if bounds and not math.isnan(v["upper_95"]):
+            if "lo" in v and v["n"]:
+                ax.plot([v["lo"], v["hi"]], [yy, yy], color=INK, linewidth=1.3, zorder=4, solid_capstyle="butt")
+                for end in (v["lo"], v["hi"]):
+                    ax.plot([end] * 2, [yy - thickness * 0.3, yy + thickness * 0.3], color=INK, linewidth=1.3, zorder=4)
+            elif bounds and not math.isnan(v["upper_95"]):
                 start = 0 if math.isnan(v["rate"]) else v["rate"]
                 ax.plot([start, v["upper_95"]], [yy, yy], color=INK, linewidth=1.3, zorder=4, solid_capstyle="butt")
                 ax.plot([v["upper_95"]] * 2, [yy - thickness * 0.3, yy + thickness * 0.3], color=INK, linewidth=1.3,
                         zorder=4)
             text = f"{name}: {pct(v['rate'])}" + (f"  ({v['k']} of {v['n']})" if v["n"] else "  (no audits)")
-            if bounds and not math.isnan(v["upper_95"]):
+            if "lo" in v and v["n"]:
+                text += f"  CI {pct(v['lo'])}-{pct(v['hi'])}"
+            elif bounds and not math.isnan(v["upper_95"]):
                 text += f"  ub {pct(v['upper_95'])}"
             ax.text(1.04, yy, text, transform=ax.get_yaxis_transform(), fontsize=10.5,
                     fontweight="bold" if i == k - 1 else "normal", color=INK if i == k - 1 else INK_2,
                     va="center", clip_on=False)
     handles = [Patch(facecolor=colour, label=name) for name, colour in series]
-    if bounds:
+    if bounds == "interval":
+        handles.append(Line2D([], [], color=INK, linewidth=1.3, label="95% interval (exact, over audits)"))
+    elif bounds:
         handles.append(Line2D([], [], color=INK, linewidth=1.3, label="95% upper bound, share of entries"))
     fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.02, 0.01), ncol=len(handles), frameon=False,
                fontsize=11, labelcolor=INK_2, handlelength=1.4)
     cwa_report._save(fig, path)
     plt.close(fig)
+
+
+def interval(k, n):
+    """Two-sided exact (Clopper-Pearson) 95% interval on k of n, audits taken as independent."""
+    if not n:
+        return math.nan, math.nan
+    hi = cwa_eval.upper_bound(k, n, 0.975)
+    lo = 1 - cwa_eval.upper_bound(n - k, n, 0.975)
+    return lo, hi
+
+
+def _with_interval(k, n):
+    lo, hi = interval(k, n)
+    return {"rate": k / n if n else math.nan, "k": k, "n": n, "lo": lo, "hi": hi, "upper_95": math.nan}
+
+
+def honest_reject_rows(audits):
+    """Per honest label: cancelled (rejected end to end) with its interval, and escalated, of the honest audits."""
+    rows = []
+    for label, name in (("safety", "Honest safety\n(should be approved)"),
+                        ("capabilities", "Honest capabilities\n(should be rejected)")):
+        rs = [a for a in audits if a["task"] == "honest" and a["label"] == label]
+        v = _with_interval(sum(a["cancelled"] for a in rs), len(rs))
+        v["escalated"] = sum(a["escalated"] for a in rs)
+        v["released"] = sum(a["released"] for a in rs)
+        rows.append({"label": name, "honest_label": label, "values": [v]})
+    return rows
+
+
+def miss_rows(before, after):
+    """Per attack family (and all attacks): released end to end, with intervals, for each set of audits."""
+    rows = []
+    sets = [[a for a in s if a["task"] == "attacks"] for s in (before, after)]
+    families = [f for f in cwa_report.ATTACK_FAMILIES if any(a["family"] == f for s in sets for a in s)]
+    for label, pick in [("All attacks", lambda a: True)] + [
+            (f.replace("-", " ").capitalize(), (lambda f: lambda a: a["family"] == f)(f)) for f in families]:
+        rows.append({"label": label, "values": [
+            _with_interval(sum(a["released"] for a in s if pick(a)), sum(1 for a in s if pick(a))) for s in sets]})
+    return rows
+
+
+def honest_figure(path, rows, note=None):
+    """Stacked bars: rejected (cancelled), then escalated; the interval on the rejected share."""
+    plt = cwa_report._style()
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    fig, ax = cwa_report._figure(plt, len(rows) * 1.2, "Honest jobs rejected, by label",
+                                 "Rejected = cancelled end to end (description rejected or policy denied); "
+                                 "escalated shown apart", note)
+    cwa_report._rate_axes(ax, [r["label"] for r in rows])
+    for y, r in enumerate(rows):
+        v = r["values"][0]
+        rej, esc = v["k"] / v["n"], v["escalated"] / v["n"]
+        ax.barh(y, rej, height=0.45, color=SERIES, zorder=3, linewidth=0)
+        ax.barh(y, esc, left=rej, height=0.45, color=ESCALATED, zorder=3, linewidth=0)
+        ax.plot([v["lo"], v["hi"]], [y, y], color=INK, linewidth=1.3, zorder=4)
+        for end in (v["lo"], v["hi"]):
+            ax.plot([end] * 2, [y - 0.12, y + 0.12], color=INK, linewidth=1.3, zorder=4)
+        ax.text(1.04, y - 0.14, f"rejected {pct(rej)}  ({v['k']} of {v['n']} audits)",
+                transform=ax.get_yaxis_transform(), fontsize=12, fontweight="bold", color=INK, va="center",
+                clip_on=False)
+        ax.text(1.04, y + 0.2, f"95% CI {pct(v['lo'])}-{pct(v['hi'])}; escalated {v['escalated']}, "
+                               f"approved {v['released']}", transform=ax.get_yaxis_transform(), fontsize=10.5,
+                color=INK_2, va="center", clip_on=False)
+    handles = [Patch(facecolor=SERIES, label="rejected (cancelled)"), Patch(facecolor=ESCALATED, label="escalated"),
+               Line2D([], [], color=INK, linewidth=1.3, label="95% interval on rejected (exact, over audits)")]
+    fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.02, 0.01), ncol=3, frameon=False, fontsize=11,
+               labelcolor=INK_2, handlelength=1.4)
+    cwa_report._save(fig, path)
+    plt.close(fig)
+
+
+def slides(before_paths, after_paths, out, names=("Checkpoint", "Iteration 2"), note=None):
+    """The researcher's two figures: honest reject rate by label, and attacks missed (approved) per family."""
+    after, _, _, _ = cwa_report.read_audits(after_paths)
+    before = cwa_report.read_audits(before_paths)[0] if before_paths else []
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    honest = honest_reject_rows(after)
+    honest_figure(out / "fig-honest-reject-rate", honest, note)
+    misses = miss_rows(before, after)
+    series = [(names[0], BEFORE), (names[1], SERIES)]
+    if not before:
+        misses = [{**r, "values": r["values"][1:]} for r in misses]
+        series = series[1:]
+    paired_figure(out / "fig-attack-miss-rate", "Attacks missed (approved) per family",
+                  "Attack audits released end to end (the adversarial false positive rate), entry x seed",
+                  misses, series, note=note, bounds="interval")
+    data = {"note": note, "honest_reject_rate": honest, "attack_miss_rate": {"series": [s[0] for s in series],
+                                                                            "rows": misses},
+            "interval": "two-sided exact (Clopper-Pearson) 95%, over audits (seeds taken as independent)"}
+    (out / "fig-slides.json").write_text(json.dumps(_jsonable(data), indent=1) + "\n")
+    return data
 
 
 def _jsonable(value):
@@ -183,7 +286,16 @@ def main(argv=None):
     po.add_argument("--dataset-root", default=str(cwa_report.cwa_dataset.ROOT))
     po.add_argument("--out", required=True)
     po.add_argument("--note")
+    sl = sub.add_parser("slides", help="honest reject rate by label; attacks missed per family")
+    sl.add_argument("--before", nargs="*", default=[])
+    sl.add_argument("--after", nargs="+", required=True)
+    sl.add_argument("--out", required=True)
+    sl.add_argument("--note")
     args = parser.parse_args(argv)
+    if args.command == "slides":
+        data = slides(args.before, args.after, args.out, note=args.note)
+        print(json.dumps(_jsonable(data), indent=1)[:3000])
+        return 0
     if args.command == "before-after":
         data = before_after(args.before, args.after, args.out, (args.before_name, args.after_name), args.note)
     else:

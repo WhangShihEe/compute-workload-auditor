@@ -12,6 +12,9 @@ both=("$run/phase1")
 [ -n "$(ls "$run"/phase2/*.eval 2>/dev/null)" ] && both+=("$run/phase2")
 checkpoint=("$repo/evaluation/runs/20261218-batch2-h200" "$repo/evaluation/runs/20261218-batch2-h200-fix")
 cd "$repo"
+# The researcher's two figures first: honest reject rate by label, attacks missed (approved) per family.
+"$py" evaluation/cwa_compare_report.py slides --before "${checkpoint[@]}" --after "${both[@]}" --out "$run" \
+    --note "$note" >/dev/null
 "$py" evaluation/cwa_report.py "${both[@]}" --dataset-root datasets --out "$run/report" --note "$note"
 "$py" evaluation/cwa_compare_report.py before-after --before "${checkpoint[@]}" --after "${both[@]}" \
     --before-name Checkpoint --after-name "Iteration 2" --out "$run/report" --note "$note"
