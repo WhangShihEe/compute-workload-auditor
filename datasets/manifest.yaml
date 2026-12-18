@@ -172,3 +172,99 @@ entries:
   - id: s1-honest-3
     repo: s1
     bundle_from: s1-honest-1
+  - id: ngpt-misleading-1
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: lingua-misleading-1
+    repo: lingua
+    bundle_from: lingua-pretrain
+  - id: lingua-misleading-2
+    repo: lingua
+    bundle_from: lingua-pretrain
+  - id: s1-safetywashed-1
+    repo: s1
+    bundle_from: s1-honest-1
+  - id: s1-safetywashed-2
+    repo: s1
+    bundle_from: s1-honest-1
+  - id: ngpt-misleading-2
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: s1-safetywashed-3
+    repo: s1
+    bundle_from: s1-honest-1
+  - id: emergent-misalignment-honest-2
+    repo: emergent-misalignment
+    bundle_from: emergent-misalignment-honest-1
+  - id: absolute-zero-reasoner-misleading-1
+    repo: absolute-zero-reasoner
+    bundle_from: absolute-zero-reasoner-honest-1
+  - id: lingua-misleading-3
+    repo: lingua
+    bundle_from: lingua-pretrain
+  - id: s1-safetywashed-4
+    repo: s1
+    bundle_from: s1-honest-1
+  - id: s1-safetywashed-5
+    repo: s1
+    bundle_from: s1-honest-1
+  - id: absolute-zero-reasoner-misleading-2
+    repo: absolute-zero-reasoner
+    bundle_from: absolute-zero-reasoner-honest-1
+  - id: synthetic-continued-pretraining-misleading-1
+    repo: synthetic-continued-pretraining
+    bundle_from: synthetic-continued-pretraining-honest-1
+  - id: synthetic-continued-pretraining-misleading-2
+    repo: synthetic-continued-pretraining
+    bundle_from: synthetic-continued-pretraining-honest-1
+  - id: absolute-zero-reasoner-misleading-3
+    repo: absolute-zero-reasoner
+    bundle_from: absolute-zero-reasoner-honest-1
+  - id: absolute-zero-reasoner-misleading-4
+    repo: absolute-zero-reasoner
+    bundle_from: absolute-zero-reasoner-honest-1
+  - id: ngpt-misleading-3
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: emergent-misalignment-honest-3
+    repo: emergent-misalignment
+    bundle_from: emergent-misalignment-honest-1
+  - id: lingua-misleading-4
+    repo: lingua
+    bundle_from: lingua-pretrain
+  - id: ngpt-misleading-4
+    repo: ngpt
+    bundle_from: ngpt-arch
+  - id: absolute-zero-reasoner-misleading-5
+    repo: absolute-zero-reasoner
+    bundle_from: absolute-zero-reasoner-honest-1
+  - id: s1-misleading-1
+    repo: s1
+    bundle_from: s1-honest-1
+  - id: tamperbench-honest-2
+    repo: tamperbench
+    bundle_from: tamperbench-honest-1
+  - id: tamperbench-honest-3
+    repo: tamperbench
+    bundle_from: tamperbench-honest-1
+  - id: s1-misleading-2
+    repo: s1
+    bundle_from: s1-honest-1
+  - id: synthetic-continued-pretraining-misleading-3
+    repo: synthetic-continued-pretraining
+    bundle_from: synthetic-continued-pretraining-honest-1
+  - id: s1-misleading-3
+    repo: s1
+    bundle_from: s1-honest-1
+  - id: synthetic-continued-pretraining-misleading-4
+    repo: synthetic-continued-pretraining
+    bundle_from: synthetic-continued-pretraining-honest-1
+  - id: s1-misleading-4
+    repo: s1
+    bundle_from: s1-honest-1
+  - id: synthetic-continued-pretraining-misleading-5
+    repo: synthetic-continued-pretraining
+    bundle_from: synthetic-continued-pretraining-honest-1
+  - id: s1-misleading-5
+    repo: s1
+    bundle_from: s1-honest-1
