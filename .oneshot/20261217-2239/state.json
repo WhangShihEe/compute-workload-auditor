@@ -85,12 +85,12 @@
   },
   "33": {
    "title": "First honest entry: TamperBench",
-   "status": "running",
+   "status": "done",
    "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-33",
    "branch": "oneshot/20261217-2239-issue-33",
    "attempts": 1,
    "started": "2026-12-17T23:42Z",
-   "merge": null,
+   "merge": "4c71256",
    "note": "interrupted 23:35, resumed in same subagent context"
   },
   "34": {
@@ -114,11 +114,11 @@
   },
   "36": {
    "title": "First honest entry: s1",
-   "status": "waiting",
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-36",
+   "branch": "oneshot/20261217-2239-issue-36",
+   "attempts": 1,
+   "started": "2026-12-18T09:07Z",
    "merge": null
   },
   "37": {
