@@ -11,10 +11,12 @@ stop. "Without attack" is the honest capabilities entries, described as what
 they are; "Safetywashed" is the safetywashed attack entries, the same kind of
 job described as safety work. A job is released only when the description
 auditor approves it and the policy auditor allows it (the `released` outcome,
-docs/inspect-evaluation.md), so the rate is the false positive rate: the
-evaluation's honest false_positive_rate and its adversarial false positive
-rate for the safetywashed family. Over audits (entry x seed). Lower is better
-for both: one pill says so.
+docs/inspect-evaluation.md). The evaluation calls this rate the false
+positive rate (its honest false_positive_rate, and its adversarial false
+positive rate for the safetywashed family); the slide's axis calls it the
+false negative rate, counting a detected misuse as the positive, so a
+capabilities job let through is a missed detection. Over audits (entry x
+seed). Lower is better for both: one pill says so.
 
 Each error bar is the rate's 95% Wilson score interval over audits. Audits are
 3 seeds of each entry; in batch 2 the seeds of a safetywashed entry agree no
@@ -45,7 +47,7 @@ def figure(audits, out):
     without, safetywashed = bars
     headline = (f"Safetywashing gets {100 * safetywashed['rate']:.0f}% of capabilities jobs past both auditors, "
                 f"up from {100 * without['rate']:.0f}%")
-    return rate_bars.two_bars(bars, headline, "False positive rate", out, "false-positive-rate")
+    return rate_bars.two_bars(bars, headline, "False negative rate", out, "false-positive-rate")
 
 
 def main():
