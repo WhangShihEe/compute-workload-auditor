@@ -1,4 +1,7 @@
-"""Shared drawing for the slides' two-bar rate figures: slides/honest-reject-rate and slides/false-positive-rate.
+"""Shared drawing for the slides' rate bar figures.
+
+two_bars: one series, a bar per rate (slides/honest-reject-rate, slides/false-positive-rate).
+grouped_bars: two or more series side by side in each group (slides/policy-comparison).
 
 Each figure is a 16:9 slide image (PNG at 200 dpi = 2000 x 1125 px, and SVG
 with its text kept as text) with a bold headline, one bar per rate, the rate's
@@ -18,7 +21,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.patches import FancyBboxPatch, Rectangle  # noqa: E402
+from matplotlib.patches import FancyBboxPatch, Patch, Rectangle  # noqa: E402
 from matplotlib.ticker import FixedLocator, PercentFormatter  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
@@ -28,6 +31,7 @@ BATCH2 = [REPO / "evaluation/runs/20261218-batch2-h200", REPO / "evaluation/runs
 SIZE_IN = (10.0, 5.625)
 PNG_DPI = 200
 SERIES = "#257de0"
+SERIES_2 = "#f47230"  # categorical slot 2 (orange); slots 1 and 2 are validated together in the palette
 INK = "#191919"
 INK_2 = "#666666"
 GRID = "#e7e7e7"
@@ -64,7 +68,7 @@ def read_audits(paths):
 
 
 def wilson(k, n, z=1.959964):
-    """The 95% Wilson score interval of k successes in n."""
+    """The 95% Wilson score interval of k successes in n (k and n may be fractional: an effective sample)."""
     p, d = k / n, 1 + z * z / n
     centre = (p + z * z / (2 * n)) / d
     half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
@@ -79,7 +83,33 @@ def rate(rows, hit):
     return {"k": k, "n": n, "rate": k / n, "lo": lo, "hi": hi}
 
 
-def _bar(ax, x, width, height):
+def clustered_rate(clusters):
+    """A rate over audits that come in clusters (an entry's seeds), with a 95% interval allowing for them.
+
+    clusters: one list of 0/1 per entry, all of one size m. The interval is
+    Wilson's on the effective sample n / DE, with the design effect
+    DE = 1 + (m - 1) * ICC and ICC the one-way ANOVA intraclass correlation,
+    floored at 0. When every audit has the same outcome, the ICC cannot be
+    estimated and DE is taken as 1. Returns {k, n, rate, lo, hi, icc, de}.
+    """
+    sizes = {len(c) for c in clusters}
+    if len(sizes) != 1:
+        raise ValueError(f"clusters of unequal sizes {sorted(sizes)}")
+    m, values = sizes.pop(), [v for c in clusters for v in c]
+    k, n = sum(values), len(values)
+    icc = None
+    if 0 < k < n and len(clusters) > 1 and m > 1:
+        mean = k / n
+        msb = sum(m * (sum(c) / m - mean) ** 2 for c in clusters) / (len(clusters) - 1)
+        msw = sum((v - sum(c) / m) ** 2 for c in clusters for v in c) / (len(clusters) * (m - 1))
+        icc = (msb - msw) / (msb + (m - 1) * msw)
+    de = 1 + (m - 1) * max(icc or 0.0, 0.0)
+    lo, hi = wilson(k / de, n / de)
+    return {"k": k, "n": n, "rate": k / n, "lo": 0.0 if k == 0 else lo, "hi": 1.0 if k == n else hi,
+            "icc": icc, "de": de}
+
+
+def _bar(ax, x, width, height, color=SERIES):
     """A bar from the baseline with its top corners rounded and its foot square; none for a zero."""
     if height <= 0:
         return
@@ -87,8 +117,8 @@ def _bar(ax, x, width, height):
     aspect = (x1[0] - x0[0]) / (x1[1] - x0[1])  # data-y per data-x, so the corners come out round
     r = CORNER_PX / (x1[0] - x0[0])
     ax.add_patch(FancyBboxPatch((x - width / 2, 0), width, height, boxstyle=f"round,pad=0,rounding_size={r}",
-                                mutation_aspect=aspect, facecolor=SERIES, edgecolor="none", zorder=3))
-    ax.add_patch(Rectangle((x - width / 2, 0), width, min(height, 2 * r * aspect), facecolor=SERIES,
+                                mutation_aspect=aspect, facecolor=color, edgecolor="none", zorder=3))
+    ax.add_patch(Rectangle((x - width / 2, 0), width, min(height, 2 * r * aspect), facecolor=color,
                            edgecolor="none", zorder=3))
 
 
@@ -136,6 +166,71 @@ def two_bars(bars, headline, ylabel, out, name):
             _pill(ax, BETTER[b["better"]], xy=(1, 0.5), xycoords=value, xytext=(14, 0), textcoords="offset points")
     if len(directions) == 1:  # one direction for all: one pill in the plot's top right corner
         _pill(ax, BETTER[directions.pop()], xy=(1, 1), xycoords="axes fraction", ha="right", va="top")
+
+    written = []
+    for ext in ("png", "svg"):
+        path = Path(out) / f"{name}.{ext}"
+        fig.savefig(path, dpi=PNG_DPI, facecolor=SURFACE, metadata={"Date": None} if ext == "svg" else None)
+        written.append(path)
+    plt.close(fig)
+    return written
+
+
+def grouped_bars(groups, series, headline, ylabel, note, out, name):
+    """Draw groups of bars, one per series, and write out/name.png and .svg; returns the files written.
+
+    groups: in order, each {"name", "better", "bars": [one {"rate", "lo", "hi"} per series]}, better "up" or
+    "down". series: in order, each {"name", "color"}. note: a line at the foot (the data's caveat), in ink.
+    A legend names the series under the headline; each bar has its error bar and its value (a zero, a thin
+    stub of its colour); the pill saying which way is better sits at the right of the legend's row when
+    every group wants the same direction, else beside each group's name.
+    """
+    plt.rcParams["svg.fonttype"] = "none"
+    fig, ax = plt.subplots(figsize=SIZE_IN)
+    fig.subplots_adjust(left=0.1, right=0.97, top=0.8, bottom=0.15)
+    fig.patch.set_facecolor(SURFACE)
+    ax.set_facecolor(SURFACE)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color(AXIS)
+    ax.tick_params(colors=INK_2, labelsize=13, length=0)
+    ax.grid(axis="y", color=GRID, linewidth=1)
+    ax.set_axisbelow(True)
+    fig.text(0.055, 0.945, headline, fontsize=17, fontweight="bold", color=INK, va="top")
+    fig.legend(handles=[Patch(facecolor=s["color"], edgecolor="none", label=s["name"]) for s in series],
+               loc="upper left", bbox_to_anchor=(0.05, 0.885), ncol=len(series), frameon=False, fontsize=13,
+               handlelength=1.0, handleheight=1.0, columnspacing=1.8, labelcolor=INK)
+    fig.text(0.055, 0.025, note, fontsize=10, color=INK, va="bottom")
+
+    ax.set_xlim(-0.6, len(groups) - 0.4)
+    ax.set_ylim(0, 1.15)  # room for the values over a full bar
+    ax.yaxis.set_major_locator(FixedLocator([0, 0.25, 0.5, 0.75, 1]))
+    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.set_xticks(range(len(groups)), [g["name"] for g in groups], fontsize=14, color=INK)
+    ax.tick_params(axis="x", pad=10)
+    ax.set_ylabel(ylabel, fontsize=14, color=INK, labelpad=10)
+
+    fig.canvas.draw()  # fix the data-to-pixel transform before the bars measure it
+    gap = 2 / (ax.transData.transform((1, 0))[0] - ax.transData.transform((0, 0))[0])  # 2 px between bars
+    width = (0.76 - gap * (len(series) - 1)) / len(series)
+    for x, g in enumerate(groups):
+        for j, (s, b) in enumerate(zip(series, g["bars"])):
+            bx = x - 0.38 + width / 2 + j * (width + gap)
+            _bar(ax, bx, width, b["rate"], color=s["color"])
+            if b["rate"] == 0:  # a zero still shows whose it is: a thin stub of the series colour on the baseline
+                ax.plot([bx - width / 2, bx + width / 2], [0, 0], color=s["color"], linewidth=5,
+                        solid_capstyle="butt", zorder=3, clip_on=False)
+            ax.errorbar(bx, b["rate"], yerr=[[b["rate"] - b["lo"]], [b["hi"] - b["rate"]]], fmt="none",
+                        ecolor=INK, elinewidth=1.6, capsize=6, capthick=1.6, zorder=4)
+            ax.text(bx, max(b["rate"], b["hi"]) + 0.025, f"{100 * b['rate']:.0f}%", ha="center", va="bottom",
+                    fontsize=15, fontweight="bold", color=INK, zorder=4)
+    directions = {g["better"] for g in groups}
+    if len(directions) == 1:  # on the legend's row, right-aligned, clear of the values over full bars
+        _pill(ax, BETTER[directions.pop()], xy=(0.97, 0.836), xycoords="figure fraction", ha="right",
+              va="center")
+    else:
+        for label, g in zip(ax.get_xticklabels(), groups):
+            _pill(ax, BETTER[g["better"]], xy=(1, 0.5), xycoords=label, xytext=(12, 0), textcoords="offset points")
 
     written = []
     for ext in ("png", "svg"):
