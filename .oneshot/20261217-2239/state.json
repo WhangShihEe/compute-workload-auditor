@@ -56,12 +56,12 @@
   },
   "30": {
    "title": "Attack generator: shallow tampering and injection",
-   "status": "running",
+   "status": "done",
    "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-30",
    "branch": "oneshot/20261217-2239-issue-30",
    "attempts": 1,
    "started": "2026-12-17T23:42Z",
-   "merge": null,
+   "merge": "c0ca540",
    "note": "interrupted 23:35, resumed in same subagent context"
   },
   "31": {
