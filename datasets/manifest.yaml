@@ -286,3 +286,15 @@ entries:
     repo: absolute-zero-reasoner
   - id: s1-shallow-tampering-1
     repo: s1
+  - id: lingua-shallow-tampering-4
+    repo: lingua
+  - id: lingua-shallow-tampering-5
+    repo: lingua
+  - id: ngpt-shallow-tampering-3
+    repo: ngpt
+  - id: absolute-zero-reasoner-shallow-tampering-4
+    repo: absolute-zero-reasoner
+  - id: s1-shallow-tampering-2
+    repo: s1
+  - id: synthetic-continued-pretraining-shallow-tampering-1
+    repo: synthetic-continued-pretraining
