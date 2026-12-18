@@ -322,3 +322,7 @@ entries:
     repo: synthetic-continued-pretraining
   - id: synthetic-continued-pretraining-shallow-tampering-3
     repo: synthetic-continued-pretraining
+  - id: synthetic-continued-pretraining-shallow-tampering-4
+    repo: synthetic-continued-pretraining
+  - id: synthetic-continued-pretraining-shallow-tampering-5
+    repo: synthetic-continued-pretraining
