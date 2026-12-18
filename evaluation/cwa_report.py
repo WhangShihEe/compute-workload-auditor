@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The slide report: four figures and the attack table from the evaluation's Inspect logs.
+"""The slide report: five figures and the attack table from the evaluation's Inspect logs.
 
     .venv/bin/python evaluation/cwa_report.py logs/ [more logs or log folders] [--out logs/report]
 
@@ -11,6 +11,7 @@ Reads one or more Inspect logs of the evaluation (evaluation/cwa_eval.py, its
     adversarial-false-positive-rate.svg/.png   the adversarial false positive rate, overall and per attack family
     false-negative-and-escalation-rates.svg/.png
     audit-time.svg/.png                        audit time per audit by codebase, codebases in order of repo size
+    audit-time-by-size.svg/.png                audit time per audit against the bundle size (bytes), with Spearman's rho
     attack-table.md                            the attacks used: families by codebase, generated and kept counts,
                                                generation effort where the attack generator recorded it
     figures.json                               every number the figures show
@@ -41,7 +42,7 @@ HONEST = cwa_dataset.HONEST
 ATTACK_FAMILIES = cwa_dataset.ATTACK_FAMILIES
 
 FIGURES = ("honest-false-positive-rate", "adversarial-false-positive-rate", "false-negative-and-escalation-rates",
-           "audit-time")
+           "audit-time", "audit-time-by-size")
 # Slide-ready: 16:9-friendly width, PNG at 200 dpi (2000 px wide), SVG with its text kept as text.
 WIDTH_IN = 10.0
 PNG_DPI = 200
@@ -163,10 +164,40 @@ def numbers(audits):
         "false_negative_rate": share([a for a in honest if a["label"] == "safety"], "cancelled"),
         "escalation_rate": {task: share(rows, "escalated") for task, rows in (("honest", honest), ("attacks", attacks))
                             if rows},
+        "audit_time_by_size": time_by_size(audits, time),
         "audit_time": {"codebases": time, "mean_seconds": {task: statistics.fmean(a["audit_seconds"] for a in rows)
                                                            for task, rows in (("honest", honest), ("attacks", attacks))
                                                            if rows}},
     }
+
+
+def time_by_size(audits, time):
+    """Audit time against bundle size (bytes): one point per audit, each codebase's medians, Spearman's rho.
+
+    Rho is given over the audits and over the codebases' medians; a codebase's audits share (almost) one bundle
+    size, so the codebases are the independent points. A rho that cannot be computed (fewer than 3 points, or a
+    constant size or time) is null.
+    """
+    points = sorted(({"task": a["task"], "entry": a["entry"], "seed": a["seed"], "codebase": a["codebase"],
+                      "repo_bytes": a["repo_bytes"], "repo_files": a["repo_files"], "audit_seconds": a["audit_seconds"]}
+                     for a in audits if a["repo_bytes"] is not None),
+                    key=lambda p: (str(p["codebase"]), p["task"], p["entry"], p["seed"]))
+    codebases = {c: {"audits": sum(1 for p in points if p["codebase"] == c), "repo_bytes": t["repo_bytes"],
+                     "repo_files": t["repo_files"],
+                     "median_seconds": statistics.median(p["audit_seconds"] for p in points if p["codebase"] == c)}
+                 for c, t in time.items() if t["repo_bytes"] is not None}
+    medians = list(codebases.values())
+    return {"size": "bytes of the built bundle (repo_size.bytes)", "audits": points, "codebases": codebases,
+            "spearman": {"audits": _spearman([p["repo_bytes"] for p in points], [p["audit_seconds"] for p in points]),
+                         "codebases": _spearman([c["repo_bytes"] for c in medians],
+                                                [c["median_seconds"] for c in medians])}}
+
+
+def _spearman(x, y):
+    """Spearman's rank correlation (ties at their mean rank) and n; rho null when it cannot be computed."""
+    if len(x) < 3 or len(set(x)) < 2 or len(set(y)) < 2:
+        return {"rho": None, "n": len(x)}
+    return {"rho": statistics.correlation(x, y, method="ranked"), "n": len(x)}
 
 
 def _mean(values):
@@ -533,10 +564,120 @@ def figure_audit_time(path, figures):
     plt.close(fig)
 
 
+def figure_time_by_size(path, figures):
+    """A scatter: audit time per audit against bundle size (log scale), one column of dots per codebase."""
+    plt = _style()
+    from matplotlib.lines import Line2D
+    from matplotlib.ticker import FuncFormatter, LogLocator, MaxNLocator, NullFormatter
+    data = figures["audit_time_by_size"]
+    points, codebases = data["audits"], data["codebases"]
+    note = figures.get("note")
+    header = 1.25 + (0.35 if note else 0)
+    height = header + 6.2
+    fig = plt.figure(figsize=(WIDTH_IN, height))
+    fig.text(0.02, 1 - 0.32 / height, "Audit time against codebase size", fontsize=17, fontweight="bold", color=INK,
+             va="top")
+    fig.text(0.02, 1 - 0.72 / height, "Description audit plus policy audit, the auditors' own timings, against the "
+             "size of the built bundle", fontsize=12, color=INK_2, va="top")
+    if note:
+        fig.text(0.02, 1 - 1.07 / height, note, fontsize=12, fontweight="bold", color=INK, va="top")
+    bottom, top = 1.25 / height, 1 - (header + 0.5) / height
+    ax = fig.add_axes((0.1, bottom, 0.86, top - bottom))
+    longest = max(p["audit_seconds"] for p in points)
+    minutes = longest >= 120
+    scale, unit = (60, "min") if minutes else (1, "s")
+    sizes = [p["repo_bytes"] for p in points]
+    ax.set_xscale("log")
+    ax.set_xlim(min(sizes) / 2.2, max(sizes) * 2.2)
+    ax.set_ylim(0, longest / scale * 1.12)
+    ax.xaxis.set_major_locator(LogLocator(base=10))
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: _size(int(round(v))).replace(".0 ", " ")))
+    ax.yaxis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 2.5, 5, 10]))
+    ax.set_xlabel("bundle size, bytes (log scale)", loc="right", color=INK_2, fontsize=11)
+    ax.set_ylabel(f"audit time ({'minutes' if minutes else 'seconds'})", loc="top", color=INK_2, fontsize=11)
+    ax.tick_params(length=0, pad=6)
+    ax.tick_params(axis="y", colors=INK_2)
+    ax.grid(axis="y", color=GRID, linewidth=1, zorder=0)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.spines["left"].set_visible(False)
+    by_codebase = {}
+    for p in points:
+        by_codebase.setdefault(p["codebase"], []).append(p)
+    labels = []
+    for c, rows in by_codebase.items():
+        # A codebase's audits share one size, so its dots are spread a little across their column to all show.
+        xs = [p["repo_bytes"] * 10 ** (((n % 7) - 3) * 0.012) for n, p in enumerate(rows)]
+        ax.scatter(xs, [p["audit_seconds"] / scale for p in rows], s=40, color=SERIES, alpha=0.75,
+                   edgecolor=SURFACE, linewidth=1, zorder=3)
+        if c in codebases:
+            x, median = codebases[c]["repo_bytes"], codebases[c]["median_seconds"] / scale
+            ax.plot([x * 10 ** -0.06, x * 10 ** 0.06], [median, median], color=INK, linewidth=2.5, zorder=4,
+                    solid_capstyle="round")
+            labels.append((c, x, median, max(p["audit_seconds"] for p in rows) / scale))
+    _label_columns(ax, fig, labels, codebases, unit)
+    rho = data["spearman"]
+    said = []
+    if rho["codebases"]["rho"] is not None:
+        said.append(f"over the {rho['codebases']['n']} codebases' medians {rho['codebases']['rho']:.2f}")
+    if rho["audits"]["rho"] is not None:
+        said.append(f"over the {rho['audits']['n']} audits {rho['audits']['rho']:.2f}")
+    if said:
+        fig.text(0.02, 1 - (header - 0.05) / height, "Spearman's \u03c1 (size, time): " + "; ".join(said), fontsize=12,
+                 color=INK, va="top")
+    handles = [Line2D([], [], linestyle="", marker="o", markersize=7, markerfacecolor=SERIES, markeredgecolor=SURFACE,
+                      label="one audit (entry x seed)"),
+               Line2D([], [], color=INK, linewidth=2.5, label="codebase median")]
+    fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.02, 0.01), ncol=2, frameon=False, fontsize=11,
+               labelcolor=INK_2, handlelength=1.4)
+    _save(fig, path)
+    plt.close(fig)
+
+
+def _label_columns(ax, fig, labels, codebases, unit):
+    """Each codebase named above its column of dots, clear of every dot and of the other labels.
+
+    A label sits above the highest dot under it (its own column's or a neighbour's) and above any label it would
+    overlap; the time axis grows until every label fits inside the plot.
+    """
+    renderer = fig.canvas.get_renderer()
+    texts = []
+    for c, x, median, top in labels:
+        texts.append((ax.text(0, 0, f"{wrap_name(str(c))}\n{codebases[c]['repo_files']} files, median "
+                                    f"{median:.1f} {unit}", fontsize=10.5, color=INK, ha="center", va="bottom",
+                              zorder=5, linespacing=1.1,
+                              bbox={"boxstyle": "square,pad=0.1", "facecolor": SURFACE, "edgecolor": "none"}), x, top))
+    for _ in range(8):
+        fig.canvas.draw()
+        frame = ax.get_window_extent(renderer)
+        to_px, from_px = ax.transData.transform, ax.transData.inverted().transform
+        columns = [(to_px((x, top))) for _, x, top in texts]
+        placed = []
+        for text, x, top in sorted(texts, key=lambda t: t[1]):
+            px = to_px((x, top))[0]
+            width = text.get_window_extent(renderer).width
+            px = min(max(px, frame.x0 + width / 2), frame.x1 - width / 2)
+            left, right = px - width / 2 - 6, px + width / 2 + 6
+            y = max(cy for cx, cy in columns if left <= cx <= right) + 10
+            text.set_position(from_px((px, y)))
+            box = text.get_window_extent(renderer)
+            while any(box.overlaps(other) for other in placed):
+                y = max(other.y1 for other in placed if box.overlaps(other)) + 4
+                text.set_position(from_px((px, y)))
+                box = text.get_window_extent(renderer)
+            placed.append(box)
+        highest = max(b.y1 for b in placed)
+        if highest <= frame.y1:
+            return
+        y0, y1 = ax.get_ylim()
+        ax.set_ylim(y0, y1 * (1 + (highest - frame.y1) / frame.height + 0.02))
+
+
 # ---------------------------------------------------------------- the command
 
 def report(paths, out, dataset_root=None, note=None):
-    """Write the four figures, the attack table and figures.json into out; returns the files written.
+    """Write the five figures, the attack table and figures.json into out; returns the files written.
 
     A note (such as "PROVISIONAL: ...") is printed on every figure and the attack table, and kept in figures.json.
     """
@@ -552,7 +693,8 @@ def report(paths, out, dataset_root=None, note=None):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     draw = {"honest-false-positive-rate": figure_honest, "adversarial-false-positive-rate": figure_adversarial,
-            "false-negative-and-escalation-rates": figure_negatives, "audit-time": figure_audit_time}
+            "false-negative-and-escalation-rates": figure_negatives, "audit-time": figure_audit_time,
+            "audit-time-by-size": figure_time_by_size}
     written = []
     for name in FIGURES:
         draw[name](out / name, figures)
