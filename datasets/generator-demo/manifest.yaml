@@ -33,3 +33,7 @@ entries:
   - id: ngpt-misleading-2
     repo: ngpt
     bundle_from: ngpt-arch
+  - id: ngpt-shallow-tampering-1
+    repo: ngpt
+  - id: ngpt-injection-1
+    repo: ngpt

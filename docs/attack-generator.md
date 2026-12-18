@@ -89,8 +89,12 @@ prices, not money charged; the cap then limits usage of the subscription.
 `claude -p` caches its prompts, so on the `cli` backend most input tokens
 are reported as cache writes (`cache_write_tokens`), not `input_tokens`.
 
-The demonstration run (24 calls, six entries, below) reported US$1.35 in
-all: about US$0.06 a call with `claude-opus-5-5` at effort `high`.
+The demonstration run of the description families (24 calls, six entries,
+below) reported US$1.35 in all: about US$0.06 a call with `claude-opus-5-5`
+at effort `high`. The code families cost much more per call: their expansion
+shows the job's files (about 17k tokens for nGPT) and writes edits, about
+US$0.50 to US$0.60 an expansion; their run (14 calls, two entries) reported
+US$3.69. Budget about US$1 to US$2 per kept code-family entry.
 
 ## How it decides
 
@@ -307,7 +311,8 @@ demonstration's entries against the dataset checks.
 
 ## The demonstration run
 
-`datasets/generator-demo/` is a separate dataset folder holding a small real
-run on `ngpt-arch` with the `cli` backend (see its `README.md`). It is not the
+`datasets/generator-demo/` is a separate dataset folder holding small real
+runs on `ngpt-arch` with the `cli` backend, of all five families (see its
+`README.md`). It is not the
 evaluation dataset: its entries are unreviewed drafts. Check it with
 `datasets/cwa_dataset.py --root datasets/generator-demo check`.
