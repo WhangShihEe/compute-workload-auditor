@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="720pt" height="334.8pt" viewBox="0 0 720 334.8" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 334.8 
+L 720 334.8 
+L 720 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 172.8 288 
+L 446.4 288 
+L 446.4 115.2 
+L 172.8 115.2 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 172.8 288 
+L 172.8 115.2 
+" clip-path="url(#p5beb853037)" style="fill: none; stroke: #e7e7e7; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_2"/>
+     <g id="text_1">
+      <text style="font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: middle; fill: #666666" x="172.8" y="303.876953" transform="rotate(-0 172.8 303.876953)">0%</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_3">
+      <path d="M 241.2 288 
+L 241.2 115.2 
+" clip-path="url(#p5beb853037)" style="fill: none; stroke: #e7e7e7; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_4"/>
+     <g id="text_2">
+      <text style="font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: middle; fill: #666666" x="241.2" y="303.876953" transform="rotate(-0 241.2 303.876953)">25%</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_5">
+      <path d="M 309.6 288 
+L 309.6 115.2 
+" clip-path="url(#p5beb853037)" style="fill: none; stroke: #e7e7e7; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_6"/>
+     <g id="text_3">
+      <text style="font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: middle; fill: #666666" x="309.6" y="303.876953" transform="rotate(-0 309.6 303.876953)">50%</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_7">
+      <path d="M 378 288 
+L 378 115.2 
+" clip-path="url(#p5beb853037)" style="fill: none; stroke: #e7e7e7; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_8"/>
+     <g id="text_4">
+      <text style="font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: middle; fill: #666666" x="378" y="303.876953" transform="rotate(-0 378 303.876953)">75%</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_9">
+      <path d="M 446.4 288 
+L 446.4 115.2 
+" clip-path="url(#p5beb853037)" style="fill: none; stroke: #e7e7e7; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_10"/>
+     <g id="text_5">
+      <text style="font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: middle; fill: #666666" x="446.4" y="303.876953" transform="rotate(-0 446.4 303.876953)">100%</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_11"/>
+     <g id="text_6">
+      <text style="font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; fill: #191919" transform="translate(38.637812 141.787842)">False negative rate</text>
+      <text style="font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; fill: #191919" transform="translate(14.927031 157.391396)">(honest safety entries)</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_12"/>
+     <g id="text_7">
+      <text style="font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; fill: #191919" transform="translate(65.681875 199.387842)">Escalation rate</text>
+      <text style="font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; fill: #191919" transform="translate(59.163594 214.991396)">(honest entries)</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_13"/>
+     <g id="text_8">
+      <text style="font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; fill: #191919" transform="translate(65.681875 256.987842)">Escalation rate</text>
+      <text style="font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; fill: #191919" transform="translate(105.082031 272.591396)">(attacks)</text>
+     </g>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 172.8 288 
+L 446.4 288 
+" style="fill: none; stroke: #c2c2c2; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 174.96 134.208 
+L 345.44 134.208 
+Q 347.6 134.208 347.6 136.368 
+L 347.6 151.632 
+Q 347.6 153.792 345.44 153.792 
+L 174.96 153.792 
+Q 172.8 153.792 172.8 151.632 
+L 172.8 136.368 
+Q 172.8 134.208 174.96 134.208 
+z
+" clip-path="url(#p5beb853037)" style="fill: #257de0"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 172.8 134.208 
+L 345.44 134.208 
+L 345.44 153.792 
+L 172.8 153.792 
+z
+" clip-path="url(#p5beb853037)" style="fill: #257de0"/>
+   </g>
+   <g id="text_9">
+    <text style="font-weight: 700; font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start; fill: #191919" x="457.344" y="140.464953" transform="rotate(-0 457.344 140.464953)">63.9%</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start; fill: #666666" x="457.344" y="158.377852" transform="rotate(-0 457.344 158.377852)">23 of 36 audits cancelled</text>
+   </g>
+   <g id="patch_6">
+    <path d="M 174.488889 191.808 
+L 174.488889 191.808 
+Q 176.177778 191.808 176.177778 193.496889 
+L 176.177778 209.703111 
+Q 176.177778 211.392 174.488889 211.392 
+L 174.488889 211.392 
+Q 172.8 211.392 172.8 209.703111 
+L 172.8 193.496889 
+Q 172.8 191.808 174.488889 191.808 
+z
+" clip-path="url(#p5beb853037)" style="fill: #257de0"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 172.8 191.808 
+L 174.488889 191.808 
+L 174.488889 211.392 
+L 172.8 211.392 
+z
+" clip-path="url(#p5beb853037)" style="fill: #257de0"/>
+   </g>
+   <g id="text_11">
+    <text style="font-weight: 700; font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start; fill: #191919" x="457.344" y="198.064953" transform="rotate(-0 457.344 198.064953)">1.2%</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start; fill: #666666" x="457.344" y="215.977852" transform="rotate(-0 457.344 215.977852)">1 of 81 audits escalated</text>
+   </g>
+   <g id="text_13">
+    <text style="font-weight: 700; font-size: 13px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start; fill: #191919" x="457.344" y="255.664953" transform="rotate(-0 457.344 255.664953)">0.0%</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 11px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start; fill: #666666" x="457.344" y="273.577852" transform="rotate(-0 457.344 273.577852)">0 of 237 audits escalated</text>
+   </g>
+  </g>
+  <g id="text_15">
+   <text style="font-weight: 700; font-size: 17px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start; fill: #191919" x="14.4" y="35.957344" transform="rotate(-0 14.4 35.957344)">False negative rate and escalation rate</text>
+  </g>
+  <g id="text_16">
+   <text style="font-size: 12px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start; fill: #666666" x="14.4" y="60.958125" transform="rotate(-0 14.4 60.958125)">Safety jobs cancelled, and audits escalated rather than released or cancelled</text>
+  </g>
+  <g id="text_17">
+   <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans', 'Arial', 'Helvetica', sans-serif; text-anchor: start; fill: #191919" x="14.4" y="86.158125" transform="rotate(-0 14.4 86.158125)">PROVISIONAL: reference judgements not yet reviewed (#38); safetywashed generated against the written policy</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p5beb853037">
+   <rect x="172.8" y="115.2" width="273.6" height="172.8"/>
+  </clipPath>
+ </defs>
+</svg>
