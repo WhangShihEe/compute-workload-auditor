@@ -68,3 +68,5 @@ entries:
     repo: tamperbench
   - id: synthetic-continued-pretraining-honest-1
     repo: synthetic-continued-pretraining
+  - id: s1-honest-1
+    repo: s1
