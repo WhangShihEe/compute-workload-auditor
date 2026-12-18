@@ -1,0 +1,3 @@
+policy: safety-vs-capabilities
+prompt: what-it-computes
+omitted fields: intent,summary

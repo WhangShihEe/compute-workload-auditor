@@ -73,10 +73,24 @@ nfs_export cwa-controller /var/lib/cwa/bundles:ro /var/lib/cwa/events:rw,async
 # The policy auditor (ADR-0012): outside the sealed stack, on the controller,
 # reaching the model on Auditor enclave over SSH. The gatekeeper uses it only
 # when CWA_POLICY_CMD is set (docs/policy-auditor.md).
+# It is installed in /usr/local/lib/cwa-policy with its policies/ and prompts/
+# and the special-token module, and run through a link in /usr/local/bin.
 policy="$here/../../auditor/policy"
-[ -f "$policy/policy_auditor.py" ] || die "auditor/policy is missing next to deploy/: copy it along (deploy/apply.sh does)"
+tokens="$here/../../auditor/description_auditor/special_tokens.py"
+if [ ! -f "$policy/policy_auditor.py" ] || [ ! -f "$tokens" ]; then
+    die "auditor/policy or special_tokens.py is missing next to deploy/: copy them along (deploy/apply.sh does)"
+fi
 command -v ssh >/dev/null || apt_install openssh-client
-install_file /usr/local/bin/cwa-policy-auditor 0755 root:root <"$policy/policy_auditor.py"
+policy_lib=/usr/local/lib/cwa-policy
+install_file "$policy_lib/policy_auditor.py" 0755 root:root <"$policy/policy_auditor.py"
+install_file "$policy_lib/special_tokens.py" 0644 root:root <"$tokens"
+for f in "$policy"/policies/*.md "$policy"/prompts/*/*.md; do
+    install_file "$policy_lib/${f#"$policy"/}" 0644 root:root <"$f"
+done
+[ "$(readlink /usr/local/bin/cwa-policy-auditor 2>/dev/null)" = "$policy_lib/policy_auditor.py" ] || {
+    ln -sfn "$policy_lib/policy_auditor.py" /usr/local/bin/cwa-policy-auditor
+    log "linked /usr/local/bin/cwa-policy-auditor"
+}
 
 # The gatekeeper (ADR-0004): its working directory for audits, and the audit
 # traces, which are confidential and so readable by root only (ADR-0014).
