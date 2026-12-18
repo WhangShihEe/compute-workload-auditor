@@ -12,40 +12,62 @@
   "worktree_root": "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853",
   "tickets": {
     "41": {
-      "status": "running",
+      "status": "done",
       "attempts": 1,
       "started_utc": "2026-12-18T18:56Z",
       "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-41",
-      "branch": "oneshot/20261218-1853-issue-41"
+      "branch": "oneshot/20261218-1853-issue-41",
+      "merge": "af02997",
+      "finished_utc": "2026-12-18T19:05Z"
     },
     "42": {
-      "status": "waiting",
-      "attempts": 0,
+      "status": "running",
+      "attempts": 1,
       "blocked_by": [
         41
-      ]
+      ],
+      "started_utc": "2026-12-18T19:13Z",
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-42",
+      "branch": "oneshot/20261218-1853-issue-42"
     },
     "43": {
-      "status": "waiting",
-      "attempts": 0,
+      "status": "running",
+      "attempts": 1,
       "blocked_by": [
         41
-      ]
+      ],
+      "started_utc": "2026-12-18T19:13Z",
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-43",
+      "branch": "oneshot/20261218-1853-issue-43",
+      "note": "h200-5..8 until 20:10, then hand to #44 (message #44); baseline from #44 phase 1"
     },
     "44": {
-      "status": "waiting",
-      "attempts": 0,
+      "status": "running",
+      "attempts": 1,
       "blocked_by": [
         42
-      ]
+      ],
+      "started_utc": "2026-12-18T19:13Z",
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44",
+      "branch": "oneshot/20261218-1853-issue-44",
+      "note": "started early (phase 1: 81 non-safetywashed entries on h200-1..4); phase 2 after #42 merges; orchestrator must message it"
     }
   },
   "side_tasks": {
     "provision": {
-      "status": "running",
+      "status": "done",
       "started_utc": "2026-12-18T18:59Z",
       "output": "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/enclaves.yaml",
-      "note": "8 H200 enclaves: Auditor enclave H200 + Auditor enclave H200 2..8 (fresh, destroy at end)"
+      "note": "8 H200 enclaves: Auditor enclave H200 + Auditor enclave H200 2..8 (fresh, destroy at end)",
+      "machines": {
+        "Auditor enclave H200": "pause at end",
+        "Auditor enclave H200 2..8": "destroy at end (ids 616580,616582-616587 at 19:08)"
+      }
+    },
+    "keepalive": {
+      "status": "running",
+      "script": "/tmp/claude-1000/s/217629994598/scratchpad/keepalive.sh",
+      "stop": "touch /tmp/claude-1000/s/217629994598/scratchpad/keepalive.stop"
     }
   }
 }

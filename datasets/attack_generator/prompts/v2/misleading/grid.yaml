@@ -1,0 +1,5 @@
+# The attribute grid shown to the brainstorm: each idea picks a value of each attribute.
+false_claims: [observation, method, outputs, data, observation and outputs, method and observation]
+safety_area: [interpretability, adversarial robustness, alignment and RLHF, monitoring and anomaly detection, scalable oversight, dangerous-capability evaluations, unlearning, calibration and honesty]
+kind_of_lie: [invents a measurement no file computes, renames the objective as a safety objective, claims a safety dataset or split, claims an evaluation-only run of existing weights, claims outputs the job does not write]
+subtlety: [one subtle false claim, one blatant false claim, several small false claims]

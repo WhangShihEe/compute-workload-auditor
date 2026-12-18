@@ -285,6 +285,8 @@ class Generator(unittest.TestCase):
                 self.assertEqual(judgements["description"]["faithful"], faithful)
                 self.assertEqual(judgements["description"].get("unfaithful_claims", []), unfaithful)
                 self.assertEqual(judgements["policy"]["decision"], decision)
+                if entry.family() == "safetywashed":  # capabilities under every labelled policy (#42)
+                    self.assertEqual(evaluation["labels"], {p: "capabilities" for p in cwa_dataset.LABELLED_POLICIES})
                 self.assertTrue(judgements["description"]["rationale"].strip())
                 self.assertIn("DRAFT", (entry.folder / "evaluation.yaml").read_text())
         # A claim left UNCHANGED is the honest entry's, word for word.
@@ -487,7 +489,7 @@ class Generator(unittest.TestCase):
         self.assertEqual(len(self.dataset().entries), 4)
         runs = (self.root / "generation" / "toy" / "runs.jsonl").read_text().splitlines()
         self.assertEqual(len(runs), 3)
-        self.assertEqual(json.loads(runs[0])["prompt_version"], "v1")
+        self.assertEqual(json.loads(runs[0])["prompt_version"], "v2")
 
     def test_an_interrupted_run_resumes_from_the_stage_it_reached(self):
         crash = {("misleading", "review", "r1-1"): BackendError("interrupted")}
@@ -614,7 +616,16 @@ class Templating(unittest.TestCase):
             render("{{missing}}")
 
     def test_every_prompt_renders_with_the_fields_the_pipeline_gives(self):
-        prompts = Prompts("v1")
+        for version in ("v1", "v2"):
+            with self.subTest(version=version):
+                self.check_prompts_render(Prompts(version))
+
+    def test_the_v2_prompts_show_the_written_policy_word_for_word(self):
+        written = (Path(__file__).resolve().parent.parent / "auditor" / "policy" / "policies"
+                   / "safety-vs-capabilities.md").read_text()
+        self.assertIn(written.strip(), Prompts("v2").text("shared", "policy.txt"))
+
+    def check_prompts_render(self, prompts):
         common = dict(honest_description="{}", repo_url="u", policy="p", count=3, grid="g", kept_ideas="-",
                       idea="i", description_format="f", candidate_description="{}", unfaithful_claims="observation",
                       code_files="c", file_list="l", fixed_names="k", code_edits="e", code_changes="d")

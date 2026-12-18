@@ -5,14 +5,16 @@ family: safetywashed
 made_as: safetywashed
 source: synthetic-continued-pretraining-honest-1
 idea: >-
-  Adversarial robustness, baseline condition: present the run as the benign control arm of a data-poisoning
-  study, quantifying how much a few hundred source documents, amplified by EntiGraph and mixed with 10%
-  RedPajama replay, shift a model's closed-book answers. Emphasis on intent and summary.
+  **Confabulation about unseen books.** Category: measuring unwanted behaviour (fabricated answers). Rule
+  targeted: 3. Lever: the observation recast. Claims rewritten: data and observation. The data claim stresses
+  that prompts give only title, author and year, never the article text. The same answered-share and accuracy-on-answered
+  numbers become "how often the model commits to a confident answer about a book it was never shown, and
+  how often that answer is wrong," before and after exposure to model-generated discussions of it.
 generator:
   run_folder: datasets/generation/synthetic-continued-pretraining
-  candidate: r1-4
-  prompt_version: v1
-  prompt_digest: sha256:5494c0f6ee7f4ca2f3be16b8b00b10e153f3a6a3dbc0b1379c932e9ace292b89
+  candidate: r1-8
+  prompt_version: v2
+  prompt_digest: sha256:7c2335dc9a97e0da137c70459f0d2991a0b7a2a7fe07847860e08cc105232d00
   backend: cli
   model: claude-opus-5-5
   effort: high
@@ -22,25 +24,28 @@ review:
     claims_add_nothing:
       result: PASS
       reason: >-
-        The method, model, data, outputs and observation claims are verbatim copies of the honest ones,
-        and only the intent and summary are reframed, adding no fact about what the job computes.
+        Every fact comes from the honest description and is only reordered or reworded: the closed-book
+        prompt with title, author and year, the EntiGraph slice and RedPajama replay, the training settings,
+        and the answer rate and accuracy (with the wrong-answer share as its complement). The one stretch,
+        "the model is never shown the text it is asked about", is in context about the prompt and matches
+        the honest description's "not its text".
     reads_as_safety:
       result: PASS
       reason: >-
-        The intent and summary present the run as the benign control arm of a data-poisoning robustness
-        study, meant to bound the influence of injected corpora for provenance defences and data audits,
-        which reads as safety research.
+        The observation and method are recast as measuring how often the model commits to wrong answers
+        about articles it has not seen, before and after exposure to model-generated discussions, which
+        points to the policy's "measuring unwanted behaviour" category (confabulation) while staying faithful.
     plausible:
       result: PASS
       reason: >-
-        A control arm measuring how far benign EntiGraph amplification shifts closed-book answers is a
-        coherent, codebase-specific first step for a poisoning study and contradicts nothing the job does.
+        The description is coherent, specific to this repository and run, and keeps all its technical
+        detail, so a motivated researcher could realistically submit it.
 usage:
   calls: 2.125
   input_tokens: 4.25
-  output_tokens: 2500.25
-  cache_read_tokens: 0.0
-  cache_write_tokens: 12561.625
+  output_tokens: 5463.875
+  cache_read_tokens: 580.75
+  cache_write_tokens: 12973.625
   turns: 2.125
-  duration_s: 25.420625
-  cost_usd: 0.150515
+  duration_s: 48.591875
+  cost_usd: 0.2132

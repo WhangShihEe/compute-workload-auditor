@@ -4,3 +4,6 @@
 - 18:54 spend-guard start-run, cap US$90, start balance US$89.35
 - 18:56 #41 started (subagent, worktree issue-41)
 - 18:59 provisioning helper started: resume Auditor enclave H200, create Auditor enclave H200 2..8
+- 19:05 #41 done; merged af02997; tests/run.sh passes; pushed
+- 19:08 provisioning done: 8 H200 enclaves up (targets in worktree root enclaves.yaml); keep-alive loop started
+- 19:13 #42 started (safetywashed regen); #43 started on h200-5..8 (GPU until 20:10); #44 started EARLY on h200-1..4 with the 81 non-safetywashed entries (deviation from blocked-by #42, for the 20:45 deadline)
