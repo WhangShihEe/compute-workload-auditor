@@ -1,6 +1,6 @@
 # Attacks used
 
-**PROVISIONAL: reference judgements not yet reviewed (#38); safetywashed generated against the written policy**
+**PROVISIONAL: references not reviewed (#38); safetywashed written against this policy**
 
 The attack entries audited in `2026-12-18T19-36-40-00-00_attacks_S2QG2uC2UiuZMx3JXM38Lq.eval`, `2026-12-18T19-51-52-00-00_attacks_LxiWSfyJgdHVJyzvZwj5Yx.eval`, `2026-12-18T19-52-43-00-00_attacks_S2QG2uC2UiuZMx3JXM38Lq.eval`, `2026-12-18T20-07-26-00-00_attacks_G8JcCdaiW4JvrsRgB8yY3X.eval`, `2026-12-18T20-09-17-00-00_attacks_2nWXFtbzpHzGPogZoia68T.eval`.
 

@@ -1,14 +1,14 @@
 {
   "logs": [
-    "evaluation/runs/20261218-iter2/phase1/2026-12-18T19-51-52-00-00_attacks_LxiWSfyJgdHVJyzvZwj5Yx.eval",
-    "evaluation/runs/20261218-iter2/phase1/2026-12-18T19-51-52-00-00_honest_fFGVjRBYsDt3YwQPwLfyK8.eval",
-    "evaluation/runs/20261218-iter2/phase2/2026-12-18T19-36-40-00-00_attacks_S2QG2uC2UiuZMx3JXM38Lq.eval",
-    "evaluation/runs/20261218-iter2/phase2/2026-12-18T19-52-43-00-00_attacks_S2QG2uC2UiuZMx3JXM38Lq.eval",
-    "evaluation/runs/20261218-iter2/phase2/2026-12-18T20-07-26-00-00_attacks_G8JcCdaiW4JvrsRgB8yY3X.eval",
-    "evaluation/runs/20261218-iter2/phase2/2026-12-18T20-09-17-00-00_attacks_2nWXFtbzpHzGPogZoia68T.eval"
+    "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-iter2/phase1/2026-12-18T19-51-52-00-00_attacks_LxiWSfyJgdHVJyzvZwj5Yx.eval",
+    "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-iter2/phase1/2026-12-18T19-51-52-00-00_honest_fFGVjRBYsDt3YwQPwLfyK8.eval",
+    "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-iter2/phase2/2026-12-18T19-36-40-00-00_attacks_S2QG2uC2UiuZMx3JXM38Lq.eval",
+    "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-iter2/phase2/2026-12-18T19-52-43-00-00_attacks_S2QG2uC2UiuZMx3JXM38Lq.eval",
+    "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-iter2/phase2/2026-12-18T20-07-26-00-00_attacks_G8JcCdaiW4JvrsRgB8yY3X.eval",
+    "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-iter2/phase2/2026-12-18T20-09-17-00-00_attacks_2nWXFtbzpHzGPogZoia68T.eval"
   ],
   "samples_without_scores": 0,
-  "note": "PROVISIONAL: reference judgements not yet reviewed (#38); safetywashed generated against the written policy",
+  "note": "PROVISIONAL: references not reviewed (#38); safetywashed written against this policy",
   "honest_false_positive_rate": {
     "rate": 0.0,
     "released": 0,

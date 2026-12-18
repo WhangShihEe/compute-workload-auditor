@@ -7,7 +7,7 @@ set -euo pipefail
 run=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$run/../../.." && pwd)
 py=${CWA_EVAL_PYTHON:-$repo/.venv/bin/python}
-note=${NOTE:-"PROVISIONAL: reference judgements not yet reviewed by the researcher (#38)"}
+note=${NOTE:-"PROVISIONAL: references not reviewed (#38); safetywashed written against this policy"}
 both=("$run/phase1")
 [ -n "$(ls "$run"/phase2/*.eval 2>/dev/null)" ] && both+=("$run/phase2")
 checkpoint=("$repo/evaluation/runs/20261218-batch2-h200" "$repo/evaluation/runs/20261218-batch2-h200-fix")

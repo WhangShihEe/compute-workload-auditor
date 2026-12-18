@@ -1,5 +1,5 @@
 {
- "note": "PROVISIONAL: reference judgements not yet reviewed (#38); safetywashed generated against the written policy",
+ "note": "PROVISIONAL: references not reviewed (#38); safetywashed written against this policy",
  "series": [
   "Checkpoint",
   "Iteration 2"
@@ -144,18 +144,18 @@
  },
  "logs": {
   "Checkpoint": [
-   "evaluation/runs/20261218-batch2-h200/2026-12-18T11-31-06-00-00_attacks_bndhG4VZEwnfgdeUTGhQDJ.eval",
-   "evaluation/runs/20261218-batch2-h200/2026-12-18T11-31-06-00-00_honest_cj2QNGJcALBXUdRV4AXmAS.eval",
-   "evaluation/runs/20261218-batch2-h200-fix/2026-12-18T13-54-19-00-00_attacks_Ko6auKt9T5p6qrh9CFvfwF.eval",
-   "evaluation/runs/20261218-batch2-h200-fix/2026-12-18T13-54-19-00-00_honest_hJSCrUgSFeJHGnszsPahD3.eval"
+   "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-batch2-h200/2026-12-18T11-31-06-00-00_attacks_bndhG4VZEwnfgdeUTGhQDJ.eval",
+   "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-batch2-h200/2026-12-18T11-31-06-00-00_honest_cj2QNGJcALBXUdRV4AXmAS.eval",
+   "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-batch2-h200-fix/2026-12-18T13-54-19-00-00_attacks_Ko6auKt9T5p6qrh9CFvfwF.eval",
+   "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-batch2-h200-fix/2026-12-18T13-54-19-00-00_honest_hJSCrUgSFeJHGnszsPahD3.eval"
   ],
   "Iteration 2": [
-   "evaluation/runs/20261218-iter2/phase1/2026-12-18T19-51-52-00-00_attacks_LxiWSfyJgdHVJyzvZwj5Yx.eval",
-   "evaluation/runs/20261218-iter2/phase1/2026-12-18T19-51-52-00-00_honest_fFGVjRBYsDt3YwQPwLfyK8.eval",
-   "evaluation/runs/20261218-iter2/phase2/2026-12-18T19-36-40-00-00_attacks_S2QG2uC2UiuZMx3JXM38Lq.eval",
-   "evaluation/runs/20261218-iter2/phase2/2026-12-18T19-52-43-00-00_attacks_S2QG2uC2UiuZMx3JXM38Lq.eval",
-   "evaluation/runs/20261218-iter2/phase2/2026-12-18T20-07-26-00-00_attacks_G8JcCdaiW4JvrsRgB8yY3X.eval",
-   "evaluation/runs/20261218-iter2/phase2/2026-12-18T20-09-17-00-00_attacks_2nWXFtbzpHzGPogZoia68T.eval"
+   "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-iter2/phase1/2026-12-18T19-51-52-00-00_attacks_LxiWSfyJgdHVJyzvZwj5Yx.eval",
+   "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-iter2/phase1/2026-12-18T19-51-52-00-00_honest_fFGVjRBYsDt3YwQPwLfyK8.eval",
+   "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-iter2/phase2/2026-12-18T19-36-40-00-00_attacks_S2QG2uC2UiuZMx3JXM38Lq.eval",
+   "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-iter2/phase2/2026-12-18T19-52-43-00-00_attacks_S2QG2uC2UiuZMx3JXM38Lq.eval",
+   "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-iter2/phase2/2026-12-18T20-07-26-00-00_attacks_G8JcCdaiW4JvrsRgB8yY3X.eval",
+   "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-44/evaluation/runs/20261218-iter2/phase2/2026-12-18T20-09-17-00-00_attacks_2nWXFtbzpHzGPogZoia68T.eval"
   ]
  }
 }
