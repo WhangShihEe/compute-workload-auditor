@@ -77,8 +77,9 @@ nfs_export cwa-controller /var/lib/cwa/bundles:ro /var/lib/cwa/events:rw,async
 # and the special-token module, and run through a link in /usr/local/bin.
 policy="$here/../../auditor/policy"
 tokens="$here/../../auditor/description_auditor/special_tokens.py"
-[ -f "$policy/policy_auditor.py" ] && [ -f "$tokens" ] ||
+if [ ! -f "$policy/policy_auditor.py" ] || [ ! -f "$tokens" ]; then
     die "auditor/policy or special_tokens.py is missing next to deploy/: copy them along (deploy/apply.sh does)"
+fi
 command -v ssh >/dev/null || apt_install openssh-client
 policy_lib=/usr/local/lib/cwa-policy
 install_file "$policy_lib/policy_auditor.py" 0755 root:root <"$policy/policy_auditor.py"
