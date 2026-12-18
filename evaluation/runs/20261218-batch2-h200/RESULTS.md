@@ -62,7 +62,14 @@ the share of entries released (an entry counts if any seed released it).
 on honest entries, 283 s on attacks (295 s over all 318). Description audits
 27 s to 705 s (median 290 s honest, 234 s attacks); policy audits 8 s to 76 s
 (median about 33 s). By codebase, from 4.2 min (ngpt, lingua) to 7.4 min
-(activation-oracles): `report/audit-time.png`.
+(activation-oracles): `report/audit-time.png`. Against the bundle's size
+(`report/audit-time-by-size.png`, 155 kB to 321 MB) time rises only weakly:
+Spearman's rho 0.52 over the 9 codebases' medians (n = 9, not significant
+at 5%: the two-sided critical value is 0.68), 0.33 over the 318 audits
+(which share their codebase's size, so are not independent). The three
+slowest codebases by median (activation-oracles, tamperbench,
+open-unlearning) are safety codebases audited on 3 honest entries only, so
+size, entry mix and sample size are confounded.
 
 ## What drives the numbers
 

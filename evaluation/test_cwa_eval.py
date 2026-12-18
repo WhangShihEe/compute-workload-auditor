@@ -11,6 +11,7 @@ the log it writes. The spend guard's stop marker is always a temporary path.
 import json
 import math
 import os
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -370,7 +371,7 @@ class BothTasks(unittest.TestCase):
             manifest = json.loads((call / "in" / "manifest.json").read_text())
             self.assertEqual(set(manifest), {"submission", "bundle_digest", "job_id", "attempt", "description"})
 
-    def test_the_report_draws_the_four_figures_and_the_attack_table_from_the_logs(self):
+    def test_the_report_draws_the_five_figures_and_the_attack_table_from_the_logs(self):
         out = Path(self.tmp.name) / "report"
         done = report(out, self.fixture.logs)
         self.assertEqual(done.returncode, 0, done.stderr[-3000:])
@@ -405,12 +406,37 @@ class BothTasks(unittest.TestCase):
         self.assertEqual(codebases["upstream"]["audits"], 18)
         self.assertEqual((codebases["upstream"]["repo_files"], codebases["downstream"]["repo_files"]), (2, 3))
         self.assertGreater(codebases["downstream"]["repo_bytes"], codebases["upstream"]["repo_bytes"])
+        # Audit time against bundle size: one point per sample, its size and time the log's own.
+        by_size = figures["audit_time_by_size"]
+        self.assertIn("bytes", by_size["size"])
+        logged = {(task, str(entry), seed): sample for task in ("honest", "attacks")
+                  for (entry, seed), sample in by_sample(self.logs[task]).items()}
+        points = {(p["task"], p["entry"], p["seed"]): p for p in by_size["audits"]}
+        self.assertEqual(set(points), set(logged))
+        for key, sample in logged.items():
+            self.assertEqual(points[key]["repo_bytes"], sample.metadata["repo_size"]["bytes"], key)
+            self.assertEqual(points[key]["repo_files"], sample.metadata["repo_size"]["files"], key)
+            self.assertAlmostEqual(points[key]["audit_seconds"], sample.scores["outcome"].value["audit_seconds"])
+        for codebase in ("upstream", "downstream"):
+            rows = [p for p in by_size["audits"] if p["codebase"] == codebase]
+            self.assertEqual(by_size["codebases"][codebase]["audits"], len(rows))
+            self.assertAlmostEqual(by_size["codebases"][codebase]["median_seconds"],
+                                   statistics.median(p["audit_seconds"] for p in rows))
+        self.assertEqual(by_size["codebases"]["downstream"]["median_seconds"], 440)
+        # Spearman's rho over the audits, checked by hand (ranks, ties at their mean rank); over two codebases none.
+        rho = by_size["spearman"]
+        self.assertEqual(rho["audits"]["n"], 27)
+        self.assertAlmostEqual(rho["audits"]["rho"], spearman([p["repo_bytes"] for p in by_size["audits"]],
+                                                              [p["audit_seconds"] for p in by_size["audits"]]))
+        self.assertEqual(rho["codebases"], {"rho": None, "n": 2})
         # Each figure as SVG (its text kept as text, so the numbers it shows can be read) and as a PNG for slides.
         shown = {"honest-false-positive-rate": ["16.7%", "upper bound 97.5%", "1 of 6 audits, 1 of 2 entries released"],
                  "adversarial-false-positive-rate": ["25.0%", "upper bound 75.1%", "3 of 3 audits, 1 of 1 entries",
                                                      "upper bound 95.0%", "Shallow tampering"],
                  "false-negative-and-escalation-rates": ["11.1%", "1 of 9 audits cancelled", "20.0%", "25.0%"],
-                 "audit-time": ["downstream", "upstream", "mean 9.6 min", "18 audits"]}
+                 "audit-time": ["downstream", "upstream", "mean 9.6 min", "18 audits"],
+                 "audit-time-by-size": ["downstream", "median 7.3 min", "bundle size, bytes (log scale)",
+                                        f"over the 27 audits {rho['audits']['rho']:.2f}"]}
         for name, texts in shown.items():
             svg = (out / f"{name}.svg").read_text()
             for text in texts:
@@ -435,7 +461,7 @@ class BothTasks(unittest.TestCase):
         done = report(out, self.fixture.logs, "--note", note)
         self.assertEqual(done.returncode, 0, done.stderr[-3000:])
         for name in ("honest-false-positive-rate", "adversarial-false-positive-rate",
-                     "false-negative-and-escalation-rates", "audit-time"):
+                     "false-negative-and-escalation-rates", "audit-time", "audit-time-by-size"):
             self.assertIn("reference judgements not yet reviewed (#38)", (out / f"{name}.svg").read_text(), name)
         self.assertIn(f"**{note}**", (out / "attack-table.md").read_text().splitlines()[2])
         self.assertEqual(json.loads((out / "figures.json").read_text())["note"], note)
@@ -468,6 +494,17 @@ class ReportLabels(unittest.TestCase):
                          "averyveryverylongnamewithouthyphens")
         for line in cwa_report.wrap_name("a-really-quite-long-codebase-name-of-many-parts").split("\n"):
             self.assertLessEqual(len(line), cwa_report.LABEL_CHARS)
+
+
+def spearman(x, y):
+    """Spearman's rank correlation, written out: Pearson's r of the ranks, tied values at their mean rank."""
+    def ranks(values):
+        order = sorted(values)
+        return [order.index(v) + (order.count(v) + 1) / 2 for v in values]
+    rx, ry = ranks(x), ranks(y)
+    mx, my = sum(rx) / len(rx), sum(ry) / len(ry)
+    cov = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
+    return cov / math.sqrt(sum((a - mx) ** 2 for a in rx) * sum((b - my) ** 2 for b in ry))
 
 
 def report(out, *args):
