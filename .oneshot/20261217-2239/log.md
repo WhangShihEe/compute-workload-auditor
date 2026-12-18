@@ -25,3 +25,5 @@
 - 09:18 #35 done; merged 9389fe0 (manifest: kept both). #28 done; merged 761ade2 (docs/inspect-evaluation.md conflict with #27: kept both). tests/run.sh pass (31 Inspect tests). cwa_report.py runs on #28's real logs. H200 Paused; GPU spend about US$4.40.
 - 09:30 Researcher: Host-CPU runs for the whole working session and is paused when it ends; dev-machine always runs. Docs updated; wrap-up will pause Host-CPU.
 - 09:35 #36 done; merged cafca0d; tests pass. 09:37 started #37 (full scale, claude -p, 9 codebases).
+- 11:00 Researcher: pause for now (review progress, get graphs out). #37 subagent and generator stopped; its 95 entries committed (f697112) and merged f6df989; tests/run.sh and dataset tests pass. #37 labelled ready-for-human with resume commands.
+- 11:08 Wrap-up: GPU machines all Paused; no stop marker; spend guard end-run (US$7.73 spent). Host-CPU left running (researcher's working session continues). Report written.
