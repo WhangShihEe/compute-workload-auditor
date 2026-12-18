@@ -5,13 +5,47 @@
   "run_branch": "oneshot/20261218-1853",
   "started_utc": "2026-12-18T18:53:33Z",
   "deadline_utc": "2026-12-18T20:53:33Z",
-  "spend_guard": {"cap_usd": 90, "start_balance_usd": 89.35},
+  "spend_guard": {
+    "cap_usd": 90,
+    "start_balance_usd": 89.35
+  },
   "worktree_root": "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853",
   "tickets": {
-    "41": {"status": "waiting", "attempts": 0},
-    "42": {"status": "waiting", "attempts": 0, "blocked_by": [41]},
-    "43": {"status": "waiting", "attempts": 0, "blocked_by": [41]},
-    "44": {"status": "waiting", "attempts": 0, "blocked_by": [42]}
+    "41": {
+      "status": "running",
+      "attempts": 1,
+      "started_utc": "2026-12-18T18:56Z",
+      "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/issue-41",
+      "branch": "oneshot/20261218-1853-issue-41"
+    },
+    "42": {
+      "status": "waiting",
+      "attempts": 0,
+      "blocked_by": [
+        41
+      ]
+    },
+    "43": {
+      "status": "waiting",
+      "attempts": 0,
+      "blocked_by": [
+        41
+      ]
+    },
+    "44": {
+      "status": "waiting",
+      "attempts": 0,
+      "blocked_by": [
+        42
+      ]
+    }
   },
-  "side_tasks": {}
+  "side_tasks": {
+    "provision": {
+      "status": "running",
+      "started_utc": "2026-12-18T18:59Z",
+      "output": "/home/ubuntu/compute-workload-auditor.worktrees/20261218-1853/enclaves.yaml",
+      "note": "8 H200 enclaves: Auditor enclave H200 + Auditor enclave H200 2..8 (fresh, destroy at end)"
+    }
+  }
 }
