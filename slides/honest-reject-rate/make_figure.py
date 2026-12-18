@@ -125,6 +125,7 @@ def figure(audits, out):
     ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
     ax.set_xticks([0, 1], [r["name"] for r in rates], fontsize=14, color=INK)
     ax.tick_params(axis="x", pad=10)
+    ax.set_ylabel("Reject rate", fontsize=14, color=INK, labelpad=10)  # ink, as the bars' names
 
     fig.canvas.draw()  # fix the data-to-pixel transform before the bars measure it
     for x, r in enumerate(rates):
