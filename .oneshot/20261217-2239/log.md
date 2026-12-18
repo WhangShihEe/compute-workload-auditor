@@ -24,3 +24,4 @@
 - 09:16 Researcher chose #37 at full scale on the claude -p subscription.
 - 09:18 #35 done; merged 9389fe0 (manifest: kept both). #28 done; merged 761ade2 (docs/inspect-evaluation.md conflict with #27: kept both). tests/run.sh pass (31 Inspect tests). cwa_report.py runs on #28's real logs. H200 Paused; GPU spend about US$4.40.
 - 09:30 Researcher: Host-CPU runs for the whole working session and is paused when it ends; dev-machine always runs. Docs updated; wrap-up will pause Host-CPU.
+- 09:35 #36 done; merged cafca0d; tests pass. 09:37 started #37 (full scale, claude -p, 9 codebases).

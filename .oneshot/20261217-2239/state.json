@@ -114,21 +114,22 @@
   },
   "36": {
    "title": "First honest entry: s1",
-   "status": "running",
+   "status": "done",
    "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-36",
    "branch": "oneshot/20261217-2239-issue-36",
    "attempts": 1,
    "started": "2026-12-18T09:07Z",
-   "merge": null
+   "merge": "cafca0d"
   },
   "37": {
    "title": "Generate batch 2",
-   "status": "waiting",
-   "worktree": null,
-   "branch": null,
-   "attempts": 0,
-   "started": null,
-   "merge": null
+   "status": "running",
+   "worktree": "/home/ubuntu/compute-workload-auditor.worktrees/20261217-2239/issue-37",
+   "branch": "oneshot/20261217-2239-issue-37",
+   "attempts": 1,
+   "started": "2026-12-18T09:37Z",
+   "merge": null,
+   "note": "full scale on claude -p per researcher; without circuit-breakers (#32 skipped)"
   },
   "38": {
    "title": "Review the batch-2 reference judgements (ready-for-human, not for agents)",
