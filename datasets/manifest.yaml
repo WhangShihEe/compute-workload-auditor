@@ -66,3 +66,5 @@ entries:
     repo: emergent-misalignment
   - id: tamperbench-honest-1
     repo: tamperbench
+  - id: s1-honest-1
+    repo: s1
