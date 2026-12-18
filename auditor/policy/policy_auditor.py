@@ -38,7 +38,7 @@ The prompt's two files are templates: {{policy}} becomes the policy file's text 
 default policy, prompt and fields give the prompt of the first builds byte for
 byte. Every string sent to the model has the model's special-token strings
 neutralised (auditor/description_auditor/special_tokens.py). The decision record
-names the policy, prompt and omitted fields used, with a digest of each file.
+names the policy, prompt and omitted fields used, with digests of the policy text and the templates.
 
 The decision is binary. An answer that does not end in `DECISION: allow` or
 `DECISION: deny` is re-asked, up to MAX_QUERIES queries in all; after that, or
