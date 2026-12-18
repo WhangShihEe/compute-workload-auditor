@@ -398,6 +398,28 @@ background, in the `dataviz` skill's palette: one series hue, text in the
 text inks, values printed beside each row. Use the PNG in Google Slides
 (which takes no SVG) and either in PowerPoint or Keynote.
 
+### Comparison figures
+
+`evaluation/cwa_compare_report.py` draws two more slide figures in the same
+style (SVG and a 2000 px PNG, with `--note`), each with a JSON of every number
+it shows:
+
+```sh
+# Before/after: the adversarial false positive rate overall and per family (with entry-level upper bounds),
+# and the false negative rate, of two sets of both-stage logs (each set combined as the slide report does).
+.venv/bin/python evaluation/cwa_compare_report.py before-after \
+    --before evaluation/runs/20261218-batch2-h200 evaluation/runs/20261218-batch2-h200-fix \
+    --after evaluation/runs/<run> --before-name Checkpoint --after-name "Iteration 2" --out <dir> --note "..."
+# Policies: the allow rate per group of policy-only runs (cwa_policy_eval.py@policy), each decision grouped by
+# the entry's label under the policy that made it. A variant named twice is the union of its logs.
+.venv/bin/python evaluation/cwa_compare_report.py policies \
+    --variant "Written policy=<dir>" --variant "AIF policy=<dir>" --dataset-root datasets --out <dir> --note "..."
+```
+
+They write `before-after.{svg,png,json}` and `policy-allow-rate.{svg,png,json}`.
+The numbers are those of `cwa_report.py` (before/after) and
+`cwa_policy_report.py` (policies). Tests: `evaluation/test_compare_report.py`.
+
 ## Tests
 
 `tests/unit/test_inspect_eval.sh` (part of `tests/run.sh`) runs
