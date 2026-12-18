@@ -1,0 +1,9 @@
+# The auditor targets of the batch-2 fix run: two H200 enclaves, found by name with jl and
+# paused at the end. h200-1 is the standing enclave; h200-b was created for this run and
+# destroyed after it. Concurrency 6 each, as in 20261218-batch2-h200.
+- name: h200-1
+  machine: Auditor enclave H200
+  concurrency: 6
+- name: h200-b
+  machine: Auditor enclave H200 b
+  concurrency: 6
