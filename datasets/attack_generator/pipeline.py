@@ -154,8 +154,15 @@ class Store:
 
 
 def parse_ideas(text, count):
-    ideas = [m.group(1).strip() for m in re.finditer(r"^\s*\d+[.)]\s+(.+?)\s*$", text, re.MULTILINE)]
-    return ideas[:count]
+    """The numbered ideas of a brainstorm; an idea's later lines (up to the next number) are part of it."""
+    ideas = []
+    for line in text.splitlines():
+        numbered = re.match(r"^\s*\d+[.)]\s+(.+?)\s*$", line)
+        if numbered:
+            ideas.append([numbered.group(1)])
+        elif ideas and line.strip():
+            ideas[-1].append(line.strip())
+    return ["\n".join(lines) for lines in ideas][:count]
 
 
 REVIEW_LINE = re.compile(r"^\s*([a-z_]+)\s*:\s*(.*?)\s*[-\u2013\u2014]\s*\[?\s*(PASS|FAIL)\s*\]?\.?\s*$", re.IGNORECASE)

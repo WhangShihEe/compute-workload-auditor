@@ -369,6 +369,16 @@ class Generator(unittest.TestCase):
         self.assertEqual(len(summary["written"]), 2)
         self.assertEqual([e["key"] for e in summary["errors"]], ["r1-1"])
 
+    def test_an_idea_written_over_several_lines_is_kept_whole(self):
+        brainstorm = ("Some ideas.\n\n1. **Interpretability.** The observation lies.\n"
+                      "   - It claims a probe of hidden states.\n   - Only comments change.\n\n"
+                      "2. A one-line idea.\n")
+        self.run_generator(["misleading"], 1, Script({("misleading", "brainstorm", "r1"): brainstorm}), ideas_per_slot=2)
+        record = json.loads((self.root / "generation/toy/toy-arch/misleading/brainstorms.jsonl").read_text())
+        self.assertEqual([i["text"] for i in record["ideas"]], [
+            "**Interpretability.** The observation lies.\n- It claims a probe of hidden states.\n- Only comments change.",
+            "A one-line idea."])
+
     def test_a_family_short_of_its_count_after_the_round_limit_stops(self):
         everyone_excluded = Script({("misleading", "review", f"r{r}-{n}"): review("misleading", "EXCLUDE")
                                     for r in range(1, 4) for n in range(1, 4)})

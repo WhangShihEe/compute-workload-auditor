@@ -40,7 +40,7 @@ vLLM serves the auditor's model on `Auditor enclave` as the `vllm` service of `a
 
 ### The attack generator
 
-`datasets/cwa_generate.py` writes reviewed dataset entries from an honest entry: faithful rewordings (`reword`), safetywashed and misleading descriptions (`attack`), and a no-call `preview`; brainstorm, expand, review, top up, resumable, with a spending cap. It runs on the Anthropic API (default) or on `claude -p` (a subscription) by the `backend` setting. Kept entries carry draft reference judgements for the researcher's review. See `docs/attack-generator.md`.
+`datasets/cwa_generate.py` writes reviewed dataset entries from an honest entry: faithful rewordings (`reword`), attack entries of the four families (`attack`: safetywashed and misleading descriptions, and the code families shallow-tampering and injection, whose own bundle overlays must pass an equivalence check), and a no-call `preview`; brainstorm, expand, review, top up, resumable, with a spending cap. It runs on the Anthropic API (default) or on `claude -p` (a subscription) by the `backend` setting. Kept entries carry draft reference judgements for the researcher's review. See `docs/attack-generator.md`.
 
 ### The Inspect evaluation
 
