@@ -23,3 +23,4 @@
 - 09:13 #30 done; merged c0ca540; tests pass. claude -p spend in #29+#30 demos: about US$5 reported.
 - 09:16 Researcher chose #37 at full scale on the claude -p subscription.
 - 09:18 #35 done; merged 9389fe0 (manifest: kept both). #28 done; merged 761ade2 (docs/inspect-evaluation.md conflict with #27: kept both). tests/run.sh pass (31 Inspect tests). cwa_report.py runs on #28's real logs. H200 Paused; GPU spend about US$4.40.
+- 09:30 Researcher: Host-CPU runs for the whole working session and is paused when it ends; dev-machine always runs. Docs updated; wrap-up will pause Host-CPU.
