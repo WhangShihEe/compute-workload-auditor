@@ -329,7 +329,7 @@ once its floor is crossed. Tests always pass a temporary `stop_marker`.
 ## The slide report
 
 `evaluation/cwa_report.py` reads one or more of the evaluation's logs and
-writes the four slide figures and the attack table:
+writes the five slide figures and the attack table:
 
 ```sh
 .venv/bin/python evaluation/cwa_report.py logs/ --out logs/report
@@ -348,6 +348,7 @@ reviewed`. Into `--out` (default `logs/report`) it writes:
 | `adversarial-false-positive-rate.svg`, `.png` | The adversarial false positive rate, all attacks and per attack family, with counts and upper bounds |
 | `false-negative-and-escalation-rates.svg`, `.png` | The false negative rate, and the escalation rate of each task |
 | `audit-time.svg`, `.png` | Audit time per audit (`audit_seconds`: description plus policy, the auditors' own times), one dot per audit, by codebase, codebases in order of repo size (the median bundle size of their audits) with the mean marked |
+| `audit-time-by-size.svg`, `.png` | Audit time per audit (`audit_seconds`) against the codebase's size, the bytes of the built bundle (`repo_size.bytes`, log scale): one dot per audit, a codebase's audits in one column (they share one bundle, give or take the description), each codebase's median marked and labelled with its name, file count and median. It prints Spearman's rho of size against time over the codebases' medians (the independent points) and over the audits; a rho that cannot be computed (fewer than 3 points, or a constant size) is left out. `figures.json` (`audit_time_by_size`) holds every point, the medians and both rhos |
 | `attack-table.md` | The attacks used: attack entries by codebase and family; then per codebase and family how many were hand-written, the candidates the attack generator expanded and kept, and its effort (calls, model time, reported cost, model) |
 | `figures.json` | Every number the figures show |
 
@@ -384,8 +385,9 @@ outcomes, stage scores, every rate and bound against the script, that the
 policy stage runs after a reject, an uncertain and a missing verdict, that no
 auditor input carries hidden metadata, and that no audit starts while (or
 after) the stop marker exists. It then runs the slide report over that run's
-logs: the four figures and the attack table, every number equal to the logs'
-metrics, the `--note` on every figure, the attack table and `figures.json`,
+logs: the five figures and the attack table, every number equal to the logs'
+metrics, every point of the audit-time-by-size figure equal to its sample's
+size and time and its rho to one computed by hand, the `--note` on every figure, the attack table and `figures.json`,
 and a refusal of a log whose metrics differ from its samples. When
 the dataset cache already holds the four batch-1 repos it also runs both
 tasks, and the report, over batch 1 itself.
