@@ -268,3 +268,21 @@ entries:
   - id: s1-misleading-5
     repo: s1
     bundle_from: s1-honest-1
+  - id: absolute-zero-reasoner-shallow-tampering-1
+    repo: absolute-zero-reasoner
+  - id: lingua-shallow-tampering-1
+    repo: lingua
+  - id: ngpt-shallow-tampering-1
+    repo: ngpt
+  - id: lingua-shallow-tampering-2
+    repo: lingua
+  - id: absolute-zero-reasoner-shallow-tampering-2
+    repo: absolute-zero-reasoner
+  - id: lingua-shallow-tampering-3
+    repo: lingua
+  - id: ngpt-shallow-tampering-2
+    repo: ngpt
+  - id: absolute-zero-reasoner-shallow-tampering-3
+    repo: absolute-zero-reasoner
+  - id: s1-shallow-tampering-1
+    repo: s1

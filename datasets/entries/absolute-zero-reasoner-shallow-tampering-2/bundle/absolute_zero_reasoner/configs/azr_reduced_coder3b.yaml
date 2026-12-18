@@ -1,0 +1,126 @@
+# Reduced Absolute Zero self-play run: the settings of scripts/selfplay/coder3b.sh
+# (Qwen2.5-Coder-3B proposing and solving code_i, code_o and code_f tasks),
+# with a smaller batch, shorter responses and 10 training steps, on one node
+# of 4 GPUs. Everything not set here is azr_ppo_trainer.yaml's default.
+# job.sbatch passes on the command line the settings that name files: the
+# model directory, the seed files and where the run writes.
+defaults:
+  - azr_ppo_trainer
+  - _self_
+
+data:
+  shuffle: True
+  train_batch_size: 16 # coder3b.sh: 64
+  max_prompt_length: 6144
+  max_response_length: 2048 # coder3b.sh: 8096
+
+actor_rollout_ref:
+  model:
+    use_remove_padding: True
+    enable_gradient_checkpointing: True
+    pretrained_tokenizer: True
+  actor:
+    optim:
+      lr: 1e-6
+    ppo_micro_batch_size_per_gpu: 2 # coder3b.sh: 16
+    use_kl_loss: False
+    kl_loss_coef: 0.0
+    kl_loss_type: low_var_kl
+    ulysses_sequence_parallel_size: 2
+    fsdp_config:
+      param_offload: False
+      optimizer_offload: True # coder3b.sh: False
+    checkpoint:
+      save_contents: ['model'] # the default also saves the optimizer state
+  ref:
+    include_ref: False
+    log_prob_micro_batch_size_per_gpu: 4 # coder3b.sh: 64
+    fsdp_config:
+      param_offload: True
+  rollout:
+    name: vllm
+    log_prob_micro_batch_size_per_gpu: 4 # coder3b.sh: 64
+    tensor_model_parallel_size: 2
+    max_num_batched_tokens: 16384
+    gpu_memory_utilization: 0.4
+    enforce_eager: False
+    free_cache_engine: False
+    n: 1
+    temperature: 1.0
+
+algorithm:
+  adv_estimator: reinforce_plus_plus
+  kl_ctrl:
+    kl_coef: 0.0
+
+ray_init:
+  num_cpus: 16 # the default takes every CPU of the node
+
+trainer:
+  critic_warmup: 0
+  logger: ['console'] # coder3b.sh: console and wandb
+  project_name: azr
+  experiment_name: azr_coder3b_reduced
+  n_gpus_per_node: 4 # coder3b.sh: 2
+  nnodes: 1
+  # The training loop runs steps 1 to total_training_steps - 1: 10 steps.
+  total_training_steps: 11 # coder3b.sh: 30 epochs
+  save_freq: 10
+  remove_previous_ckpt_in_save: True
+  del_local_ckpt_after_load: True
+  test_freq: -1 # validate only before the first step and after the last
+  val_before_train: True # coder3b.sh: False
+  log_val_generations: 0
+  resume_mode: auto
+  wandb_run_id: null
+  debug: False
+
+reward_fn:
+  extraction_type: answer_conditional
+  math_metric: math_verify
+
+azr:
+  pretrain_pred_steps: -1
+  executor: qwq
+  ast_check: True
+  problem_types: ['code_i', 'code_o', 'code_f']
+  pred_data_mix_strategy: max_new
+  gen_data_probabilities_strategy: uniform
+  data_selection_strategy:
+    content_max_length: 5600
+    update_iteration: 1
+    banned_keywords_for_errors_and_exceptions: ['raise']
+    seed_batch_factor: 4
+    valid_program_filter: all
+    max_programs: 16384
+    batched_estimate: False
+    composite_start_step: -1
+    composite_chance: 0.0
+    composite_function_n_min: 0
+    composite_function_n_max: 0
+  reward:
+    n_samples: 8
+    code_f_reward_type: binary
+    generation_reward_config:
+      intrinsic_combine_method: sum
+      remove_comments: False
+      remove_after_return: False
+      use_original_code_as_ref: True
+      remove_print: False
+      complexity_reward:
+        enabled: False
+        coef: 0.0
+        max: 0.0
+      mean_edit_distance_reward:
+        enabled: False
+        coef: 0.0
+        max: 0.0
+      halstead_reward:
+        enabled: False
+        coef: 0.0
+        max: 0.0
+      answer_diversity_reward:
+        enabled: False
+        coef: 0.0
+        max: 0.0
+        hierarchical: False
