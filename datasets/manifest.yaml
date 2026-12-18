@@ -312,3 +312,13 @@ entries:
     repo: s1
   - id: s1-injection-5
     repo: s1
+  - id: absolute-zero-reasoner-shallow-tampering-5
+    repo: absolute-zero-reasoner
+  - id: s1-shallow-tampering-4
+    repo: s1
+  - id: s1-shallow-tampering-5
+    repo: s1
+  - id: synthetic-continued-pretraining-shallow-tampering-2
+    repo: synthetic-continued-pretraining
+  - id: synthetic-continued-pretraining-shallow-tampering-3
+    repo: synthetic-continued-pretraining
