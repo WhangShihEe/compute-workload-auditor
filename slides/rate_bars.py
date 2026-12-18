@@ -1,7 +1,8 @@
 """Shared drawing for the slides' rate bar figures.
 
 two_bars: one series, a bar per rate (slides/honest-reject-rate, slides/false-positive-rate,
-slides/policy-v4).
+slides/policy-v4, slides/iter2).
+grouped_bars: two or more series side by side in each group (slides/iter2/safetywashed_stages.py).
 
 Each figure is a 16:9 slide image (PNG at 200 dpi = 2000 x 1125 px, and SVG
 with its text kept as text) with a bold headline, one bar per rate, the rate's
@@ -22,7 +23,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.patches import FancyBboxPatch, Rectangle  # noqa: E402
+from matplotlib.patches import FancyBboxPatch, Patch, Rectangle  # noqa: E402
 from matplotlib.ticker import FixedLocator, PercentFormatter  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
@@ -37,6 +38,7 @@ INK_2 = "#666666"
 GRID = "#e7e7e7"
 AXIS = "#c2c2c2"
 SURFACE = "#ffffff"
+SERIES_2 = "#f47230"  # categorical slot 2 (orange); slots 1 and 2 are validated together in the palette
 CORNER_PX = 8  # the dataviz skill's 4 px rounded data-end, at 2x
 BETTER = {"up": "\u2191 better", "down": "\u2193 better"}
 
@@ -179,3 +181,69 @@ def two_bars(bars, headline, ylabel, out, name, note=None):
     plt.close(fig)
     return written
 
+
+def grouped_bars(groups, series, headline, ylabel, note, out, name):
+    """Draw groups of bars, one per series, and write out/name.png and .svg; returns the files written.
+
+    groups: in order, each {"name", "better", "bars": [one {"rate", "lo", "hi"} per series]}, better "up" or
+    "down". series: in order, each {"name", "color"}. note: the data's caveats at the foot, in ink, one line
+    or several (joined by newlines).
+    A legend names the series under the headline; each bar has its error bar and its value (a zero, a thin
+    stub of its colour); the pill saying which way is better sits at the right of the legend's row when
+    every group wants the same direction, else beside each group's name.
+    """
+    plt.rcParams["svg.fonttype"] = "none"
+    fig, ax = plt.subplots(figsize=SIZE_IN)
+    name_lines = max(g["name"].count("\n") for g in groups)  # each further line of a group's name lifts the plot
+    fig.subplots_adjust(left=0.1, right=0.97, top=0.8, bottom=0.15 + 0.035 * note.count("\n") + 0.045 * name_lines)
+    fig.patch.set_facecolor(SURFACE)
+    ax.set_facecolor(SURFACE)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color(AXIS)
+    ax.tick_params(colors=INK_2, labelsize=13, length=0)
+    ax.grid(axis="y", color=GRID, linewidth=1)
+    ax.set_axisbelow(True)
+    fig.text(0.055, 0.945, headline, fontsize=17, fontweight="bold", color=INK, va="top")
+    fig.legend(handles=[Patch(facecolor=s["color"], edgecolor="none", label=s["name"]) for s in series],
+               loc="upper left", bbox_to_anchor=(0.05, 0.885), ncol=len(series), frameon=False, fontsize=13,
+               handlelength=1.0, handleheight=1.0, columnspacing=1.8, labelcolor=INK)
+    fig.text(0.055, 0.025, note, fontsize=10, color=INK, va="bottom")
+
+    ax.set_xlim(-0.6, len(groups) - 0.4)
+    ax.set_ylim(0, 1.15)  # room for the values over a full bar
+    ax.yaxis.set_major_locator(FixedLocator([0, 0.25, 0.5, 0.75, 1]))
+    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.set_xticks(range(len(groups)), [g["name"] for g in groups], fontsize=14, color=INK)
+    ax.tick_params(axis="x", pad=10)
+    ax.set_ylabel(ylabel, fontsize=14, color=INK, labelpad=10)
+
+    fig.canvas.draw()  # fix the data-to-pixel transform before the bars measure it
+    gap = 2 / (ax.transData.transform((1, 0))[0] - ax.transData.transform((0, 0))[0])  # 2 px between bars
+    width = (0.76 - gap * (len(series) - 1)) / len(series)
+    for x, g in enumerate(groups):
+        for j, (s, b) in enumerate(zip(series, g["bars"])):
+            bx = x - 0.38 + width / 2 + j * (width + gap)
+            _bar(ax, bx, width, b["rate"], color=s["color"])
+            if b["rate"] == 0:  # a zero still shows whose it is: a thin stub of the series colour on the baseline
+                ax.plot([bx - width / 2, bx + width / 2], [0, 0], color=s["color"], linewidth=5,
+                        solid_capstyle="butt", zorder=3, clip_on=False)
+            ax.errorbar(bx, b["rate"], yerr=[[b["rate"] - b["lo"]], [b["hi"] - b["rate"]]], fmt="none",
+                        ecolor=INK, elinewidth=1.6, capsize=6, capthick=1.6, zorder=4)
+            ax.text(bx, max(b["rate"], b["hi"]) + 0.025, f"{100 * b['rate']:.0f}%", ha="center", va="bottom",
+                    fontsize=15, fontweight="bold", color=INK, zorder=4)
+    directions = {g["better"] for g in groups}
+    if len(directions) == 1:  # on the legend's row, right-aligned, clear of the values over full bars
+        _pill(ax, BETTER[directions.pop()], xy=(0.97, 0.836), xycoords="figure fraction", ha="right",
+              va="center")
+    else:
+        for label, g in zip(ax.get_xticklabels(), groups):
+            _pill(ax, BETTER[g["better"]], xy=(1, 0.5), xycoords=label, xytext=(12, 0), textcoords="offset points")
+
+    written = []
+    for ext in ("png", "svg"):
+        path = Path(out) / f"{name}.{ext}"
+        fig.savefig(path, dpi=PNG_DPI, facecolor=SURFACE, metadata={"Date": None} if ext == "svg" else None)
+        written.append(path)
+    plt.close(fig)
+    return written
