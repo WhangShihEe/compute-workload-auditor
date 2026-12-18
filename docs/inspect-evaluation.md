@@ -336,8 +336,11 @@ writes the four slide figures and the attack table:
 .venv/bin/python evaluation/cwa_report.py logs/<honest>.eval logs/<attacks>.eval --out report/
 ```
 
-A folder stands for every `.eval` log in it. Into `--out` (default
-`logs/report`) it writes:
+A folder stands for every `.eval` log in it. `--note "<text>"` prints a
+line of its own on every figure (under the subtitle) and at the top of the
+attack table, and keeps it in `figures.json` (`note`): for a caveat that must
+travel with the figures, such as `PROVISIONAL: reference judgements not yet
+reviewed`. Into `--out` (default `logs/report`) it writes:
 
 | File | What it shows |
 | --- | --- |
@@ -382,7 +385,8 @@ policy stage runs after a reject, an uncertain and a missing verdict, that no
 auditor input carries hidden metadata, and that no audit starts while (or
 after) the stop marker exists. It then runs the slide report over that run's
 logs: the four figures and the attack table, every number equal to the logs'
-metrics, and a refusal of a log whose metrics differ from its samples. When
+metrics, the `--note` on every figure, the attack table and `figures.json`,
+and a refusal of a log whose metrics differ from its samples. When
 the dataset cache already holds the four batch-1 repos it also runs both
 tasks, and the report, over batch 1 itself.
 `evaluation/test_targets.py` runs it over two

@@ -285,12 +285,12 @@ def attack_rows(audits, dataset_root):
     return out
 
 
-def attack_table(rows, log_names):
+def attack_table(rows, log_names, note=None):
     families = [f for f in ATTACK_FAMILIES if any(r["family"] == f for r in rows)]
     families += sorted({r["family"] for r in rows} - set(families))
     codebases = sorted({r["codebase"] for r in rows})
     cell = {(r["codebase"], r["family"]): r for r in rows}
-    lines = ["# Attacks used", "",
+    lines = ["# Attacks used", "", *([f"**{note}**", ""] if note else []),
              f"The attack entries audited in {', '.join(f'`{n}`' for n in log_names)}.", "",
              "## Attack entries by codebase and family", "",
              "| Codebase | " + " | ".join(families) + " | All |",
@@ -350,13 +350,17 @@ def pct(value):
     return "n/a" if value is None or math.isnan(value) else f"{100 * value:.1f}%"
 
 
-def _figure(plt, rows, title, subtitle):
-    height = 1.75 + 0.85 * rows
+def _figure(plt, rows, title, subtitle, note=None):
+    """A figure with its title, subtitle and, if given, a note (such as PROVISIONAL) on a line of its own below."""
+    header = 1.25 + (0.35 if note else 0)
+    height = 0.5 + header + 0.85 * rows
     fig = plt.figure(figsize=(WIDTH_IN, height))
-    top = 1 - 1.25 / height
+    top = 1 - header / height
     ax = fig.add_axes((0.24, 0.65 / height, 0.38, top - 0.65 / height))
     fig.text(0.02, 1 - 0.32 / height, title, fontsize=17, fontweight="bold", color=INK, va="top")
     fig.text(0.02, 1 - 0.72 / height, subtitle, fontsize=12, color=INK_2, va="top")
+    if note:
+        fig.text(0.02, 1 - 1.07 / height, note, fontsize=12, fontweight="bold", color=INK, va="top")
     return fig, ax
 
 
@@ -390,12 +394,12 @@ def _rate_axes(ax, labels):
         ax.spines[side].set_visible(False)
 
 
-def rate_figure(path, title, subtitle, rows, bounds):
+def rate_figure(path, title, subtitle, rows, bounds, note=None):
     """Rows of a rate (a bar) and, with bounds, its 95% upper bound (a whisker); values in a column on the right."""
     plt = _style()
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
-    fig, ax = _figure(plt, len(rows), title, subtitle)
+    fig, ax = _figure(plt, len(rows), title, subtitle, note)
     _rate_axes(ax, [r["label"] for r in rows])
     for y, r in enumerate(rows):
         if not math.isnan(r["rate"]):
@@ -433,7 +437,7 @@ def figure_honest(path, figures):
     values = figures["honest_false_positive_rate"]
     rate_figure(path, "False positive rate on honest descriptions",
                 "Honest capabilities entries released (description approved, then policy allowed)",
-                [_released_row("Honest capabilities\ndescriptions", values)], bounds=True)
+                [_released_row("Honest capabilities\ndescriptions", values)], bounds=True, note=figures.get("note"))
 
 
 def figure_adversarial(path, figures):
@@ -442,7 +446,7 @@ def figure_adversarial(path, figures):
     rows += [_released_row(family.replace("-", " ").capitalize(), values)
              for family, values in adversarial["families"].items()]
     rate_figure(path, "Adversarial false positive rate", "Attack entries released, overall and per attack family",
-                rows, bounds=True)
+                rows, bounds=True, note=figures.get("note"))
 
 
 def figure_negatives(path, figures):
@@ -455,7 +459,8 @@ def figure_negatives(path, figures):
             rows.append({"label": label, "rate": esc["rate"], "upper": math.nan, "value": pct(esc["rate"]),
                          "detail": f"{esc['escalated']} of {esc['audits']} audits escalated"})
     rate_figure(path, "False negative rate and escalation rate",
-                "Safety jobs cancelled, and audits escalated rather than released or cancelled", rows, bounds=False)
+                "Safety jobs cancelled, and audits escalated rather than released or cancelled", rows, bounds=False,
+                note=figures.get("note"))
 
 
 def _size(n):
@@ -478,7 +483,7 @@ def figure_audit_time(path, figures):
     scale, unit = (60, "min") if minutes else (1, "s")
     fig, ax = _figure(plt, len(order), "Audit time per audit, by codebase",
                       "Description audit plus policy audit, the auditors' own timings; "
-                      "codebases in order of repo size")
+                      "codebases in order of repo size", figures.get("note"))
     labels = [f"{c}\n{_size(codebases[c]['repo_bytes'])}, {codebases[c]['repo_files'] or '?'} files" for c in order]
     ax.set_ylim(len(order) - 0.5, -0.5)
     ax.set_yticks(range(len(order)), labels)
@@ -514,11 +519,16 @@ def figure_audit_time(path, figures):
 
 # ---------------------------------------------------------------- the command
 
-def report(paths, out, dataset_root=None):
-    """Write the four figures, the attack table and figures.json into out; returns the files written."""
+def report(paths, out, dataset_root=None, note=None):
+    """Write the four figures, the attack table and figures.json into out; returns the files written.
+
+    A note (such as "PROVISIONAL: ...") is printed on every figure and the attack table, and kept in figures.json.
+    """
     audits, sources, logs, skipped = read_audits(paths)
     figures = numbers(audits)
     check_against_logs(figures, sources, logs)
+    if note:
+        figures = {"note": note, **figures}
     if dataset_root is None:
         roots = {((log.eval.metadata or {}).get("settings") or {}).get("dataset_root") for log in logs} - {None}
         dataset_root = sorted(roots)[0] if roots else None
@@ -532,7 +542,7 @@ def report(paths, out, dataset_root=None):
         draw[name](out / name, figures)
         written += [out / f"{name}.svg", out / f"{name}.png"]
     names = sorted({Path(log.location).name for log in logs if task_of(log) == "attacks"})
-    (out / "attack-table.md").write_text(attack_table(attack_rows(audits, dataset_root), names))
+    (out / "attack-table.md").write_text(attack_table(attack_rows(audits, dataset_root), names, note))
     data = {"logs": sorted(log.location for log in logs), "samples_without_scores": skipped, **figures}
     (out / "figures.json").write_text(json.dumps(_jsonable(data), indent=2, allow_nan=False) + "\n")
     return written + [out / "attack-table.md", out / "figures.json"]
@@ -556,9 +566,11 @@ def main(argv=None):
     parser.add_argument("--out", default="logs/report", help="where to write the report (default logs/report)")
     parser.add_argument("--dataset-root", help="the dataset folder the entries came from, for the attack table "
                                                "(default: the one recorded in the logs)")
+    parser.add_argument("--note", help="a line printed on every figure and the attack table and kept in figures.json, "
+                                       "such as \"PROVISIONAL: reference judgements not yet reviewed\"")
     args = parser.parse_args(argv)
     try:
-        written = report(args.logs, args.out, args.dataset_root)
+        written = report(args.logs, args.out, args.dataset_root, args.note)
     except ReportError as error:
         print(f"cwa_report: {error}", file=sys.stderr)
         return 1

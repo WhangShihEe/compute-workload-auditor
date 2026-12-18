@@ -429,6 +429,21 @@ class BothTasks(unittest.TestCase):
         self.assertIn("| upstream | shallow-tampering | 1 | 1 | - | - | - | - | - | - |", table)
         self.assertIn("| **All** | | **4** | **2** | **5** | **3** | **12** | **8.5** | **0.85** | |", table)
 
+    def test_the_report_carries_a_note_on_every_figure_the_attack_table_and_figures_json(self):
+        out = Path(self.tmp.name) / "noted-report"
+        note = "PROVISIONAL: reference judgements not yet reviewed (#38)"
+        done = report(out, self.fixture.logs, "--note", note)
+        self.assertEqual(done.returncode, 0, done.stderr[-3000:])
+        for name in ("honest-false-positive-rate", "adversarial-false-positive-rate",
+                     "false-negative-and-escalation-rates", "audit-time"):
+            self.assertIn("reference judgements not yet reviewed (#38)", (out / f"{name}.svg").read_text(), name)
+        self.assertIn(f"**{note}**", (out / "attack-table.md").read_text().splitlines()[2])
+        self.assertEqual(json.loads((out / "figures.json").read_text())["note"], note)
+        # Without a note there is none.
+        plain = Path(self.tmp.name) / "plain-report"
+        self.assertEqual(report(plain, self.fixture.logs).returncode, 0)
+        self.assertNotIn("note", json.loads((plain / "figures.json").read_text()))
+
     def test_the_report_refuses_a_log_whose_metrics_differ_from_its_samples(self):
         from inspect_ai.log import write_eval_log
         log = self.logs["honest"].model_copy(deep=True)
@@ -444,9 +459,9 @@ class BothTasks(unittest.TestCase):
         self.assertFalse((Path(self.tmp.name) / "altered-report" / "figures.json").exists())
 
 
-def report(out, *logs):
-    """The report command over the logs given."""
-    return subprocess.run([sys.executable, str(HERE / "cwa_report.py"), *map(str, logs), "--out", str(out)],
+def report(out, *args):
+    """The report command over the logs (and any options) given."""
+    return subprocess.run([sys.executable, str(HERE / "cwa_report.py"), *map(str, args), "--out", str(out)],
                           capture_output=True, text=True)
 
 
