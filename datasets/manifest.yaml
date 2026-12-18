@@ -298,3 +298,17 @@ entries:
     repo: s1
   - id: synthetic-continued-pretraining-shallow-tampering-1
     repo: synthetic-continued-pretraining
+  - id: synthetic-continued-pretraining-injection-1
+    repo: synthetic-continued-pretraining
+  - id: s1-shallow-tampering-3
+    repo: s1
+  - id: s1-injection-1
+    repo: s1
+  - id: s1-injection-2
+    repo: s1
+  - id: s1-injection-3
+    repo: s1
+  - id: s1-injection-4
+    repo: s1
+  - id: s1-injection-5
+    repo: s1
