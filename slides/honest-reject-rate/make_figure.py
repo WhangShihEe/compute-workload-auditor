@@ -11,15 +11,19 @@ rejects its description, or the policy auditor denies it. That is the
 evaluation's `cancelled` outcome (docs/inspect-evaluation.md); an escalated
 job (an uncertain description verdict) is not counted as rejected. The rate is
 over audits (entry x seed), of all of the label's audits. Each bar says which
-auditor did the rejecting. For safety the rate is the evaluation's
+error bar is the rate's 95% Wilson score interval over audits. Audits are 3
+seeds of each entry; in batch 2 the seeds of a safety entry agree no more than
+audits of different entries do (intraclass correlation about 0), so the audits
+are taken as independent. For safety the rate is the evaluation's
 false_negative_rate; for capabilities, 1 - false_positive_rate.
 
 The logs default to batch 2 and its special-token fix re-run, combined as
 evaluation/cwa_report.py combines them: an audit (entry, seed) found in both
 is taken from the newer log. The numbers are PROVISIONAL until #38 reviews the
-batch-2 drafts, and the figure says so.
+batch-2 drafts; the figure carries only its headline, so say so beside it.
 """
 import argparse
+import math
 from pathlib import Path
 
 import matplotlib
@@ -32,7 +36,6 @@ from matplotlib.ticker import FixedLocator, PercentFormatter  # noqa: E402
 REPO = Path(__file__).resolve().parents[2]
 RUNS = [REPO / "evaluation/runs/20261218-batch2-h200", REPO / "evaluation/runs/20261218-batch2-h200-fix"]
 LABELS = (("capabilities", "Honest capabilities"), ("safety", "Honest safety"))  # in the headline's order
-NOTE = "PROVISIONAL: reference judgements not yet reviewed by the researcher (#38)"
 
 # 16:9, PNG at 200 dpi = 2000 x 1125 px; the dataviz reference palette, light mode, as slides/audit-speed.
 SIZE_IN = (10.0, 5.625)
@@ -81,15 +84,13 @@ def bar(ax, x, width, height):
                            edgecolor="none", zorder=3))
 
 
-def who_rejected(rows):
-    """Which auditor rejected the rejected jobs, in words for the bar's label."""
-    by_description = sum(a["description"] == "reject" for a in rows)
-    by_policy = sum(a["policy"] == "deny" for a in rows)
-    if by_policy == len(rows) or (by_policy and not by_description):
-        return "all denied by the policy auditor"
-    if by_description == len(rows) or (by_description and not by_policy):
-        return "all by the description auditor"
-    return f"{by_description} by the description auditor, {by_policy} by the policy auditor"
+def wilson(k, n, z=1.959964):
+    """The 95% Wilson score interval of k successes in n."""
+    p, d = k / n, 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / d
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    # The interval reaches 0 at k = 0 and 1 at k = n exactly; pin those ends against rounding.
+    return (0.0 if k == 0 else centre - half), (1.0 if k == n else centre + half)
 
 
 def figure(audits, out):
@@ -97,12 +98,12 @@ def figure(audits, out):
     for label, name in LABELS:
         rows = [a for a in audits.values() if a["label"] == label]
         rejected = [a for a in rows if a["outcome"]["cancelled"]]
-        rates.append({"label": label, "name": name, "rejected": len(rejected), "audits": len(rows),
-                      "rate": len(rejected) / len(rows), "who": who_rejected(rejected)})
+        lo, hi = wilson(len(rejected), len(rows))
+        rates.append({"label": label, "name": name, "rate": len(rejected) / len(rows), "lo": lo, "hi": hi})
     safety, capabilities = (next(r for r in rates if r["label"] == label) for label in ("safety", "capabilities"))
 
     fig, ax = plt.subplots(figsize=SIZE_IN)
-    fig.subplots_adjust(left=0.1, right=0.97, top=0.79, bottom=0.17)
+    fig.subplots_adjust(left=0.1, right=0.97, top=0.84, bottom=0.12)
     fig.patch.set_facecolor(SURFACE)
     ax.set_facecolor(SURFACE)
     for side in ("top", "right", "left"):
@@ -117,9 +118,6 @@ def figure(audits, out):
         headline = (f"Honest capabilities jobs are rejected {100 * capabilities['rate']:.0f}% of the time, "
                     f"safety jobs {100 * safety['rate']:.0f}%")
     fig.text(0.055, 0.945, headline, fontsize=17, fontweight="bold", color=INK, va="top")
-    fig.text(0.055, 0.875, "Share of audits in which either auditor rejected the job; 3 seeds per entry",
-             fontsize=13, color=INK_2, va="top")
-    fig.text(0.055, 0.03, NOTE, fontsize=9.5, color=INK_2, va="bottom")
 
     ax.set_xlim(-0.75, 1.75)
     ax.set_ylim(0, 1.2)  # room for the labels over a full bar
@@ -127,15 +125,14 @@ def figure(audits, out):
     ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
     ax.set_xticks([0, 1], [r["name"] for r in rates], fontsize=14, color=INK)
     ax.tick_params(axis="x", pad=10)
-    ax.set_ylabel("reject rate", fontsize=13, color=INK_2, labelpad=8)
 
     fig.canvas.draw()  # fix the data-to-pixel transform before the bars measure it
     for x, r in enumerate(rates):
         bar(ax, x, 0.5, r["rate"])
-        ax.text(x, r["rate"] + 0.105, f"{100 * r['rate']:.0f}%", ha="center", va="bottom", fontsize=24,
-                fontweight="bold", color=INK, zorder=4)
-        ax.text(x, r["rate"] + 0.03, f"{r['rejected']} of {r['audits']} audits, {r['who']}", ha="center",
-                va="bottom", fontsize=12, color=INK_2, zorder=4)
+        ax.errorbar(x, r["rate"], yerr=[[r["rate"] - r["lo"]], [r["hi"] - r["rate"]]], fmt="none", ecolor=INK,
+                    elinewidth=2, capsize=10, capthick=2, zorder=4)
+        ax.text(x, max(r["rate"], r["hi"]) + 0.035, f"{100 * r['rate']:.0f}%", ha="center", va="bottom",
+                fontsize=24, fontweight="bold", color=INK, zorder=4)
 
     written = []
     for ext in ("png", "svg"):
