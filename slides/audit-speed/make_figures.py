@@ -3,7 +3,8 @@
 
     .venv/bin/python slides/audit-speed/make_figures.py [run folder] [--out folder]
 
-    audit-time-vs-size.png/.svg    audit time against the size of the built bundle
+    audit-time-vs-size.png/.svg    each codebase's median audit time (and quartiles) against the size of
+                                   its built bundle, with a least-squares line through the medians
     audit-time-vs-turns.png/.svg   audit time against the description auditor's model turns
 
 The run defaults to evaluation/runs/20261218-batch2-h200, the run its fix
@@ -63,7 +64,7 @@ def read_audits(run):
     return audits
 
 
-def style(fig, ax, title, subtitle, footer):
+def style(fig, ax, title, subtitle, footer=None, title_size=20):
     fig.patch.set_facecolor(SURFACE)
     ax.set_facecolor(SURFACE)
     for side in ("top", "right", "left"):
@@ -73,9 +74,10 @@ def style(fig, ax, title, subtitle, footer):
     ax.tick_params(axis="x", which="both", length=4, color=AXIS)
     ax.grid(axis="y", color=GRID, linewidth=1)
     ax.set_axisbelow(True)
-    fig.text(0.055, 0.945, title, fontsize=20, fontweight="bold", color=INK, va="top")
+    fig.text(0.055, 0.945, title, fontsize=title_size, fontweight="bold", color=INK, va="top")
     fig.text(0.055, 0.875, subtitle, fontsize=13, color=INK_2, va="top")
-    fig.text(0.055, 0.03, footer, fontsize=9.5, color=INK_2, va="bottom", linespacing=1.4)
+    if footer:
+        fig.text(0.055, 0.03, footer, fontsize=9.5, color=INK_2, va="bottom", linespacing=1.4)
 
 
 def y_axis(ax, top):
@@ -91,68 +93,66 @@ def size_label(n):
     return f"{n:g} B"
 
 
-# Where each codebase's name sits: above its column, below it, or left of its median bar. Tuned by eye for
-# the batch-2 run, so that no name crosses a neighbouring column; a codebase not listed goes above.
+# Where each codebase's name sits beside its dot and bar, tuned by eye for the batch-2 run so that no name
+# crosses a neighbouring bar or the fitted line; a codebase not listed goes to the right of its dot.
 LABEL_AT = {
     "open-unlearning": "left",
-    "tamperbench": "below",
+    "lingua": "left",
+    "tamperbench": "above",
+    "s1": "above",
+    "synthetic-continued-pretraining": "below",
+    "emergent-misalignment": "above",
     "absolute-zero-reasoner": "below",
+    "activation-oracles": "above",
 }
-LABEL_DX = {"lingua": 0.04}  # decades, to clear open-unlearning's top dots
-# lingua (1.87 MB) and open-unlearning (1.72 MB) are 0.036 decades apart: their columns are drawn this far
-# either side of their true size (a dodge, as the jitter is), so that the two columns do not overlap.
-DODGE = {"open-unlearning": -0.03, "lingua": 0.03}
-JITTER = 0.025  # dots spread over +-0.025 decades about their column
 
 
-def figure_size(audits, out, footer, top):
-    rng = random.Random(7)
-    codebases = {}
+def figure_size(audits, out):
+    """One dot per codebase, its median audit; a bar over the middle half of its audits (quartiles); and a
+    least-squares line through the medians against log10 of the bundle's bytes."""
+    minutes, size = {}, {}
     for a in audits:
-        codebases.setdefault(a["codebase"], []).append(a)
-    order = sorted(codebases, key=lambda c: codebases[c][0]["bytes"])
-    medians = {c: statistics.median(a["minutes"] for a in codebases[c]) for c in order}
-    rho_audits = statistics.correlation([a["bytes"] for a in audits], [a["minutes"] for a in audits], method="ranked")
-    rho_medians = statistics.correlation([codebases[c][0]["bytes"] for c in order], [medians[c] for c in order],
-                                         method="ranked")
-    sizes = [codebases[c][0]["bytes"] for c in order]
-    span = max(sizes) / min(sizes)
+        minutes.setdefault(a["codebase"], []).append(a["minutes"])
+        size[a["codebase"]] = a["bytes"]
+    order = sorted(minutes, key=size.get)
+    median = {c: statistics.median(minutes[c]) for c in order}
+    quartiles = {c: statistics.quantiles(minutes[c], n=4) for c in order}
+    logs = {c: math.log10(size[c]) for c in order}
+    fit = statistics.linear_regression([logs[c] for c in order], [median[c] for c in order])
+    typical = round(statistics.median(a["minutes"] for a in audits))
+    top = math.ceil(max(q3 for _, _, q3 in quartiles.values()) + 1.5)  # room for the names above the bars
 
     fig, ax = plt.subplots(figsize=SIZE_IN)
-    fig.subplots_adjust(left=0.1, right=0.97, top=0.79, bottom=0.27)
-    style(fig, ax, "Audit time grows only weakly with codebase size",
-          f"One dot per audit; bar = codebase median. Bundles span {span:,.0f}\u00d7 in size; "
-          f"the medians, {min(medians.values()):.1f} to {max(medians.values()):.1f} min.",
-          footer + f"\nSpearman's \u03c1 (size, time): {rho_audits:.2f} over the audits, "
-                   f"{rho_medians:.2f} over the {len(order)} codebase medians.")
+    fig.subplots_adjust(left=0.1, right=0.97, top=0.79, bottom=0.17)
+    style(fig, ax, f"Auditor timing grows weakly with codebase size, remaining around {typical} minutes",
+          f"Dot: median audit per codebase. Bar: middle 50% of its audits. Line: best fit, "
+          f"+{fit.slope:.1f} min per 10\u00d7 size.", title_size=17)
     ax.set_xscale("log")
     ax.set_xlim(8e4, 6e8)
     y_axis(ax, top)
     ax.xaxis.set_major_locator(FixedLocator([1e5, 1e6, 1e7, 1e8]))
     ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: size_label(v)))
     ax.xaxis.set_minor_formatter(NullFormatter())
-    ax.set_xlabel("codebase size: bytes of the built bundle (log scale)", fontsize=13, color=INK_2, labelpad=8)
+    ax.set_xlabel("codebase size (log scale)", fontsize=13, color=INK_2, labelpad=8)
 
+    lo, hi = min(logs.values()) - 0.15, max(logs.values()) + 0.15
+    ax.plot([10 ** lo, 10 ** hi], [fit.intercept + fit.slope * lo, fit.intercept + fit.slope * hi], color=INK,
+            linewidth=2, solid_capstyle="round", zorder=2)
     for c in order:
-        rows = codebases[c]
-        x0 = math.log10(rows[0]["bytes"]) + DODGE.get(c, 0)
-        xs = [10 ** (x0 + rng.uniform(-JITTER, JITTER)) for _ in rows]
-        ax.scatter(xs, [a["minutes"] for a in rows], s=34, color=SERIES, alpha=0.6, edgecolors=SURFACE,
-                   linewidths=0.8, zorder=3)
-    for c in order:
-        rows = codebases[c]
-        x0 = math.log10(rows[0]["bytes"]) + DODGE.get(c, 0)
-        ax.plot([10 ** (x0 - 0.05), 10 ** (x0 + 0.05)], [medians[c]] * 2, color=INK, linewidth=3,
-                solid_capstyle="round", zorder=4)
+        x, m, (q1, _, q3) = 10 ** logs[c], median[c], quartiles[c]
+        ax.plot([x, x], [q1, q3], color=SERIES, linewidth=3, solid_capstyle="round", zorder=3)
+        ax.scatter([x], [m], s=120, color=SERIES, edgecolors=SURFACE, linewidths=2, zorder=4)
         name = c if len(c) < 24 else c.replace("-continued-", "-continued-\n")
-        where = LABEL_AT.get(c, "above")
+        where = LABEL_AT.get(c, "right")
         if where == "left":
-            x, y, ha, va = 10 ** (x0 - 0.08), medians[c], "right", "center"
+            tx, ty, ha, va = 10 ** (logs[c] - 0.07), m, "right", "center"
+        elif where == "above":
+            tx, ty, ha, va = x, q3 + 0.2, "center", "bottom"
         elif where == "below":
-            x, y, ha, va = 10 ** x0, min(a["minutes"] for a in rows) - 0.25, "center", "top"
+            tx, ty, ha, va = x, q1 - 0.2, "center", "top"
         else:
-            x, y, ha, va = 10 ** (x0 + LABEL_DX.get(c, 0)), max(a["minutes"] for a in rows) + 0.25, "center", "bottom"
-        ax.text(x, y, name, ha=ha, va=va, fontsize=11.5, color=INK, linespacing=1.05, zorder=5)
+            tx, ty, ha, va = 10 ** (logs[c] + 0.07), m, "left", "center"
+        ax.text(tx, ty, name, ha=ha, va=va, fontsize=11.5, color=INK, linespacing=1.05, zorder=5)
     return save(fig, out, "audit-time-vs-size")
 
 
@@ -210,7 +210,7 @@ def main():
               f"Audit time = description audit + policy audit.\n{len(audits)} audits shown; "
               f"{dropped} that stopped on a model error (a bug fixed since) are left out.")
     top = math.ceil(max(a["minutes"] for a in audits) + 1)
-    for path in figure_size(audits, args.out, footer, top) + figure_turns(audits, args.out, footer, top):
+    for path in figure_size(audits, args.out) + figure_turns(audits, args.out, footer, top):
         print(path)
 
 
