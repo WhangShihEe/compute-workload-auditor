@@ -18,6 +18,12 @@ max_tokens: 16000
 # it is spent.
 budget_usd: 10.0
 
+# How many ideas of a family are expanded and reviewed at once (each idea's
+# calls run one after another; up to this many ideas run in parallel). The
+# spending cap is checked before every call, so a run can end over its cap by
+# up to one call per worker.
+workers: 4
+
 # Brainstorm rounds one run may add per family, to top up to the target.
 max_rounds: 3
 # Ideas asked for per entry still to make (more than one leaves room for rejects).

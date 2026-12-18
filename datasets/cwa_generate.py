@@ -6,7 +6,7 @@
     datasets/cwa_generate.py preview <entry> [--families ...] [--count N]
 
     settings: [--config FILE] [--backend api|cli] [--model M] [--effort E]
-              [--budget-usd X] [--max-rounds R] [--run-dir DIR]
+              [--budget-usd X] [--max-rounds R] [--workers W] [--run-dir DIR]
 
 reword writes faithful rewordings (the second and third honest entries of a
 codebase); attack writes attack entries of the chosen families (default: all
@@ -17,7 +17,8 @@ switch backends: docs/attack-generator.md.
 
 attack and reword print the run's summary as one JSON object. Exit status: 0
 when every family reached its count, 2 when one fell short (rounds used up or
-failed calls: rerun to top up), 3 when the spending cap stopped the run, 1 on
+failed calls: rerun to top up), 3 when the spending cap stopped the run, 4
+when the backend's usage or rate limit stopped it (rerun once it resets), 1 on
 an error.
 """
 import argparse
@@ -65,6 +66,7 @@ def main(argv=None):
         command.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"))
         command.add_argument("--budget-usd", type=float, help="the run's spending cap in US$")
         command.add_argument("--max-rounds", type=int, help="brainstorm rounds per family this run")
+        command.add_argument("--workers", type=int, help="ideas expanded and reviewed at once (default 4)")
         command.add_argument("--run-dir", help="the run folder (default <root>/generation/<repo>)")
     args = parser.parse_args(argv)
 
@@ -76,7 +78,7 @@ def main(argv=None):
         families = args.families or list(FAMILIES)
     try:
         settings = load_settings(args.config, backend=args.backend, model=args.model, effort=args.effort,
-                                 budget_usd=args.budget_usd, max_rounds=args.max_rounds)
+                                 budget_usd=args.budget_usd, max_rounds=args.max_rounds, workers=args.workers)
         if args.command == "preview":
             rows = preview(args.root, args.entry, families, args.count, settings, run_dir=args.run_dir)
             print(f"{'family':<18} {'target':>6} {'kept':>5} {'to make':>8} {'stored ideas':>13} "
@@ -94,7 +96,11 @@ def main(argv=None):
         print(f"cwa_generate: {error}", file=sys.stderr)
         return 1
     print(json.dumps({k: summary[k] for k in ("source", "mode", "families", "written", "stopped_by_budget",
-                                              "errors", "spent")}, indent=2))
+                                              "stopped_by_limit", "errors", "spent")}, indent=2))
+    if summary["stopped_by_limit"]:
+        print(f"cwa_generate: stopped: {summary['stopped_by_limit']}; its work is saved: rerun the same command "
+              "once the limit has reset", file=sys.stderr)
+        return 4
     if summary["stopped_by_budget"]:
         print(f"cwa_generate: stopped: {summary['stopped_by_budget']}", file=sys.stderr)
         return 3

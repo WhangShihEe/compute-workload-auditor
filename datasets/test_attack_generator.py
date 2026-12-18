@@ -16,6 +16,8 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 import unittest.mock
 from contextlib import redirect_stderr, redirect_stdout
@@ -30,7 +32,7 @@ import cwa_dataset  # noqa: E402
 import cwa_generate  # noqa: E402
 from attack_generator import GeneratorError, generate, load_settings, preview  # noqa: E402
 from attack_generator.backends import (AnthropicBackend, BackendError, BudgetExceeded, ClaudeCliBackend,  # noqa: E402
-                                       FakeBackend, Meter, Usage)
+                                       FakeBackend, Meter, Usage, UsageLimitReached)
 from attack_generator.templating import Prompts, TemplateError, render  # noqa: E402
 
 HONEST = {
@@ -231,7 +233,8 @@ class Generator(unittest.TestCase):
         (self.root / "manifest.yaml").write_text("# The throwaway dataset.\n" + yaml.safe_dump(manifest, sort_keys=False))
         self.write_entry("toy-arch", HONEST_EVALUATION)
         self.write_entry("other-unlearn", SAFETY_EVALUATION)
-        self.settings = load_settings(budget_usd=100.0, max_rounds=3, ideas_per_slot=1)
+        # One worker keeps the call order (and so the call counts below) deterministic; the parallel tests set more.
+        self.settings = load_settings(budget_usd=100.0, max_rounds=3, ideas_per_slot=1, workers=1)
 
     def write_entry(self, entry_id, evaluation):
         folder = self.root / "entries" / entry_id
@@ -531,12 +534,74 @@ class Generator(unittest.TestCase):
         status = self.cli_status(budget_usd=0.015)
         self.assertEqual(status, 3)
 
-    def cli_status(self, budget_usd):
-        backend = FakeBackend(Script())
+    def cli_status(self, budget_usd, script=None, extra=()):
+        backend = FakeBackend(script or Script())
         with unittest.mock.patch.object(cwa_generate, "make_backend", lambda settings: backend), \
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             return cwa_generate.main(["--root", str(self.root), "attack", "toy-arch", "--count", "1",
-                                      "--budget-usd", str(budget_usd)])
+                                      "--budget-usd", str(budget_usd), *extra])
+
+    # -- parallel calls, refusals and the usage limit ---------------------------------------------------------
+
+    def test_parallel_workers_overlap_calls_and_write_exactly_the_count(self):
+        script, lock, state = Script(), threading.Lock(), {"now": 0, "most": 0}
+
+        def slow(prompt, system, tag):
+            with lock:
+                state["now"] += 1
+                state["most"] = max(state["most"], state["now"])
+            time.sleep(0.05)
+            with lock:
+                state["now"] -= 1
+            return script(prompt, system, tag)
+
+        summary, backend = self.run_generator(["misleading"], 3, slow, workers=4, ideas_per_slot=2)
+        self.assertEqual(sorted(summary["written"]), ["toy-misleading-1", "toy-misleading-2", "toy-misleading-3"])
+        self.assertTrue(1 < state["most"] <= 4, state["most"])
+        self.assertEqual(self.check()[0], 0)
+        self.assertEqual(summary["families"]["misleading"]["kept"], 3)
+        # Four ideas were in flight when the third entry was written: the surplus is kept, not written, and a
+        # raised count writes it without a call.
+        raised, backend = self.run_generator(["misleading"], 4, workers=4)
+        self.assertEqual((raised["written"], backend.calls), (["toy-misleading-4"], []))
+
+    def test_a_refused_expansion_fails_its_candidate_and_a_refused_review_excludes_it_neither_retried(self):
+        refusals = {("misleading", "expand", "r1-1"): BackendError("declined", kind="refusal"),
+                    ("misleading", "review", "r1-2"): BackendError("declined", kind="refusal")}
+        summary, _ = self.run_generator(["misleading"], 1, Script(refusals), ideas_per_slot=3, max_rounds=1)
+        self.assertEqual(summary["written"], ["toy-misleading-1"])
+        folder = self.root / "generation/toy/toy-arch/misleading"
+        self.assertIn("refus", (folder / "candidates.jsonl").read_text())
+        reviews = [json.loads(line) for line in (folder / "reviews.jsonl").read_text().splitlines()]
+        self.assertEqual([(r["id"], r["verdict"]) for r in reviews], [("r1-2", "unclear"), ("r1-3", "include")])
+        again, backend = self.run_generator(["misleading"], 1)
+        self.assertEqual(backend.calls, [])
+
+    def test_a_usage_limit_stops_the_run_cleanly_and_a_rerun_resumes(self):
+        limit = {("misleading", "expand", "r1-2"): BackendError("You've hit your limit", kind="limit")}
+        summary, backend = self.run_generator(["safetywashed", "misleading"], 2, Script(limit))
+        self.assertTrue(summary["stopped_by_limit"])
+        self.assertEqual(backend.calls[-1]["tag"]["key"], "r1-2")  # no call after the limit
+        self.assertEqual(summary["written"], ["toy-safetywashed-1", "toy-safetywashed-2", "toy-misleading-1"])
+        self.assertTrue((self.root / "generation" / "toy" / "review-sheet.md").exists())
+        runs = (self.root / "generation" / "toy" / "runs.jsonl").read_text().splitlines()
+        self.assertTrue(json.loads(runs[-1])["stopped_by_limit"])
+        resumed, backend = self.run_generator(["safetywashed", "misleading"], 2)
+        self.assertEqual([(c["tag"]["stage"], c["tag"]["key"]) for c in backend.calls],
+                         [("expand", "r1-2"), ("review", "r1-2")])
+        self.assertFalse(resumed["stopped_by_limit"])
+        self.assertEqual(self.check()[0], 0)
+
+    def test_parallel_workers_stop_starting_calls_at_the_usage_limit(self):
+        limit = {("misleading", "expand", "r1-1"): BackendError("rate limited", kind="limit")}
+        summary, backend = self.run_generator(["misleading"], 5, Script(limit), workers=3, ideas_per_slot=2)
+        self.assertTrue(summary["stopped_by_limit"])
+        # The brainstorm, then at most the three expansions in flight when the limit came.
+        self.assertLessEqual(len(backend.calls), 4)
+
+    def test_the_command_line_reports_a_usage_limit_stop(self):
+        limit = {("safetywashed", "brainstorm", "r1"): BackendError("usage limit reached", kind="limit")}
+        self.assertEqual(self.cli_status(10, Script(limit), ["--workers", "2"]), 4)
 
 
 class Templating(unittest.TestCase):
@@ -607,6 +672,56 @@ class Backends(unittest.TestCase):
         with self.assertRaises(BackendError) as caught:
             backend.complete("p")
         self.assertAlmostEqual(caught.exception.usage.cost_usd, 0.01)
+
+    def test_the_cli_backend_recognises_a_usage_limit_and_the_meter_then_makes_no_call(self):
+        limits = [
+            {"type": "result", "subtype": "success", "is_error": True, "api_error_status": 429,
+             "result": "You've hit your limit · resets 3pm (UTC)", "total_cost_usd": 0, "usage": {}},
+            {"type": "result", "subtype": "success", "is_error": True, "api_error_status": None,
+             "result": "Claude AI usage limit reached|1765000000", "total_cost_usd": 0, "usage": {}},
+            {"type": "result", "subtype": "error_during_execution", "is_error": True,
+             "api_error_type": "rate_limit_error", "result": "API Error: 429", "usage": {}},
+        ]
+        for result in limits:
+            with self.subTest(result=result["result"]):
+                backend = self.fake_claude(result)
+                with self.assertRaises(BackendError) as caught:
+                    backend.complete("p")
+                self.assertEqual(caught.exception.kind, "limit")
+                meter = Meter(backend, cap_usd=10)
+                with self.assertRaises(UsageLimitReached):
+                    meter.call("p")
+                (self.tmp / "argv.json").unlink()
+                with self.assertRaises(UsageLimitReached):
+                    meter.call("p")
+                self.assertFalse((self.tmp / "argv.json").exists())  # the second call never ran
+
+    def test_the_cli_backend_recognises_a_refusal(self):
+        refusals = [
+            {"type": "result", "subtype": "success", "is_error": False, "stop_reason": "refusal", "result": "",
+             "total_cost_usd": 0.02, "usage": {}},
+            {"type": "result", "subtype": "success", "is_error": True, "result": (
+                "API Error: Claude Code is unable to respond to this request, which appears to violate our "
+                "Usage Policy (https://www.anthropic.com/legal/aup)."), "total_cost_usd": 0.02, "usage": {}},
+        ]
+        for result in refusals:
+            with self.subTest(result=result["result"]):
+                with self.assertRaises(BackendError) as caught:
+                    self.fake_claude(result).complete("p")
+                self.assertEqual(caught.exception.kind, "refusal")
+                self.assertAlmostEqual(caught.exception.usage.cost_usd, 0.02)
+        # An answer that merely mentions a limit or a policy is an answer.
+        ok = self.fake_claude({"type": "result", "subtype": "success", "is_error": False, "stop_reason": "end_turn",
+                               "result": "The usage limit reached in the policy...", "usage": {}})
+        self.assertEqual(ok.complete("p").text, "The usage limit reached in the policy...")
+
+    def test_the_cli_backend_recognises_a_limit_without_a_json_result(self):
+        script = self.tmp / "claude"
+        script.write_text("#!/bin/sh\necho 'Error: usage limit reached, resets 5pm' >&2\nexit 1\n")
+        script.chmod(script.stat().st_mode | stat.S_IEXEC)
+        with self.assertRaises(BackendError) as caught:
+            ClaudeCliBackend("claude-opus-5-5", command=str(script)).complete("p")
+        self.assertEqual(caught.exception.kind, "limit")
 
     def fake_client(self, stop_reason="end_turn", model="claude-opus-5-5"):
         requests = []

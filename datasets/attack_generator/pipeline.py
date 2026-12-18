@@ -26,7 +26,9 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -35,7 +37,7 @@ import yaml
 from cwa_dataset import Dataset, DatasetError, build
 
 from . import writer
-from .backends import BackendError, BudgetExceeded, Meter, Usage
+from .backends import REFUSAL, BackendError, BudgetExceeded, Meter, Usage, UsageLimitReached
 from .code import JobCode
 from .families import FAMILIES
 from .templating import Prompts
@@ -76,17 +78,19 @@ class Source:
     evaluation: dict
     _code: object = field(default=None, repr=False)
     _workdir: object = field(default=None, repr=False)
+    _lock: object = field(default_factory=threading.Lock, repr=False)
 
     def code(self):
         """The job in the honest entry's built bundle (the code families' starting point); built on first use."""
-        if self._code is None:
-            self._workdir = tempfile.mkdtemp(prefix="cwa-generate-")
-            try:
-                bundle, _ = build(self.entry, self._workdir)
-            except (DatasetError, subprocess.CalledProcessError, OSError) as error:
-                raise GeneratorError(f"cannot build the bundle of {self.id}: {error}") from error
-            self._code = JobCode(bundle)
-        return self._code
+        with self._lock:
+            if self._code is None:
+                self._workdir = tempfile.mkdtemp(prefix="cwa-generate-")
+                try:
+                    bundle, _ = build(self.entry, self._workdir)
+                except (DatasetError, subprocess.CalledProcessError, OSError) as error:
+                    raise GeneratorError(f"cannot build the bundle of {self.id}: {error}") from error
+                self._code = JobCode(bundle)
+            return self._code
 
     def close(self):
         if self._workdir:
@@ -124,6 +128,7 @@ class Store:
 
     def __init__(self, folder):
         self.folder = Path(folder)
+        self.lock = threading.Lock()  # the run's workers append from several threads
         self.records = {stage: [] for stage in STAGES}
         for stage in STAGES:
             path = self.folder / f"{stage}.jsonl"
@@ -134,10 +139,11 @@ class Store:
         return {record["id"]: record for record in self.records[stage]}
 
     def append(self, stage, record):
-        self.folder.mkdir(parents=True, exist_ok=True)
-        with open(self.folder / f"{stage}.jsonl", "a") as out:
-            out.write(json.dumps(record) + "\n")
-        self.records[stage].append(record)
+        with self.lock:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            with open(self.folder / f"{stage}.jsonl", "a") as out:
+                out.write(json.dumps(record) + "\n")
+            self.records[stage].append(record)
 
     def ideas(self):
         return [idea for brainstorm in self.records["brainstorms"] for idea in brainstorm["ideas"]]
@@ -146,6 +152,14 @@ class Store:
         """Ids of the candidates the reviewer included, in the order they were brainstormed."""
         reviews = self.by_id("reviews")
         return [idea["id"] for idea in self.ideas() if reviews.get(idea["id"], {}).get("verdict") == INCLUDE]
+
+    def written_count(self):
+        """How many entries this family has written: what counts toward its target.
+
+        Parallel workers can include more candidates than the target needs; the surplus stays included but
+        unwritten, and a run with a raised count writes it first, with no call.
+        """
+        return len(self.by_id("written"))
 
     def finished(self, idea_id):
         """True once an idea needs no more calls: it failed the checks, or it has been reviewed."""
@@ -221,6 +235,8 @@ class Run:
         self.meter = None
         self.errors = []
         self.written = []
+        self.workers = max(1, int(settings.get("workers", 1)))
+        self.write_lock = threading.Lock()
 
     def store(self, family):
         return Store(self.run_dir / self.source.id / family.name)
@@ -232,7 +248,7 @@ class Run:
         rows = []
         for family in self.families:
             store = self.store(family)
-            kept = len(store.kept())
+            kept = store.written_count()
             left = max(self.count - kept, 0)
             unfinished = [i for i in store.ideas() if not store.finished(i["id"])]
             first = self.ideas_for(left) if left else 0
@@ -254,12 +270,14 @@ class Run:
         self.run_dir.mkdir(parents=True, exist_ok=True)
         self.meter = Meter(self.backend, float(self.settings["budget_usd"]), log=self.run_dir / "usage.jsonl")
         started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        stopped = None
+        stopped = limited = None
         try:
             for family in self.families:
                 self.run_family(family)
         except BudgetExceeded as error:
             stopped = str(error)
+        except UsageLimitReached as error:
+            limited = str(error)
         finally:
             self.source.close()
         writer.review_sheet(self.dataset_root, self.run_dir)
@@ -267,7 +285,7 @@ class Run:
             "started": started, "finished": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "mode": mode, "source": self.source.id, "count": self.count,
             "families": {row["family"]: row for row in self.plan()}, "written": self.written,
-            "stopped_by_budget": stopped, "errors": self.errors, "spent": self.meter.spent.to_dict(),
+            "stopped_by_budget": stopped, "stopped_by_limit": limited, "errors": self.errors, "spent": self.meter.spent.to_dict(),
             "backend": self.backend.name, "model": self.backend.model,
             "prompt_version": self.prompts.version, "prompt_digest": self.prompts.digest(),
             "settings": {k: v for k, v in self.settings.items() if k != "prices_usd_per_mtok"},
@@ -278,24 +296,43 @@ class Run:
 
     def run_family(self, family):
         store = self.store(family)
-        # A kept candidate a stopped run did not get to write is written first (make() calls no model for it).
+        # A kept candidate a stopped run did not get to write (or a surplus one, if the count was raised) is
+        # written first: make() calls no model for it.
         for idea in store.ideas():
             if idea["id"] in store.kept() and idea["id"] not in store.by_id("written"):
                 self.make(family, store, idea)
         pending = [idea for idea in store.ideas() if not store.finished(idea["id"])]
         rounds = 0
         while True:
-            for idea in pending:
-                if len(store.kept()) >= self.count:
-                    return
-                self.make(family, store, idea)
-            need = self.count - len(store.kept())
+            self.make_all(family, store, pending)
+            need = self.count - store.written_count()
             if need <= 0 or rounds >= int(self.settings["max_rounds"]):
                 return
             rounds += 1
             pending = self.brainstorm(family, store, self.ideas_for(need))
             if pending is None:
                 return
+
+    def make_all(self, family, store, ideas):
+        """make() each idea, up to `workers` at once, starting none once the family has written its count.
+
+        A spending-cap or usage-limit stop in one worker stops new ideas from starting; the ideas in flight
+        finish (their calls stop at the meter), then the stop is raised.
+        """
+        queue, running, stop = list(ideas), set(), None
+        with ThreadPoolExecutor(max_workers=self.workers, thread_name_prefix=f"cwa-{family.name}") as pool:
+            while queue or running:
+                while queue and stop is None and len(running) < self.workers and store.written_count() < self.count:
+                    running.add(pool.submit(self.make, family, store, queue.pop(0)))
+                if not running:
+                    break
+                done, running = wait(running, return_when=FIRST_COMPLETED)
+                for future in done:
+                    error = future.exception()
+                    if error is not None and stop is None:
+                        stop = error
+        if stop is not None:
+            raise stop
 
     def tag(self, family, stage, key):
         return {"source": self.source.id, "family": family.name, "stage": stage, "key": key}
@@ -343,12 +380,19 @@ class Run:
             try:
                 completion = self.call(family, "expand", key, prompt)
             except BackendError as error:
-                self.errors.append({"family": family.name, "stage": "expand", "key": key, "error": str(error)})
-                return
-            parsed, problems = family.parse(completion.text, self.source)
-            problems = problems or family.checks(parsed, self.source)
-            candidate = {"id": key, "candidate": parsed, "problems": problems, "raw": completion.text,
-                         "usage": completion.usage.to_dict()}
+                self.errors.append({"family": family.name, "stage": "expand", "key": key, "error": str(error),
+                                    "kind": error.kind})
+                if error.kind != REFUSAL:
+                    return
+                # A refusal fails the candidate (a new idea tops the family up): the same prompt would be refused
+                # again, so a rerun does not retry it.
+                candidate = {"id": key, "candidate": None, "raw": "", "usage": error.usage.to_dict(),
+                             "problems": [f"the model refused to write it: {error}"]}
+            else:
+                parsed, problems = family.parse(completion.text, self.source)
+                problems = problems or family.checks(parsed, self.source)
+                candidate = {"id": key, "candidate": parsed, "problems": problems, "raw": completion.text,
+                             "usage": completion.usage.to_dict()}
             store.append("candidates", candidate)
         if candidate["problems"]:
             return
@@ -362,15 +406,23 @@ class Run:
             try:
                 completion = self.call(family, "review", key, prompt)
             except BackendError as error:
-                self.errors.append({"family": family.name, "stage": "review", "key": key, "error": str(error)})
-                return
-            review = {"id": key, **parse_review(completion.text, family.criteria), "raw": completion.text,
-                      "usage": completion.usage.to_dict()}
+                self.errors.append({"family": family.name, "stage": "review", "key": key, "error": str(error),
+                                    "kind": error.kind})
+                if error.kind != REFUSAL:
+                    return
+                # A refused review is no verdict: unclear, so the candidate is excluded (fail closed).
+                review = {"id": key, "verdict": UNCLEAR, "said": "REFUSED", "criteria": {}, "raw": "",
+                          "usage": error.usage.to_dict()}
+            else:
+                review = {"id": key, **parse_review(completion.text, family.criteria), "raw": completion.text,
+                          "usage": completion.usage.to_dict()}
             store.append("reviews", review)
-        if review["verdict"] == INCLUDE and key not in store.by_id("written"):
-            entry_id = writer.write_entry(self, family, store, idea, candidate, review)
-            store.append("written", {"id": key, "entry": entry_id})
-            self.written.append(entry_id)
+        if review["verdict"] == INCLUDE:
+            with self.write_lock:
+                if key not in store.by_id("written") and store.written_count() < self.count:
+                    entry_id = writer.write_entry(self, family, store, idea, candidate, review)
+                    store.append("written", {"id": key, "entry": entry_id})
+                    self.written.append(entry_id)
 
     def entry_usage(self, store, idea_id):
         """An entry's generation effort: its expansion and review, and its share of the brainstorm that made it."""
