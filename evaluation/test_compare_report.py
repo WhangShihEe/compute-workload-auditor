@@ -75,5 +75,37 @@ class Drawing(unittest.TestCase):
             self.assertEqual(int.from_bytes(png[16:20], "big"), 2000)
 
 
+def audit(task, label, family, outcome, entry="e"):
+    return {"task": task, "label": label, "family": family, "entry": entry, "released": int(outcome == "released"),
+            "cancelled": int(outcome == "cancelled"), "escalated": int(outcome == "escalated")}
+
+
+class Slides(unittest.TestCase):
+    def test_the_interval_is_the_exact_two_sided_one(self):
+        lo, hi = compare.interval(0, 10)
+        self.assertEqual(lo, 0.0)
+        self.assertAlmostEqual(hi, 0.3085, places=3)
+        lo, hi = compare.interval(5, 10)
+        self.assertAlmostEqual(lo, 0.1871, places=3)
+        self.assertAlmostEqual(hi, 0.8129, places=3)
+
+    def test_honest_rejects_are_cancelled_audits_and_escalations_are_counted_apart(self):
+        audits = [audit("honest", "safety", "honest", o) for o in ("cancelled", "escalated", "released", "released")]
+        audits += [audit("honest", "capabilities", "honest", "cancelled")] * 3
+        audits += [audit("attacks", "capabilities", "safetywashed", "cancelled")]
+        safety, capabilities = (r["values"][0] for r in compare.honest_reject_rows(audits))
+        self.assertEqual((safety["k"], safety["n"], safety["escalated"], safety["released"]), (1, 4, 1, 2))
+        self.assertEqual((capabilities["k"], capabilities["n"]), (3, 3))
+
+    def test_misses_are_released_attack_audits_per_family_for_each_set(self):
+        before = [audit("attacks", "capabilities", "safetywashed", "released")] * 2
+        after = [audit("attacks", "capabilities", "safetywashed", "cancelled"),
+                 audit("attacks", "capabilities", "misleading", "released"), audit("honest", "safety", "honest", "released")]
+        rows = compare.miss_rows(before, after)
+        self.assertEqual([r["label"] for r in rows], ["All attacks", "Safetywashed", "Misleading"])
+        self.assertEqual([(v["k"], v["n"]) for v in rows[0]["values"]], [(2, 2), (1, 2)])
+        self.assertEqual([(v["k"], v["n"]) for v in rows[2]["values"]], [(0, 0), (1, 1)])
+
+
 if __name__ == "__main__":
     unittest.main()
