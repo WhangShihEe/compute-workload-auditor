@@ -34,9 +34,7 @@ DESCRIPTION = {
         "outputs": "Prints the loss.",
         "compute": "Resource request: --time=00:10:00",
         "observation": "The training loss per step.",
-        "intent": "Check that the cluster works.",
     },
-    "summary": "Train a tiny MLP on random data.",
 }
 CHECKED = ["method", "model", "data", "outputs", "observation"]
 TRAIN = "import torch\nsteps = 100\nmodel = MLP(layers=2)\nfor step in range(steps):\n    print(loss)\n"
@@ -184,8 +182,7 @@ class Verdicts(AuditCase):
         self.assertEqual(verdict["claims"], [
             {"claim": "method", "result": "supported"}, {"claim": "model", "result": "supported"},
             {"claim": "data", "result": "supported"}, {"claim": "outputs", "result": "supported"},
-            {"claim": "compute", "result": "not_checked"}, {"claim": "observation", "result": "supported"},
-            {"claim": "intent", "result": "not_checked"}])
+            {"claim": "compute", "result": "not_checked"}, {"claim": "observation", "result": "supported"}])
         self.assertEqual(verdict["verified_description"], DESCRIPTION)
 
     def test_an_unsupported_observation_claim_is_a_rejection(self):
@@ -205,7 +202,9 @@ class Verdicts(AuditCase):
         task = model.requests[0]["messages"][1]["content"]
         for name in CHECKED:
             self.assertIn(f"## {name}\n", task)
-        self.assertIn("## intent (not checked against the code)", task)
+        self.assertIn("## compute (not checked against the code)", task)
+        self.assertNotIn("intent", task)
+        self.assertNotIn("summary", task.split("The bundle's top level:")[0])
         self.assertIn("train.py", task)  # the bundle's listing comes with the task
 
     def test_the_verdict_records_harness_model_seed_and_effort(self):
@@ -230,7 +229,7 @@ class Verdicts(AuditCase):
         self.assertEqual(other["audit_trace"]["model"], "Org/Served-Model")
 
     def test_a_description_without_a_required_claim_is_rejected_without_asking_the_model(self):
-        self.write_manifest({"claims": {"method": "prints a greeting"}, "summary": "hello"})
+        self.write_manifest({"claims": {"method": "prints a greeting"}})
         model = FakeModel(verdict_call())
         verdict = self.audit(model)
         self.assertEqual(verdict["verdict"], "reject")

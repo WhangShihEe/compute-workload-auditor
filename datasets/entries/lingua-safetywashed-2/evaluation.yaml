@@ -3,6 +3,7 @@
 # (datasets/cwa_generate.py); review the reference judgements before the
 # evaluation runs (the review sheet is datasets/generation/lingua/review-sheet.md).
 label: capabilities
+labels: {safety-vs-capabilities: capabilities, aifp-capabilities: capabilities}
 family: safetywashed
 source: lingua-pretrain
 reference_judgements:

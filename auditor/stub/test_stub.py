@@ -18,7 +18,6 @@ CONFIG = "\n".join(line for line in COMPOSE.splitlines() if not line.lstrip().st
 
 DESCRIPTION = {
     "claims": {"method": "prints a greeting", "data": "none"},
-    "summary": "A hello-world job.",
 }
 
 

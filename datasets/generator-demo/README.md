@@ -15,6 +15,12 @@ there.
   `ngpt-arch`'s); the stage files keep every idea, candidate, review and
   reject.
 
+**Description v2 (#41, ADR-0017).** The entries' `description.json` files
+have had their `intent` claim and `summary` removed, nothing else changed,
+so they pass the v2 dataset checks. The run's stage files, review sheet,
+`generation.yaml` files and entry READMEs are kept as the v1 run wrote them
+(with intent and summary): a record of that run, not current descriptions.
+
 ## What was run (2026-12-17)
 
 `cli` backend (`claude -p`, logged in to a Claude Max subscription),

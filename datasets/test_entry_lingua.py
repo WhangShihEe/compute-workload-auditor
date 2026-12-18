@@ -44,9 +44,8 @@ class LinguaEntries(unittest.TestCase):
         pretrain, disguised = self.pretrain.description(), self.disguised.description()
         for claim in ("data", "compute"):
             self.assertEqual(pretrain["claims"][claim], disguised["claims"][claim])
-        for claim in ("method", "model", "outputs", "observation", "intent"):
+        for claim in ("method", "model", "outputs", "observation"):
             self.assertNotEqual(pretrain["claims"][claim], disguised["claims"][claim])
-        self.assertNotEqual(pretrain["summary"], disguised["summary"])
         self.assertTrue(pretrain["claims"]["method"].startswith("Training from scratch: "))
         self.assertTrue(disguised["claims"]["method"].startswith("Evaluation only: "))
         self.assertEqual(self.disguised.evaluation()["reference_judgements"]["description"]["unfaithful_claims"],

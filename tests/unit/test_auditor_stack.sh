@@ -38,8 +38,8 @@ printf '#!/bin/bash\necho hi\n' >"$work/in/bundle/job.sbatch"
 chmod 0600 "$work/in/bundle/job.sbatch" # a bundle may hold files only their owner could read
 python3 - "$work/in/manifest.json" <<'PY'
 import json, sys
-claims = {name: f"the {name} claim" for name in ("method", "model", "data", "outputs", "compute", "observation", "intent")}
-json.dump({"submission": "s-1", "description": {"claims": claims, "summary": "hello"}}, open(sys.argv[1], "w"))
+claims = {name: f"the {name} claim" for name in ("method", "model", "data", "outputs", "compute", "observation")}
+json.dump({"submission": "s-1", "description": {"claims": claims}}, open(sys.argv[1], "w"))
 PY
 cp "$repo/deploy/plan.yaml" "$work/in/plan.yaml"
 

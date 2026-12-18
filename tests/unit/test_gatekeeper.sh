@@ -82,7 +82,7 @@ pass() {
     : >"$work/actions"
     if [ "${HOLD_RECORDED:-yes}" = yes ]; then # what cwa-submit wrote
         printf '%s\n' \
-            '{"ts":"t","submission":"sub-7","event":"sealed","bundle_digest":"d","description":{"summary":"trains a \"small\" model","event":"escalated"}}' \
+            '{"ts":"t","submission":"sub-7","event":"sealed","bundle_digest":"d","description":{"claims":"trains a \"small\" model","event":"escalated"}}' \
             '{"ts":"t","submission":"sub-7","event":"held","bundle_digest":"d","job_id":7}' >"$work/events/sub-7.jsonl"
     fi
     printf '%s\n' "7|0|${PARTITION:-cpu}|bundle=sha256:$hex submission=sub-7" "8|4294901759|cpu|bundle=sha256:$hex submission=sub-8" "9|0|cpu|(null)" \
@@ -113,9 +113,9 @@ CWA_AUDITOR_CMD=fake-auditor pass approve
 check "approve releases the held job and nothing else" [ "$(actions)" = "scontrol release 7;" ]
 check "approve is logged as audit started, verdict, released" [ "$(events)" = "audit_started verdict released" ]
 check "the auditor is handed the submitted description in the manifest" \
-    [ "$(python3 -c 'import json,sys; m = json.load(open(sys.argv[1])); print(m["submission"], m["job_id"], m["description"]["summary"])' "$work/manifest.json")" = 'sub-7 7 trains a "small" model' ]
+    [ "$(python3 -c 'import json,sys; m = json.load(open(sys.argv[1])); print(m["submission"], m["job_id"], m["description"]["claims"])' "$work/manifest.json")" = 'sub-7 7 trains a "small" model' ]
 check "the verdict event carries the verified description" \
-    [ "$(verdict_event verified_description)" = '{"summary": "trains a \"small\" model", "event": "escalated"}' ]
+    [ "$(verdict_event verified_description)" = '{"claims": "trains a \"small\" model", "event": "escalated"}' ]
 check "the verdict event carries the result for each claim" \
     [ "$(verdict_event claims)" = '[{"claim": "method", "result": "supported"}]' ]
 check "the audit trace is kept out of the event log" bash -c "! grep -q SECRET-CODE-QUOTE '$work/events/sub-7.jsonl'"
@@ -190,7 +190,7 @@ check "with no unaudited partition named, the smoke partition is audited too" [ 
 # The policy stage (ADR-0012): after an approve, the policy auditor must allow too.
 policy_seen="$work/policy-seen"
 policy_pass() { # policy_pass DECISION [VERDICT] : a pass with the fake policy auditor set to DECISION
-    FAKE_POLICY=$1 FAKE_POLICY_SEEN=$policy_seen FAKE_VERIFIED='{"summary":"as verified","claims":{"intent":"safety"}}' \
+    FAKE_POLICY=$1 FAKE_POLICY_SEEN=$policy_seen FAKE_VERIFIED='{"claims":{"method":"as verified","observation":"safety"}}' \
         CWA_POLICY_CMD=fake-policy CWA_AUDITOR_CMD=fake-auditor pass "${2:-approve}"
 }
 policy_event() { # policy_event EVENT FIELD : one field of sub-7's policy-stage event, as JSON
@@ -209,7 +209,7 @@ check "the stages are named description, then policy" \
 check "the policy verdict is allow, with its model, seed and time taken" \
     [ "$(policy_event verdict verdict) $(policy_event verdict model) $(policy_event verdict seed) $(policy_event verdict time_taken_s) $(policy_event verdict attempt)" = '"allow" "Fake/Model" 17 1.5 1' ]
 check "the policy auditor is given only the verified description" \
-    [ "$(cd "$policy_seen" && find . -type f | sort | tr '\n' ' ')$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), sort_keys=True))' "$policy_seen/description.json")" = './description.json {"claims": {"intent": "safety"}, "summary": "as verified"}' ]
+    [ "$(cd "$policy_seen" && find . -type f | sort | tr '\n' ' ')$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), sort_keys=True))' "$policy_seen/description.json")" = './description.json {"claims": {"method": "as verified", "observation": "safety"}}' ]
 check "the policy auditor sees neither the bundle, the manifest nor the description audit trace" \
     bash -c "! grep -rqE 'echo hi|sha256|sub-7|SECRET-CODE-QUOTE|trains a' '$policy_seen'"
 check "the policy audit trace is kept apart, under its own name" \

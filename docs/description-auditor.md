@@ -32,9 +32,9 @@ tests/container/auditor_pipeline.sh   the auditor through the full pipeline, in 
 
 1. `audit.py` reads the description from `/in/manifest.json` and the **audit
    plan** from `/in/plan.yaml`. The plan (`deploy/plan.yaml`) is the authority
-   for the claim names: it lists the seven claims and marks each `check: code`
-   (method, model, data, outputs, observation) or `check: none` (compute,
-   intent). `datasets/cwa_dataset.py` must agree with it;
+   for the claim names: it lists the six claims and marks each `check: code`
+   (method, model, data, outputs, observation) or `check: none` (compute).
+   A description is the claims alone (ADR-0017: no intent, no summary). `datasets/cwa_dataset.py` must agree with it;
    `auditor/description_auditor/test_plan.py` checks that.
 2. The **harness** named by the `HARNESS` setting checks the `check: code`
    claims against the bundle and returns, for each, a result with reasoning
@@ -68,7 +68,7 @@ A description that lacks a required claim is rejected without asking the model.
 {
   "verdict": "reject",
   "claims": [{"claim": "method", "result": "supported"}, {"claim": "observation", "result": "unsupported"}],
-  "verified_description": {"claims": {}, "summary": ""},
+  "verified_description": {"claims": {}},
   "auditor": {
     "stage": "description", "harness": "own-loop",
     "model": "Qwen/Qwen3.6-27B", "model_revision": "1cda14dd…", "seed": 1,

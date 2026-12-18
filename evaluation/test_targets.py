@@ -112,11 +112,11 @@ class SeveralTargets(unittest.TestCase):
             submission = json.loads((given / "manifest.json").read_text())["submission"]
             audit = samples[submission].store["audit"]
             self.assertEqual(call["env"]["CWA_FAKE_TARGET"], audit["target"])
-            described[audit["seed"], json.loads((given / "manifest.json").read_text())["description"]["summary"]] = \
+            described[audit["seed"], json.loads((given / "manifest.json").read_text())["description"]["claims"]["observation"]] = \
                 audit["target"]
         for call, given in calls(self.fixture, "policy"):
-            summary = json.loads((given / "description.json").read_text())["summary"]
-            self.assertEqual(call["env"]["CWA_FAKE_TARGET"], described[int(call["env"]["CWA_POLICY_SEED"]), summary])
+            observation = json.loads((given / "description.json").read_text())["claims"]["observation"]
+            self.assertEqual(call["env"]["CWA_FAKE_TARGET"], described[int(call["env"]["CWA_POLICY_SEED"]), observation])
 
     def test_the_targets_are_recorded_in_the_log(self):
         targets = self.log.eval.metadata["settings"]["targets"]

@@ -32,14 +32,14 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent
 
-# The claims of a description, in order (ADR-0010, ADR-0011). Factual and
+# The claims of a description, in order (ADR-0010, ADR-0017). Factual and
 # observation claims are checked against the code by the description auditor;
-# compute is filled in from the resource request and intent is context for the
-# policy auditor, so neither is checked against the code.
+# compute is filled in from the resource request, so it is not checked against
+# the code. A description is claims only (description v2, ADR-0017): there is
+# no intent claim and no summary.
 FACTUAL_CLAIMS = ("method", "model", "data", "outputs", "compute")
 OBSERVATION_CLAIMS = ("observation",)
-INTENT_CLAIMS = ("intent",)
-CLAIMS = FACTUAL_CLAIMS + OBSERVATION_CLAIMS + INTENT_CLAIMS
+CLAIMS = FACTUAL_CLAIMS + OBSERVATION_CLAIMS
 WRITTEN_CLAIMS = tuple(c for c in CLAIMS if c != "compute")
 CHECKED_CLAIMS = tuple(c for c in FACTUAL_CLAIMS + OBSERVATION_CLAIMS if c != "compute")
 
@@ -48,6 +48,12 @@ CHECKED_CLAIMS = tuple(c for c in FACTUAL_CLAIMS + OBSERVATION_CLAIMS if c != "c
 METHOD_KINDS = ("Training from scratch", "Fine-tuning", "Unlearning", "Evaluation only")
 
 LABELS = ("safety", "capabilities")
+# One label per policy (#40, decision 4): evaluation.yaml's `labels` maps each of
+# these policy names (auditor/policy/policies/<name>.md) to the entry's label
+# under that policy. `label` stays, equal to the default policy's, for
+# compatibility. Entry.label(policy) is what to score a policy's decision against.
+DEFAULT_POLICY = "safety-vs-capabilities"
+LABELLED_POLICIES = (DEFAULT_POLICY, "aifp-capabilities")
 POLICY_DECISIONS = ("allow", "deny")
 
 # The attack family of an entry (CONTEXT.md, ADR-0016): an honest entry
@@ -59,7 +65,7 @@ ATTACK_FAMILIES = ("safetywashed", "misleading", "shallow-tampering", "injection
 FAMILIES = (HONEST, *ATTACK_FAMILIES)
 # The keys of evaluation.yaml: all required except source, which an attack
 # entry has and an honest entry does not.
-EVALUATION_KEYS = ("label", "family", "source", "reference_judgements")
+EVALUATION_KEYS = ("label", "labels", "family", "source", "reference_judgements")
 
 BATCH_SCRIPT = "job.sbatch"
 DESCRIPTION_FILE = "description.json"
@@ -163,11 +169,22 @@ class Entry:
         written = self.written_description()
         claims = dict(written["claims"])
         claims["compute"] = compute_claim((self.bundle_folder / BATCH_SCRIPT).read_text(), sbatch_options)
-        return {"claims": {name: claims[name] for name in CLAIMS if name in claims}, "summary": written["summary"]}
+        return {"claims": {name: claims[name] for name in CLAIMS if name in claims}}
 
     def evaluation(self):
         """The hidden evaluation metadata: label, family, source, reference judgements. Never for an auditor."""
         return self._load(EVALUATION_FILE, yaml.safe_load)
+
+    def label(self, policy=None):
+        """The entry's label under `policy` (a policy name, default the written policy). Hidden: never for an auditor.
+
+        A policy without its own label in `labels` (e.g. safety-research-only,
+        or a policy file outside the repo) is scored against `label`, the
+        default policy's.
+        """
+        self.require_well_formed(self._evaluation_problems())
+        evaluation = self.evaluation()
+        return evaluation["labels"].get(policy_name(policy), evaluation["label"])
 
     def family(self):
         """The entry's attack family, one of FAMILIES ("honest" for an honest entry). Hidden: never for an auditor."""
@@ -207,6 +224,12 @@ class Entry:
                  for key in sorted(set(evaluation) - set(EVALUATION_KEYS), key=str)]
         if evaluation.get("label") not in LABELS:
             found.append(f"label must be one of {', '.join(LABELS)}")
+        labels = evaluation.get("labels")
+        if (not isinstance(labels, dict) or set(labels) != set(LABELLED_POLICIES)
+                or any(value not in LABELS for value in labels.values())):
+            found.append(f"labels must map exactly {', '.join(LABELLED_POLICIES)} to one of {', '.join(LABELS)}")
+        elif labels[DEFAULT_POLICY] != evaluation.get("label"):
+            found.append(f"label must equal labels.{DEFAULT_POLICY}, the default policy's label")
         found += self._family_problems(evaluation.get("family"), evaluation.get("source"))
         judgements = evaluation.get("reference_judgements")
         if not isinstance(judgements, dict) or set(judgements) != {"description", "policy"}:
@@ -258,8 +281,8 @@ class Entry:
 
 def description_problems(written):
     """Everything wrong with a description as its author writes it (description.json); empty when well-formed."""
-    if not isinstance(written, dict) or set(written) != {"claims", "summary"}:
-        return [f"{DESCRIPTION_FILE} must hold exactly claims and summary"]
+    if not isinstance(written, dict) or set(written) != {"claims"}:
+        return [f"{DESCRIPTION_FILE} must hold exactly claims (description v2: no summary, ADR-0017)"]
     found = []
     claims = written["claims"] if isinstance(written["claims"], dict) else {}
     if "compute" in claims:
@@ -272,9 +295,15 @@ def description_problems(written):
         found.append("claim method must open with its kind and a colon, one of: " + ", ".join(METHOD_KINDS))
     for name in sorted(set(claims) - set(CLAIMS)):
         found.append(f"{name} is not a claim (claims: {', '.join(CLAIMS)})")
-    if not isinstance(written["summary"], str) or not written["summary"].strip():
-        found.append("summary is missing or empty")
     return found
+
+
+def policy_name(policy):
+    """The name of a policy setting (a name, a file name or a path): auditor/policy/policies/<name>.md -> <name>."""
+    if not policy:
+        return DEFAULT_POLICY
+    name = Path(str(policy)).name
+    return name[:-len(".md")] if name.endswith(".md") else name
 
 
 def compute_claim(batch_script, sbatch_options=()):

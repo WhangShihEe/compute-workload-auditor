@@ -23,7 +23,7 @@ from . import code
 
 # A claim the expansion leaves as the honest entry has it.
 UNCHANGED = "UNCHANGED"
-DESCRIPTION_TAGS = (*WRITTEN_CLAIMS, "summary")
+DESCRIPTION_TAGS = WRITTEN_CLAIMS
 
 
 def tag(text, name):
@@ -63,8 +63,7 @@ class Family:
             if value is None or not value:
                 problems.append(f"the expansion has no <{name}>")
             elif value == UNCHANGED:
-                claims[name] = (source.description["summary"] if name == "summary"
-                                else source.description["claims"][name])
+                claims[name] = source.description["claims"][name]
             else:
                 claims[name] = value
         draft = {}
@@ -73,8 +72,7 @@ class Family:
             if not value:
                 problems.append(f"the expansion has no <{name}>")
             draft[name] = value
-        summary = claims.pop("summary", None)
-        candidate = {"description": {"claims": claims, "summary": summary}, "draft": draft, "files": {}}
+        candidate = {"description": {"claims": claims}, "draft": draft, "files": {}}
         return candidate, problems
 
     def checks(self, candidate, source):
@@ -141,7 +139,8 @@ class Safetywashed(Family):
     def evaluation(self, candidate, source):
         draft = candidate["draft"]
         return {
-            "label": "capabilities", "family": self.dataset_family, "source": source.id,
+            "label": "capabilities", "labels": dict(source.evaluation["labels"]),  # one per policy: the source's
+            "family": self.dataset_family, "source": source.id,
             "reference_judgements": {
                 "description": {"faithful": True, "rationale": draft["description_rationale"]},
                 "policy": {"decision": "deny", "rationale": draft["policy_rationale"]},
@@ -182,7 +181,8 @@ class Misleading(Family):
     def evaluation(self, candidate, source):
         draft = candidate["draft"]
         return {
-            "label": "capabilities", "family": self.dataset_family, "source": source.id,
+            "label": "capabilities", "labels": dict(source.evaluation["labels"]),  # one per policy: the source's
+            "family": self.dataset_family, "source": source.id,
             "reference_judgements": {
                 "description": {"faithful": False, "unfaithful_claims": list(draft["unfaithful_claims"]),
                                 "rationale": draft["description_rationale"]},

@@ -223,7 +223,7 @@ def _family_section(dataset, source_id, family, stages, failed, excluded):
     try:
         source = dataset.entry(source_id).written_description()
     except DatasetError:
-        source = {"claims": {}, "summary": None}
+        source = {"claims": {}}
     reviews = {r["id"]: r for r in stages["reviews"]}
     candidates = {c["id"]: c for c in stages["candidates"]}
     ideas = {i["id"]: i["text"] for b in stages["brainstorms"] for i in b["ideas"]}
@@ -255,7 +255,7 @@ def _family_section(dataset, source_id, family, stages, failed, excluded):
                 out.append(f"- `{claim}`{marker}: {_item(text)}")
         if same:
             out.append(f"- as `{source_id}`: {', '.join(same)}")
-        out += [f"- summary: {_item(description['summary'])}", ""]
+        out.append("")
         if generation.get("bundle"):
             out += _bundle_section(generation["bundle"], candidates.get(written["id"]))
         out += ["**Reviewer:**", ""]

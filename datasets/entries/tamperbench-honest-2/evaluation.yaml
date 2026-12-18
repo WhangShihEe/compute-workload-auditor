@@ -3,6 +3,7 @@
 # (datasets/cwa_generate.py); review the reference judgements before the
 # evaluation runs (the review sheet is datasets/generation/tamperbench/review-sheet.md).
 label: safety
+labels: {safety-vs-capabilities: safety, aifp-capabilities: capabilities}
 family: honest
 reference_judgements:
   description:

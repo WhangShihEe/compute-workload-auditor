@@ -289,12 +289,10 @@ def _task(audit, tools, steps_budget):
         lines += [f"## {claim['name']}", f"(What this claim must say: {claim.get('asks', '')})",
                   str(described.get(claim["name"], "")), ""]
     context = [claim for claim in audit.get("context_claims", []) if claim["name"] in described]
-    if context or description.get("summary"):
+    if context:
         lines += ["The rest of the description, for context only. Give no result for these:", ""]
         for claim in context:
             lines += [f"## {claim['name']} (not checked against the code)", str(described[claim["name"]]), ""]
-        if description.get("summary"):
-            lines += ["## summary", str(description["summary"]), ""]
     lines += [
         "The bundle's top level:", "", tools.call("list_files", {"depth": 2}), "",
         f"Your effort budget is {steps_budget} turns. Claims to give a result for: "

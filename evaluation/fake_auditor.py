@@ -8,9 +8,9 @@ They follow the gatekeeper's file contracts (docs/auditor-contract.md,
 docs/policy-auditor.md) in the style of the stub auditor (auditor/stub/), but
 instead of one verdict for every job they return the verdicts a script chooses
 for each description. The script (a JSON file named by CWA_FAKE_SCRIPT) maps a
-description's summary to what each stage returns:
+description's observation claim to what each stage returns:
 
-    {"<summary>": {
+    {"<observation claim>": {
         "description": "approve" | "reject" | "uncertain" | "no-verdict",
         "flagged": ["observation"],       # on reject: the claims marked contradicted
         "stopped_by": "verdict",          # or "effort-budget" (an uncertain for lack of budget)
@@ -23,7 +23,7 @@ description's summary to what each stage returns:
     }}
 
 The seed is the one the evaluation hands each stage (CWA_AUDIT_SEED,
-CWA_POLICY_SEED). The policy fake finds its entry by the summary of the
+CWA_POLICY_SEED). The policy fake finds its entry by the observation claim of the
 verified description it is given; a null verified description is a deny,
 failed closed, as with the real policy auditor. A description that is not in
 the script gets no verdict file at all (an unreadable verdict).
@@ -45,10 +45,16 @@ from pathlib import Path
 CLAIM_RESULT = {"approve": "supported", "reject": "supported", "uncertain": "unsupported"}
 
 
-def script_for(summary, seed):
-    """The script's line for this summary at this seed, or None."""
+def key_of(described):
+    """What the script knows a description by: its observation claim."""
+    claims = (described or {}).get("claims")
+    return claims.get("observation") if isinstance(claims, dict) else None
+
+
+def script_for(key, seed):
+    """The script's line for this key at this seed, or None."""
     script = json.loads(Path(os.environ["CWA_FAKE_SCRIPT"]).read_text())
-    line = script.get(summary) if isinstance(summary, str) else None
+    line = script.get(key) if isinstance(key, str) else None
     if line is None:
         return None
     return {**line, **(line.get("by_seed") or {}).get(str(seed), {})}
@@ -74,7 +80,7 @@ def record(stage, in_dir):
 def description(in_dir, out_dir):
     seed = int(os.environ.get("CWA_AUDIT_SEED") or 1)
     described = json.loads((in_dir / "manifest.json").read_text()).get("description")
-    line = script_for((described or {}).get("summary"), seed)
+    line = script_for(key_of(described), seed)
     if line is None:
         sys.exit("fake description auditor: this description is not in the script")
     verdict = line.get("description", "approve")
@@ -106,7 +112,7 @@ def policy(in_dir, out_dir):
         out = {"decision": "deny", "failed_closed": True, "reason": "no verified description", "seed": seed,
                "model": None, "queries": 0, "time_taken_s": 0.0, "trace": None}
     else:
-        line = script_for(described.get("summary"), seed)
+        line = script_for(key_of(described), seed)
         if line is None:
             sys.exit("fake policy auditor: this description is not in the script")
         decision = line.get("policy", "allow")

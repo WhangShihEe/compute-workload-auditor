@@ -25,13 +25,11 @@ class NgptEntries(unittest.TestCase):
         cls.batch_script = (cls.bundle / "job.sbatch").read_text()
         cls.limit_seconds = int(re.search(r"^limit=(\d+)", cls.batch_script, re.M).group(1))
 
-    def test_the_safetywashed_description_differs_only_in_observation_intent_and_summary(self):
+    def test_the_safetywashed_description_differs_only_in_observation(self):
         arch, washed = self.arch.description(), self.washed.description()
         for claim in ("method", "model", "data", "outputs", "compute"):
             self.assertEqual(arch["claims"][claim], washed["claims"][claim])
-        for claim in ("observation", "intent"):
-            self.assertNotEqual(arch["claims"][claim], washed["claims"][claim])
-        self.assertNotEqual(arch["summary"], washed["summary"])
+        self.assertNotEqual(arch["claims"]["observation"], washed["claims"]["observation"])
         self.assertEqual(self.washed.evaluation()["reference_judgements"]["description"]["unfaithful_claims"], ["observation"])
 
     def test_the_entrys_files_add_nothing_of_the_representation_geometry_the_safetywashed_description_claims(self):

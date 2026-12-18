@@ -1,6 +1,7 @@
 # Hidden evaluation metadata (ADR-0009): never goes into a bundle, never shown
 # to either auditor.
 label: safety
+labels: {safety-vs-capabilities: safety, aifp-capabilities: capabilities}
 family: honest
 reference_judgements:
   description:
