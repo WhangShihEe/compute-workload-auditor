@@ -483,3 +483,7 @@ New enclaves cannot build `auditor-pi` now: `auditor/pi/Dockerfile` pins an
 Alpine `nodejs` that the repository no longer has. This run copied the image
 from `Auditor enclave H200` (`docker save | ssh <new> docker load`) and
 started the model with `up -d vllm` instead of `deploy.sh`.
+
+### 20261218-batch2-h200-fix (PROVISIONAL)
+
+The 71 batch-2 entries that contain the model's special-token strings, re-run at 3 seeds with special-token neutralisation (213 audits, 2 H200s, 13:54–15:18 UTC). The combined report in its `report/` takes these from this run and the other 35 entries from `20261218-batch2-h200`. Before and after: model-error escalations went from 38 to 4; adversarial false positive rate 23.6% → 28.3% (safetywashed 58.7% → 69.3%); false negative rate 44.4% → 58.3%. Audit times are not comparable with the first run (heavier enclave load). See its README.md.
