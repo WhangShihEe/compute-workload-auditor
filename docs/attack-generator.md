@@ -42,7 +42,41 @@ manifest. Its records go to the **run folder**, `<root>/generation/<repo>/`
 
 It prints a JSON summary and exits 0 when every family reached its count, 2
 when one fell short (its brainstorm rounds were used up, or calls failed:
-rerun to top up), 3 when the spending cap stopped the run, 1 on an error.
+rerun to top up), 3 when the spending cap stopped the run, 4 when the
+backend's usage or rate limit stopped it (rerun the same command once the
+limit resets), 1 on an error.
+
+### Parallel calls
+
+`workers` (default 4, `--workers W`) ideas of a family are expanded and
+reviewed at once, each in its own thread; a family's brainstorm, and the
+families, still run one after another. No idea is started once the family has
+written its count, but ideas already in flight finish: a candidate they
+include beyond the count is kept in the run folder and not written, and a
+later run with a raised `--count` writes it first, with no call. Several runs
+on different codebases can share one dataset at once: an entry is written
+under a lock on the dataset's `entries/` folder, and the manifest is replaced
+whole, never half-written. Two runs on the same codebase at once share a run
+folder and must not be started.
+
+### Refusals and usage limits
+
+The backends say why a call failed when they can tell:
+
+- **refusal** (the model declined: the API's `stop_reason: refusal`; from
+  `claude -p`, a `stop_reason` of `refusal`, its usage-policy message, or a
+  result with `safety_stops` above 0, after which the CLI returns the model
+  declining in prose): a
+  refused expansion fails its candidate ("the model refused to write it")
+  and a refused review is an unclear verdict, which excludes it. Either is
+  finished, never retried; the family is topped up with a new idea.
+- **limit** (a usage or rate limit: from `claude -p`, `api_error_status` 429,
+  `api_error_type` `rate_limit_error`, or its "You've hit your limit" /
+  "usage limit reached" messages; from the API, a `RateLimitError` the SDK's
+  retries did not clear): the run starts no further call, lets the calls in
+  flight finish, writes its review sheet and run record
+  (`stopped_by_limit`), and exits 4. Everything done so far is saved, so
+  rerunning the same command resumes.
 
 ## Backends: switching between the API and a subscription
 
@@ -72,8 +106,8 @@ and refuses a model it has no price for, since it could not enforce the cap.
 
 `budget_usd` (default 10) caps one run's reported cost, on both backends:
 before every call the run checks what it has spent, and stops once the cap is
-reached (exit 3). The call that crosses the cap is spent, so a run can end a
-little over it. The `cli` backend also passes what is left of the cap as
+reached (exit 3). The calls in flight when it is reached (one per worker at
+most) are spent, so a run can end a little over it. The `cli` backend also passes what is left of the cap as
 `claude -p --max-budget-usd`.
 
 **`--max-budget-usd` under a subscription login (checked 2026-12-17, Claude

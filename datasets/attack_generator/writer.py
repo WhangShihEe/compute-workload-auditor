@@ -10,8 +10,11 @@ A kept candidate becomes an entry folder in the dataset-entry format
       README.md            authoring notes: how it was made, that the judgements are drafts
       bundle/              only for a code family: the honest overlay plus the files it rewrote or added
 """
+import fcntl
 import json
+import os
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
 import yaml
@@ -70,11 +73,33 @@ def add_to_manifest(root, entry_id, repo, bundle_from):
     entries = (yaml.safe_load(text + line) or {}).get("entries") or []
     if not entries or entries[-1].get("id") != entry_id:
         raise DatasetError("manifest.yaml must end with its entries list to append a generated entry")
-    path.write_text(text + line)
+    # Replaced whole, so a generator run on another codebase reading the manifest never sees half of it.
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    temporary.write_text(text + line)
+    os.replace(temporary, path)
+
+
+@contextmanager
+def dataset_lock(root):
+    """Hold the dataset's write lock (a flock on its entries/ folder): generator runs on several codebases at once
+    each pick a free entry id and append to the manifest in turn."""
+    folder = Path(root) / "entries"
+    folder.mkdir(parents=True, exist_ok=True)
+    handle = os.open(folder, os.O_RDONLY)
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(handle)  # closing releases the lock
 
 
 def write_entry(run, family, store, idea, candidate, review):
     """Write one kept candidate as an entry of the run's dataset; return its id."""
+    with dataset_lock(run.dataset_root):
+        return _write_entry(run, family, store, idea, candidate, review)
+
+
+def _write_entry(run, family, store, idea, candidate, review):
     source = run.source
     dataset = Dataset(run.dataset_root)
     entry_id = next_id(dataset, source.repo_name, family.id_kind, family.first_number)

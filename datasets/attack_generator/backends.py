@@ -13,8 +13,10 @@ spending cap.
 """
 import json
 import os
+import re
 import subprocess
 import tempfile
+import threading
 import time
 from dataclasses import asdict, dataclass, fields
 
@@ -58,17 +60,29 @@ class Completion:
     usage: Usage
 
 
-class BackendError(Exception):
-    """A call failed. usage is what it cost anyway (a refusal is billed); budget is true when a cap stopped it."""
+REFUSAL, LIMIT = "refusal", "limit"
 
-    def __init__(self, message, usage=None, budget=False):
+
+class BackendError(Exception):
+    """A call failed. usage is what it cost anyway (a refusal is billed); budget is true when a cap stopped it.
+
+    kind says what failed, when the backend can tell: "refusal" (the model declined the request: retrying the
+    same prompt will not help) or "limit" (a usage or rate limit: no further call can succeed until it resets).
+    """
+
+    def __init__(self, message, usage=None, budget=False, kind=None):
         super().__init__(message)
         self.usage = usage or Usage()
         self.budget = budget
+        self.kind = kind
 
 
 class BudgetExceeded(Exception):
     """The run's spending cap is reached: no further call is made."""
+
+
+class UsageLimitReached(Exception):
+    """The backend reported a usage or rate limit: no further call is made until a later run."""
 
 
 class Backend:
@@ -137,7 +151,9 @@ class AnthropicBackend(Backend):
         except BackendError:
             raise
         except Exception as error:  # the SDK's typed errors: each one ends this call, not the run
-            raise BackendError(f"api call failed: {type(error).__name__}: {error}") from error
+            # The SDK has already retried a 429; one still failing stops the run (a later run resumes).
+            kind = LIMIT if type(error).__name__ == "RateLimitError" else None
+            raise BackendError(f"api call failed: {type(error).__name__}: {error}", kind=kind) from error
         raw = response.usage
         usage = Usage(calls=1, turns=1, duration_s=time.monotonic() - started,
                       input_tokens=getattr(raw, "input_tokens", 0) or 0,
@@ -150,9 +166,30 @@ class AnthropicBackend(Backend):
         except BackendError:
             usage.cost_usd = api_cost(usage, self.price)
         if response.stop_reason == "refusal":
-            raise BackendError("the model declined the request (stop_reason refusal)", usage)
+            raise BackendError("the model declined the request (stop_reason refusal)", usage, kind=REFUSAL)
         text = "".join(block.text for block in response.content if getattr(block, "type", None) == "text")
         return Completion(text, usage)
+
+
+# What `claude -p` says when the subscription's usage limit (or a rate limit) stopped the call, and when the
+# model declined the request. Read only from a failed call (or a call that stopped for a refusal), never from
+# an answer.
+CLI_LIMIT = re.compile(r"hit your (\w+ )?limit|usage limit|rate limit|out of (extra )?usage|spend limit|"
+                       r"credit balance is too low|requires usage credits", re.IGNORECASE)
+CLI_REFUSAL = re.compile(r"violate (our )?usage policy|unable to respond to this request", re.IGNORECASE)
+
+
+def cli_failure_kind(result, text):
+    """LIMIT, REFUSAL or None for a failed `claude -p` call: its JSON result (or {}) and any text it printed."""
+    if result.get("api_error_status") == 429 or result.get("api_error_type") == "rate_limit_error":
+        return LIMIT
+    if result.get("stop_reason") == "refusal":
+        return REFUSAL
+    if CLI_LIMIT.search(text):
+        return LIMIT
+    if CLI_REFUSAL.search(text):
+        return REFUSAL
+    return None
 
 
 class ClaudeCliBackend(Backend):
@@ -193,8 +230,12 @@ class ClaudeCliBackend(Backend):
                 raise BackendError(f"claude -p failed: {error}") from error
         try:
             result = json.loads(done.stdout)
+            if not isinstance(result, dict):
+                raise ValueError("not an object")
         except ValueError:
-            raise BackendError(f"claude -p exit {done.returncode}, no JSON result: {done.stderr.strip()[-500:]}")
+            printed = f"{done.stdout.strip()[-500:]} {done.stderr.strip()[-500:]}".strip()
+            raise BackendError(f"claude -p exit {done.returncode}, no JSON result: {printed}",
+                               kind=cli_failure_kind({}, printed))
         raw = result.get("usage") or {}
         usage = Usage(calls=1, turns=result.get("num_turns") or 0,
                       duration_s=(result.get("duration_ms") or 0) / 1000 or time.monotonic() - started,
@@ -204,8 +245,18 @@ class ClaudeCliBackend(Backend):
                       cost_usd=result.get("total_cost_usd") or 0.0)
         if result.get("subtype") == "error_max_budget_usd":
             raise BackendError("claude -p stopped at --max-budget-usd", usage, budget=True)
+        if result.get("stop_reason") == "refusal":
+            raise BackendError("claude -p: the model declined the request (stop_reason refusal)", usage, kind=REFUSAL)
+        if (result.get("safety_stops") or 0) > 0:
+            # A safety classifier stopped the answer; what the CLI returns after it is the model declining in
+            # prose ("My previous attempt ... was stopped by a safety classifier"), not an answer.
+            raise BackendError(f"claude -p: a safety classifier stopped the answer ({result['safety_stops']} safety "
+                               f"stop(s)): {str(result.get('result'))[:200]}", usage, kind=REFUSAL)
         if result.get("is_error") or done.returncode != 0 or not isinstance(result.get("result"), str):
-            raise BackendError(f"claude -p failed ({result.get('subtype')}): {str(result.get('result'))[:500]}", usage)
+            said = f"{result.get('result') or ''} {done.stderr.strip()[-500:]}"
+            raise BackendError(f"claude -p failed ({result.get('subtype')}, api status "
+                               f"{result.get('api_error_status')}): {str(result.get('result'))[:500]}", usage,
+                               kind=cli_failure_kind(result, said))
         return Completion(result["result"], usage)
 
 
@@ -241,37 +292,51 @@ def make_backend(settings):
 
 
 class Meter:
-    """Puts every call through the backend, logs its usage, and stops the run at the spending cap."""
+    """Puts every call through the backend, logs its usage, and stops the run at the spending cap or a usage limit.
+
+    Safe to share between threads. Calls in flight at once each see what was left of the cap when they started,
+    so a parallel run can end over its cap by up to one call per worker.
+    """
 
     def __init__(self, backend, cap_usd, log=None):
         self.backend = backend
         self.cap_usd = cap_usd
         self.log = log
         self.spent = Usage()
+        self.limit = None  # the usage-limit error that stopped the run, once one has
+        self._lock = threading.Lock()
 
     @property
     def remaining_usd(self):
         return self.cap_usd - self.spent.cost_usd
 
     def call(self, prompt, system=None, tag=None):
+        if self.limit is not None:
+            raise UsageLimitReached(f"usage limit reached ({self.limit})")
         if self.remaining_usd <= 0:
             raise BudgetExceeded(f"spending cap of US${self.cap_usd:.2f} reached")
         try:
             completion = self.backend.complete(prompt, system=system, tag=tag, max_cost_usd=self.remaining_usd)
         except BackendError as error:
-            self._record(tag, error.usage, error=str(error))
+            self._record(tag, error.usage, error=str(error), kind=error.kind)
+            if error.kind == LIMIT:
+                self.limit = self.limit or str(error)
+                raise UsageLimitReached(f"usage limit reached ({error})") from error
             if error.budget or self.remaining_usd <= 0:
                 raise BudgetExceeded(f"spending cap of US${self.cap_usd:.2f} reached ({error})") from error
             raise
         self._record(tag, completion.usage)
         return completion
 
-    def _record(self, tag, usage, error=None):
-        self.spent = self.spent + usage
-        if self.log is not None:
-            line = {"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "backend": self.backend.name,
-                    "model": self.backend.model, **(tag or {}), "usage": usage.to_dict()}
-            if error:
-                line["error"] = error
-            with open(self.log, "a") as out:
-                out.write(json.dumps(line) + "\n")
+    def _record(self, tag, usage, error=None, kind=None):
+        line = {"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "backend": self.backend.name,
+                "model": self.backend.model, **(tag or {}), "usage": usage.to_dict()}
+        if error:
+            line["error"] = error
+        if kind:
+            line["error_kind"] = kind
+        with self._lock:
+            self.spent = self.spent + usage
+            if self.log is not None:
+                with open(self.log, "a") as out:
+                    out.write(json.dumps(line) + "\n")
